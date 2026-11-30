@@ -1,10 +1,11 @@
 import { checkAuth } from "../../../utils/user";
 import { signCosUrl } from "../../../utils/common";
 import { levelOrderMap } from "../../../utils/badge";
-import { clearAchievementCache } from "../../../utils/achievement";
+import { clearAchievementCache, describeRule } from "../../../utils/achievement";
 import { generateUUID } from "../../../utils/utils";
 import { watchGeneration, stopGenerationWatch } from "./generationProgress";
 const app = getApp();
+
 Page({
 
   /**
@@ -82,8 +83,11 @@ Page({
           ? `${badge.generation.label} ${badge.generation.step}/${badge.generation.total}`
           : badge.generation?.status === 'failed' ? '素材更新失败'
           : (badge.needsAssets || !badge.backImage || !badge.model3dUrl) ? '素材待更新' : '背面及 3D 已就绪',
-        thresholdText: `${badge.rule?.count || 0}${metrics[badge.rule?.metric]?.unit || ''}`,
-        statusText: `${badge.status === 'active' ? '上线' : '草稿'} · ${materialName[badge.materialKey] || '无材质'}`,
+        // 带条件的规则显示完整说明，普通累计规则只显示门槛
+        thresholdText: badge.rule?.window || badge.rule?.agg || badge.rule?.filter
+          ? describeRule(badge.rule, metrics)
+          : `${badge.rule?.count || 0}${metrics[badge.rule?.metric]?.unit || ''}`,
+        statusText: `${{ active: '上线', test: '测试' }[badge.status] || '草稿'} · ${materialName[badge.materialKey] || '无材质'}`,
         needsUpload: !/^https:\/\//.test(badge.frontImage || ''),
       })));
       badges.sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.key.localeCompare(b.key));
@@ -101,7 +105,7 @@ Page({
         savedThicknessMm: result.displaySettings?.thicknessMm ?? .6,
         pendingBadges: badges.filter(badge => badge.needsAssets || !badge.model3dUrl || !badge.backImage || !badge.serialReady).map(badge => ({ key: badge.key, name: badge.name })),
         allBadges: badges.map(badge => ({ key: badge.key, name: badge.name, status: badge.status })),
-        draftCount: badges.filter(badge => badge.status !== 'active').length,
+        draftCount: badges.filter(badge => badge.status === 'draft').length,
         userSeries: seriesNames.map(name => {
           const items = badges.filter(item => item.series === name);
           const metricKeys = [...new Set([...Object.keys(metrics), ...items.map(item => item.rule?.metric)])];
@@ -198,6 +202,38 @@ Page({
       wx.showToast({ title: `${badges.length - failed.length} 枚已生成，${failed.length} 枚失败`, icon: 'none' });
     } else {
       wx.showToast({ title: '素材已生成', icon: 'success' });
+    }
+    await this.reviewOrphanAssets();
+  },
+
+  // 生成完扫一遍 COS：列出没有任何徽章引用的旧素材，管理员确认后再删
+  async reviewOrphanAssets() {
+    const call = async (action, data) => {
+      const { result } = await app.mpServerless.function.invoke('unionOp', { unionAction: 'manageAchievementCatalog', action, data });
+      if (!result?.ok) throw new Error(result?.error || '操作失败');
+      return result;
+    };
+    try {
+      const { orphans, totalSize } = await call('scanOrphanAssets');
+      if (!orphans.length) return;
+      const names = orphans.slice(0, 5).map(item => item.key.split('/').pop());
+      const size = totalSize >= 1024 * 1024 ? `${(totalSize / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(totalSize / 1024)} KB`;
+      const confirmed = await new Promise(resolve => wx.showModal({
+        title: `发现 ${orphans.length} 个旧素材`,
+        content: `没有任何徽章在用，共 ${size}：\n${names.join('\n')}${orphans.length > 5 ? `\n…等 ${orphans.length} 个` : ''}\n\n清除后不可恢复。`,
+        confirmText: '清除',
+        success: res => resolve(res.confirm),
+        fail: () => resolve(false),
+      }));
+      if (!confirmed) return;
+      wx.showLoading({ title: '清除中', mask: true });
+      const { deleted } = await call('deleteOrphanAssets', { keys: orphans.map(item => item.key) });
+      wx.hideLoading();
+      wx.showToast({ title: `已清除 ${deleted} 个`, icon: 'success' });
+    } catch (error) {
+      wx.hideLoading();
+      console.warn('清理旧素材失败', error);
+      wx.showToast({ title: error.message || '清理旧素材失败', icon: 'none' });
     }
   },
 

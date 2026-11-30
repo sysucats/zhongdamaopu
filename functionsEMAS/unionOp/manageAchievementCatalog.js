@@ -1,14 +1,16 @@
 // 管理员维护成就目录：材质库 achievement_material、徽章 achievement_def
 const { createInternalCtx } = require('./_helper.js');
 const isManager = require('./isManager.js');
-const { generateAssets, materialTextColor } = require('./achievementBack.js');
-const { METRICS, findAll, loadDisplaySettings } = require('./achievement.js');
+const { generateAssets, materialTextColor, pruneGenerated, deleteFront, scanOrphans, deleteAssetKeys } = require('./achievementBack.js');
+const { findAll, loadDisplaySettings } = require('./achievement.js');
+const { metricsMeta, normalizeRule, sameRule } = require('./achievementRules');
 const serials = require('./achievementSerial');
 const { randomUUID } = require('crypto');
 
 const KEY_PATTERN = /^[a-z][a-z0-9_-]{1,39}$/;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
-const STATUSES = ['draft', 'active'];
+// test：只对超级管理员（99）展示和发放，用于在正式环境验收
+const STATUSES = ['draft', 'test', 'active'];
 
 function clean(value, max = 200) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -16,10 +18,6 @@ function clean(value, max = 200) {
 
 function isCosUrl(url) {
   return /^https:\/\//.test(url || '');
-}
-
-function sameRule(a, b) {
-  return a?.metric === b?.metric && a?.count === b?.count;
 }
 
 async function holderCount(db, key) {
@@ -67,6 +65,28 @@ async function jobs(db) {
 const serialReady = (sequences, missingSerials, key) =>
   !!sequences.get(key)?.ready && !missingSerials.some(record => record.key === key);
 
+// ===== COS 素材清理：失败只记日志，不影响保存和删除 =====
+// 重新生成后删掉该徽章不再使用的旧背面和轮廓，保留数据库当前指向的和本次生成的
+async function pruneOldAssets(ctx, key, assets) {
+  try {
+    const { result: badge } = await ctx.mpserverless.db.collection('achievement_def').findOne({ key });
+    await pruneGenerated(ctx, key, [assets.backImage, assets.model3dUrl, badge?.backImage, badge?.model3dUrl], { stale: true });
+  } catch (error) {
+    console.warn('[achievement catalog] prune assets failed', key, error?.message || error);
+  }
+}
+
+// 正面图没有其他徽章使用时才删
+async function deleteUnusedFront(ctx, url) {
+  if (!url) return;
+  try {
+    const { result: users } = await ctx.mpserverless.db.collection('achievement_def').count({ frontImage: url });
+    if (!users) await deleteFront(ctx, url);
+  } catch (error) {
+    console.warn('[achievement catalog] delete front failed', url, error?.message || error);
+  }
+}
+
 async function generateTrackedAssets(ctx, front, material, key, generationId = randomUUID(), batchReport, applyAssets) {
   const report = await beginProgress(ctx.mpserverless.db, key, generationId);
   try {
@@ -78,6 +98,7 @@ async function generateTrackedAssets(ctx, front, material, key, generationId = r
     if (batchReport) await batchReport(5, '保存素材');
     await applyAssets(assets);
     await report(6, '素材已更新', 'complete');
+    await pruneOldAssets(ctx, key, assets);
     return assets;
   } catch (error) {
     await report(0, '生成失败', 'failed', clean(error.message, 120));
@@ -132,7 +153,7 @@ async function list(ctx) {
   await backfillMaterialColors(ctx, materials);
   return {
     ok: true,
-    metrics: METRICS,
+    metrics: metricsMeta(),
     numberingRevision: serials.revision,
     displaySettings,
     materials: materials.map(item => ({ ...item, generation: progress[`material:${item.key}`] || null })).sort((a, b) => a.key.localeCompare(b.key)),
@@ -217,6 +238,14 @@ async function continueRegenerateBacks(ctx, input) {
   return { ok: true, ...(await regenerateBacks(ctx, material, input.generationId)) };
 }
 
+// 已有人获得后：上线的不能下线；测试的只能上线（测试记录保留），或删除连同测试记录一起清掉
+function statusChangeError(from, to, holders) {
+  if (!from || from === to || holders === 0) return '';
+  if (from === 'active') return '已有人获得的徽章不能下线';
+  if (from === 'test' && to !== 'active') return '已有测试记录的徽章只能上线，或删除后重建';
+  return '';
+}
+
 async function saveBadge(ctx, input) {
   const db = ctx.mpserverless.db;
   const key = clean(input.key, 40);
@@ -227,10 +256,8 @@ async function saveBadge(ctx, input) {
   if (!input.isNew && !current) return { ok: false, error: '徽章不存在' };
   const holders = current ? await holderCount(db, key) : 0;
 
-  const rule = { metric: clean(input.rule?.metric, 20), count: Number(input.rule?.count) };
-  if (!METRICS[rule.metric] || !Number.isInteger(rule.count) || rule.count < 1 || rule.count > 100000) {
-    return { ok: false, error: '请选择统计项并填写 1 以上的整数门槛' };
-  }
+  const { rule, error: ruleError } = normalizeRule(input.rule);
+  if (ruleError) return { ok: false, error: ruleError };
   if (current && (current.status === 'active' || holders > 0) && !sameRule(current.rule, rule)) {
     return { ok: false, error: '徽章上线或已有人获得后，规则不能修改' };
   }
@@ -240,9 +267,8 @@ async function saveBadge(ctx, input) {
   const sort = Number(input.sort) || 0;
   const status = STATUSES.includes(input.status) ? input.status : 'draft';
   if (!series || !name) return { ok: false, error: '请填写系列和名称' };
-  if (current?.status === 'active' && status === 'draft' && holders > 0) {
-    return { ok: false, error: '已有人获得的徽章不能退回草稿' };
-  }
+  const statusError = statusChangeError(current?.status, status, holders);
+  if (statusError) return { ok: false, error: statusError };
 
   const materialKey = clean(input.materialKey, 40);
   const material = (await db.collection('achievement_material').findOne({ key: materialKey })).result;
@@ -271,7 +297,8 @@ async function saveBadge(ctx, input) {
         if (+new Date(latest.updated_at || 0) !== +new Date(current.updated_at || 0)) throw new Error('徽章已更新，请刷新后重试');
         const holders = await holderCount(db, key);
         if ((latest.status === 'active' || holders > 0) && !sameRule(latest.rule, rule)) throw new Error('徽章上线或已有人获得后，规则不能修改');
-        if (latest.status === 'active' && status === 'draft' && holders > 0) throw new Error('已有人获得的徽章不能退回草稿');
+        const statusError = statusChangeError(latest.status, status, holders);
+        if (statusError) throw new Error(statusError);
         await collection.updateOne({ _id: latest._id }, { $set: data, $unset: { thicknessMm: '' } });
       } else await collection.insertOne({ ...data, created_at: new Date() });
     });
@@ -284,6 +311,8 @@ async function saveBadge(ctx, input) {
   } else if (current && materialKey !== current.materialKey) {
     return { ok: false, error: '更换材质前请先上传正面 PNG' };
   } else await persist();
+  // 换了正面图：旧图没有其他徽章使用就删掉
+  if (current?.frontImage && frontChanged) await deleteUnusedFront(ctx, current.frontImage);
   return { ok: true, ...(await serials.prepare(db, key)) };
 }
 
@@ -302,7 +331,7 @@ async function prepareBadge(ctx, input) {
   return { ok: true, ...(await serials.prepare(db, key)) };
 }
 
-// 批量上线：逐枚校验素材与编号，只放行齐备的草稿徽章
+// 批量上线：逐枚校验素材与编号，只放行齐备的草稿徽章；测试中的徽章需单独上线
 async function activateAll(ctx) {
   const db = ctx.mpserverless.db;
   const [badges, materials, sequences, missingSerials] = await Promise.all([
@@ -316,6 +345,7 @@ async function activateAll(ctx) {
   let already = 0;
   for (const badge of badges) {
     if (badge.status === 'active') { already++; continue; }
+    if (badge.status === 'test') continue;
     const material = materialByKey.get(badge.materialKey);
     let reason = '';
     if (!isCosUrl(badge.frontImage)) reason = '正面图未上传';
@@ -338,11 +368,43 @@ async function deleteBadge(ctx, input) {
   const key = clean(input.key, 40);
   const current = (await db.collection('achievement_def').findOne({ key })).result;
   if (!current) return { ok: false, error: '徽章不存在' };
-  return serials.withLock(db, key, async () => {
-    if (await holderCount(db, key) > 0) return { ok: false, error: '已有人获得的徽章不能删除' };
-    await db.collection('achievement_def').deleteOne({ _id: current._id });
-    return { ok: true };
+  const deleted = await serials.withLock(db, key, async () => {
+    const { result: latest } = await db.collection('achievement_def').findOne({ key });
+    if (!latest) return { ok: false, error: '徽章不存在' };
+    // 测试中的徽章只发给过管理员，删除时连同测试记录一起清掉
+    if (latest.status !== 'test' && await holderCount(db, key) > 0) return { ok: false, error: '已有人获得的徽章不能删除' };
+    if (latest.status === 'test') await db.collection('achievement').deleteMany({ key });
+    await db.collection('achievement_def').deleteOne({ _id: latest._id });
+    return { ok: true, frontImage: latest.frontImage };
   });
+  if (!deleted.ok) return deleted;
+  // 徽章已删：清掉它的全部生成文件，正面图没有其他徽章使用也删掉
+  try {
+    await pruneGenerated(ctx, key);
+  } catch (error) {
+    console.warn('[achievement catalog] prune assets failed', key, error?.message || error);
+  }
+  await deleteUnusedFront(ctx, deleted.frontImage);
+  return { ok: true };
+}
+
+// 孤儿素材：没有任何徽章引用、且 1 天前的正面图、背面图、轮廓。先扫描给管理员确认，再按确认的清单删除
+async function findOrphans(ctx) {
+  const badges = await findAll(ctx.mpserverless.db.collection('achievement_def'), {}, { projection: { frontImage: 1, backImage: 1, model3dUrl: 1 } });
+  return scanOrphans(ctx, badges.flatMap(badge => [badge.frontImage, badge.backImage, badge.model3dUrl]).filter(Boolean));
+}
+
+async function scanOrphanAssets(ctx) {
+  const orphans = await findOrphans(ctx);
+  return { ok: true, orphans, totalSize: orphans.reduce((sum, item) => sum + item.size, 0) };
+}
+
+// 删除前重新扫描，只删仍是孤儿的文件（期间被重新引用的跳过）
+async function deleteOrphanAssets(ctx, input) {
+  const requested = new Set((Array.isArray(input.keys) ? input.keys : []).filter(key => typeof key === 'string'));
+  const keys = (await findOrphans(ctx)).map(item => item.key).filter(key => requested.has(key));
+  if (keys.length) await deleteAssetKeys(ctx, keys);
+  return { ok: true, deleted: keys.length };
 }
 
 module.exports = async (ctx) => {
@@ -369,6 +431,8 @@ module.exports = async (ctx) => {
     if (action === 'deleteBadge') return await deleteBadge(ctx, input);
     if (action === 'prepareBadge') return await prepareBadge(ctx, input);
     if (action === 'activateAll') return await activateAll(ctx);
+    if (action === 'scanOrphanAssets') return await scanOrphanAssets(ctx);
+    if (action === 'deleteOrphanAssets') return await deleteOrphanAssets(ctx, input);
     return { ok: false, error: '未知操作' };
   } catch (error) {
     console.error('[achievement catalog]', action, error);
