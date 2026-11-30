@@ -129,6 +129,8 @@ page {
   --color-status-success-line: #27ae60;
   --color-status-error-bg: #fff1f0;
   --color-status-error-line: #e74c3c;
+  /* 错误态描边的淡版：2rpx 细描边用 --color-status-error-line 会过重。 */
+  --color-status-error-line-weak: #f5cdcd;
   /* 微信品牌绿（通过/授权态描边）。 */
   --color-brand-wechat: #07c160;
   /* 链接/次级操作蓝。 */
