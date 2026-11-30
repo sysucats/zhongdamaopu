@@ -51,12 +51,13 @@ page {
   color: var(--color-red);
 }
 
+/* 干净的计数（可疑 0 / 缺定位 0）用深绿：主题黄压白底只有 1.3:1，数字等于看不见 */
 .stat-cell.ok .stat-num {
-  color: var(--color-primary);
+  color: var(--color-green-dark);
 }
 
 .stat-cell.warn .stat-num {
-  color: #b08a52;
+  color: var(--color-status-pending-text);
 }
 
 .stat-label {
@@ -68,7 +69,7 @@ page {
 .loc-tip {
   margin-bottom: var(--space-xs);
   padding: 0 4rpx;
-  color: #b08a52;
+  color: var(--color-status-pending-text);
   font-size: 22rpx;
   line-height: 1.5;
 }
@@ -100,7 +101,7 @@ page {
   flex-shrink: 0;
   width: 22rpx;
   height: 22rpx;
-  border: 3rpx solid #bdbdbd;
+  border: 3rpx solid var(--color-gray-dark);
   border-radius: 50%;
 }
 
@@ -111,7 +112,7 @@ page {
   bottom: -7rpx;
   width: 13rpx;
   height: 3rpx;
-  background: #bdbdbd;
+  background: var(--color-gray-dark);
   border-radius: 2rpx;
   transform: rotate(45deg);
 }
@@ -125,7 +126,7 @@ page {
 }
 
 .search-ph {
-  color: #b5b5b5;
+  color: var(--color-gray-dark);
 }
 
 .search-clear {
@@ -137,7 +138,7 @@ page {
   height: 40rpx;
   border-radius: 50%;
   background: var(--color-gray-light);
-  color: #999;
+  color: var(--color-text-muted);
   font-size: 26rpx;
   line-height: 1;
 }
@@ -176,18 +177,18 @@ page {
 }
 
 .card-count.bad {
-  background: #fdecec;
+  background: var(--color-status-error-bg);
   color: var(--color-red);
 }
 
 .card-count.ok {
-  background: #eef6e9;
+  background: var(--color-status-success-bg);
   color: var(--color-primary-text);
 }
 
 .card-count.warn {
-  background: #fdf8ef;
-  color: #8a6a35;
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
 }
 
 .card-sub {
@@ -214,8 +215,8 @@ page {
   margin-top: var(--space-md);
   padding: 16rpx 20rpx;
   border-radius: var(--radius-md);
-  background: #fdf8ef;
-  color: #8a6a35;
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
   font-size: 22rpx;
   line-height: 1.55;
 }
@@ -239,7 +240,7 @@ page {
 }
 
 .point-row.is-bad .point-thumb {
-  box-shadow: 0 0 0 2rpx #f5cdcd;
+  box-shadow: 0 0 0 2rpx var(--color-status-error-line-weak);
 }
 
 /* 没有图 / 图签不出来：灰底 + 一行小字，别让它看起来像「一直在加载」 */
@@ -304,17 +305,17 @@ page {
 /* 锚点用中性灰，避免绿色被误读成「这张没问题」 */
 .tag.anchor {
   background: var(--color-gray-normal);
-  color: #555;
+  color: var(--color-text-secondary);
 }
 
 .tag.danger {
-  background: #fdecec;
+  background: var(--color-status-error-bg);
   color: var(--color-red-dark);
 }
 
 .tag.warn {
-  background: #fdf8ef;
-  color: #8a6a35;
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
 }
 
 /* 可疑行的快捷归位 */
@@ -350,11 +351,11 @@ page {
 .mini-btn.primary {
   border-color: transparent;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-text-onPrimary);
 }
 
 .mini-btn.danger {
-  border-color: #f5cdcd;
+  border-color: var(--color-status-error-line-weak);
   color: var(--color-red-dark);
 }
 

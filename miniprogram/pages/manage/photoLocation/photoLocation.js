@@ -13,16 +13,23 @@ const PAGE_SIZE = 100;      // 单次拉取条数
 const MAX_PAGES = 10;       // 最多 1000 张，防呆
 const OUTLIER_M = 300;      // 离该猫其它点的中位距离超过这个值 → 判为离群
 const PAIR_FAR_M = 1000;    // 只有两个点时，相距超过 1 公里 → 提示
-const TOLERANCE_M = 30;     // 校区圈边容差（与 addPhoto 选点保持一致）
-const DEFAULT_AREA_RADIUS = 800; // 校区没配半径时的默认可标点半径（米）
+const TOLERANCE_M = 30;     // 校区圈边容差：贴着圈边 30 米内仍算校内
+// 校区没配半径时的默认可标点半径（米）。
+// campusCenters 目前只有 latitude/longitude/scale，没有 radius，所以实际都走这个兜底；
+// 800 米对珠海这类大校区太窄，边缘照片会被批量误判成「不在任何校区范围内」。
+const DEFAULT_AREA_RADIUS = 2000;
 const RENDER_CAP = 600;     // 「全部」模式最多渲染多少条，避免一次 setData 过大
 const EARTH_R = 6371000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// 有定位：地图只认这两个字段都非 null 的照片。客户端还会用 hasLocation 再过滤一遍，
+// 条件万一没生效也只是多拉几条，不会漏。
+const LOCATED_FILTER = { latitude: { $ne: null }, longitude: { $ne: null } };
 const SIGN_BATCH = 10;      // 缩略图并发签名数：握手太多会被 COS 限流，太少又慢
 
-// 一次只拉「会影响喵地图的照片」全集，客户端再分成「有定位 / 缺定位」两组。
-// 不写 { location: null } 这类查询：EMAS 客户端对 null 与字段不存在、$exists 的语义
-// 并不可靠（commentBoard 里已为此改成客户端过滤），拉全集自己分最稳。
+// 首屏只拉「有定位」的照片，缺定位那批点页签才拉（见 loadMissing）。
+// 坐标条件只用 $ne: null 这种最基本写法：EMAS 客户端对 null / 字段不存在 / $exists 的语义
+// 并不可靠（commentBoard、utils/comment.js 都因此改成拉回来自己过滤），所以两处都再过滤一遍兜底。
 const PHOTO_PROJECTION = {
   cat_id: 1,
   photo_id: 1,
@@ -60,10 +67,14 @@ Page({
     keyword: "",
     keywordInput: "",
     viewGroups: [],
-    missingGroups: [],        // 已过审但没写坐标的照片（进不了地图）
+    missingGroups: [],        // 已过审但没写坐标的照片（进不了地图），点页签才加载
     stat: { cats: 0, photos: 0, suspect: 0, missing: 0 },
     campusCount: 0,
-    truncated: false,         // 拉到上限还有更多
+    truncated: false,         // 有定位拉到上限还有更多
+    missingLoaded: false,     // 缺定位是否已按需加载（没加载前计数未知）
+    missingLoading: false,
+    missingError: false,      // 缺定位加载失败：不能拿空列表当成「没有缺定位」
+    missingTruncated: false,  // 缺定位拉到上限还有更多
     renderTruncated: false,   // 「全部」模式渲染被截断
     maxShown: PAGE_SIZE * MAX_PAGES,
     // 地图选点浮层
@@ -76,7 +87,10 @@ Page({
   },
 
   onLoad() {
-    this.jsData = { groups: [], photos: [], missingPhotos: [], missingGroups: [] };
+    this.jsData = {
+      groups: [], photos: [],
+      missingPhotos: [], missingGroups: [], missingLoaded: false,
+    };
     this._thumbRaw = {};     // _id → 原始 COS 地址（不塞进 data，别让视图层多背一份）
     this._pointById = {};    // _id → point 对象，改 thumb 状态时不必遍历
     this._thumbBad = {};     // _id → 已经加载失败过，别反复重试
@@ -91,7 +105,11 @@ Page({
   },
 
   async onPullDownRefresh() {
-    if (this.data.auth) await this.loadData();
+    if (this.data.auth) {
+      await this.loadData();
+      // 缺定位已经加载过就一起刷，否则保持「没点过就不拉」
+      if (this.jsData.missingLoaded) await this.loadMissing(true);
+    }
     wx.stopPullDownRefresh();
   },
 
@@ -100,13 +118,15 @@ Page({
     this._unloaded = true;
     clearTimeout(this._signTimer);
     this._signTimer = null;
+    clearTimeout(this._thumbTimer);
+    this._thumbTimer = null;
   },
 
   // ==================== 数据加载 ====================
 
   // 校区中心 + 可标点半径：取自 setting.filter.campusCenters，
   // 结构是 { 校区名: { latitude, longitude, scale, radius? } }。
-  // radius 是可选项，没配时按 800 米兜底；一个校区都没配时不判「超出校区范围」，
+  // radius 是可选项，没配时按 DEFAULT_AREA_RADIUS 兜底；一个校区都没配时不判「超出校区范围」，
   // 坐标合法性、离群、日期格式这几项照常生效。
   async loadAreas() {
     let centers = {};
@@ -133,22 +153,16 @@ Page({
     this.setData({ campusCount: areas.length });
   },
 
+  // 首屏只拉「有定位」的照片：缺定位那批和体检结论无关，点页签再拉
   async loadData() {
     this.setData({ loading: true });
     try {
-      const photos = await this.fetchPhotos();
-      await this.attachCats(photos);
+      const { list, truncated } = await this.fetchLocated();
+      await this.attachCats(list);
 
-      const located = [];
-      const missing = [];
-      photos.forEach((p) => {
-        (this.hasLocation(p) ? located : missing).push(p);
-      });
-
-      this.jsData.photos = located;
-      this.jsData.missingPhotos = missing;
-      this.jsData.groups = this.buildAllGroups(located);
-      this.jsData.missingGroups = this.buildMissingGroups(missing);
+      this.jsData.photos = list.filter((p) => this.hasLocation(p));
+      this.jsData.groups = this.buildAllGroups(this.jsData.photos);
+      this.setData({ truncated });
       this.applyGroups();
     } catch (e) {
       console.error("[loadData] - 加载失败:", e);
@@ -158,9 +172,46 @@ Page({
     this.setData({ loading: false });
   },
 
-  // 分页拉取最近一批已过审照片（含有没有坐标的），上限 MAX_PAGES * PAGE_SIZE 张
-  async fetchPhotos() {
-    const qf = { verified: true, deleted: { $ne: 1 } };
+  // 缺定位按需加载：进过一次页签就有缓存，force 用于下拉刷新和补定位后重算
+  async loadMissing(force) {
+    if (this._missingLoading) return;
+    if (this.jsData.missingLoaded && !force) return;
+    this._missingLoading = true;
+    this.setData({ missingLoading: true });
+    try {
+      // 不加坐标条件：null / $exists 在客户端查询里不可靠，拉回来按 hasLocation 反选最稳
+      const { list, truncated } = await this.fetchPhotos();
+      const missing = list.filter((p) => !this.hasLocation(p));
+      await this.attachCats(missing);   // 只补缺定位这批的猫名，别把有定位的重查一遍
+
+      this.jsData.missingPhotos = missing;
+      this.jsData.missingGroups = this.buildMissingGroups(missing);
+      this.jsData.missingLoaded = true;
+      this.setData({ missingLoaded: true, missingError: false, missingTruncated: truncated });
+      this.applyGroups();
+    } catch (e) {
+      console.error("[loadMissing] - 加载失败:", e);
+      this.setData({ missingError: true });
+      wx.showToast({ title: "缺定位加载失败，请重试", icon: "none" });
+    }
+    this._missingLoading = false;
+    this.setData({ missingLoading: false });
+  },
+
+  // 取「有定位」的照片。坐标条件不被支持时退回全量再本地筛，
+  // 宁可多拉一批也别让首屏直接白屏（客户端过滤本来就在，结果不会错）。
+  async fetchLocated() {
+    try {
+      return await this.fetchPhotos(LOCATED_FILTER);
+    } catch (e) {
+      console.warn("[fetchLocated] - 坐标过滤没生效，退回全量筛选:", e);
+      return this.fetchPhotos();
+    }
+  },
+
+  // 分页拉已过审照片，上限 MAX_PAGES * PAGE_SIZE 张；extra 是「有定位 / 缺定位」的过滤条件
+  async fetchPhotos(extra) {
+    const qf = Object.assign({ verified: true, deleted: { $ne: 1 } }, extra || {});
     const all = [];
     for (let page = 0; page < MAX_PAGES; page++) {
       const { result } = await app.mpServerless.db.collection("photo").find(qf, {
@@ -171,13 +222,9 @@ Page({
       });
       const list = result || [];
       all.push(...list);
-      if (list.length < PAGE_SIZE) {
-        this.setData({ truncated: false });
-        return all;
-      }
+      if (list.length < PAGE_SIZE) return { list: all, truncated: false };
     }
-    this.setData({ truncated: true });
-    return all;
+    return { list: all, truncated: true };
   },
 
   // 批量补猫名 / 校区（每 20 个一批 $in）；多次调用是「合并」不是覆盖
@@ -609,8 +656,19 @@ Page({
     const p = this._pointById[id];
     if (p && !p.thumbBad) {
       p.thumbBad = true;
-      this.applyGroups();
+      this.flushThumbBad();
     }
+  },
+
+  // 缩略图失败合并成一次重渲染：私有桶配错时可能连续上百张失败，
+  // 每失败一张就 applyGroups() 会把全量 setData 打满，卡到划不动。
+  flushThumbBad() {
+    if (this._thumbTimer) return;
+    this._thumbTimer = setTimeout(() => {
+      this._thumbTimer = null;
+      if (this._unloaded) return;
+      this.applyGroups();
+    }, 150);
   },
 
   switchMode(e) {
@@ -618,6 +676,13 @@ Page({
     if (!mode || mode === this.data.mode) return;
     this.setData({ mode });
     this.applyGroups();
+    // 缺定位是懒加载的：第一次切到这个页签才去拉，之后走缓存
+    if (mode === "missing") this.loadMissing();
+  },
+
+  retryMissing() {
+    this.setData({ missingError: false });
+    this.loadMissing(true);
   },
 
   // 搜索猫名 / 常驻地，输入时防抖
@@ -680,12 +745,29 @@ Page({
     }
   },
 
-  // 清除定位：这张不再参与地图，猫的位置退回上一张带定位的照片
+  // 清除定位：这张不再参与地图。清除前按「这只猫还剩几张带定位的照片」给不同警告，
+  // 因为清掉最后一张等于让这只猫从喵地图上消失，而原文案只提到「退回上一张」，会让人误操作。
   async clearLocation(e) {
     const { id, cat } = e.currentTarget.dataset;
+    const group = (this.jsData.groups || []).filter((g) => g.cat_id === cat)[0];
+    // groups 里的照片全部带坐标，所以 total 就是这只猫「有定位的照片数」
+    const locatedCount = group ? group.total : 1;
+    const isAnchor = !!(
+      group && group.points.filter((p) => p._id === id && p.isAnchor)[0]
+    );
+    let tip = "猫的位置会退回上一张带定位的照片。";
+    if (locatedCount <= 1) {
+      // 列表被截断时更早的照片没进来，不能断言「唯一」，只说范围内的
+      tip = this.data.truncated
+        ? "已加载的照片里只有这一张带定位（列表已截断），清除后地图上可能就没有这只猫了。"
+        : "这是这只猫唯一带定位的照片，清除后它会从喵地图上消失。";
+    } else if (isAnchor) {
+      tip = "它是喵地图上这只猫当前位置的来源，清除后会退回上一张带定位的照片。";
+    }
+
     const res = await wx.showModal({
       title: "清除定位",
-      content: "清除后这张照片不再参与喵地图，猫的位置会退回上一张带定位的照片。",
+      content: "清除后这张照片不再参与喵地图。\n" + tip,
       confirmText: "清除",
       confirmColor: "#ff383c",
     });
@@ -703,7 +785,8 @@ Page({
       }
       wx.hideLoading();
       this.refreshCat(cat);
-      if (moved && moved.photo_id) {
+      // 缺定位页签没加载过就不往本地塞，免得只塞进这一条造成「部分列表」；留着重进页签时整批拉
+      if (moved && moved.photo_id && this.jsData.missingLoaded) {
         this.jsData.missingPhotos = (this.jsData.missingPhotos || []).concat([moved]);
         this.jsData.missingGroups = this.buildMissingGroups(this.jsData.missingPhotos);
         this.applyGroups();
@@ -879,8 +962,9 @@ Page({
       wx.hideLoading();
 
       if (from === "missing") {
-        // 补上坐标后会从「缺定位」转到「有定位」，重新分组最稳
+        // 补上坐标后会从「缺定位」转到「有定位」，两边都得重拉
         await this.loadData();
+        await this.loadMissing(true);
       } else {
         const p = (this.jsData.photos || []).find((x) => x._id === id);
         if (p) {
