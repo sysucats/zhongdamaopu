@@ -86,6 +86,16 @@
     </view>
   </popup>
 
+  <!-- 旧绝育标记还没有对应医疗记录：提示管理员补一条，有原日期就带进来 -->
+  <view class="sterilize-hint" wx:if="{{sterilizeHint}}">
+    <view class="sterilize-hint-body">
+      <view class="sterilize-hint-title">该猫已标记为已绝育</view>
+      <view class="sterilize-hint-desc" wx:if="{{sterilizeHint.date}}">原记录日期 {{sterilizeHint.date}}，但还没有对应的医疗记录，补充后才会出现在时间线里。</view>
+      <view class="sterilize-hint-desc" wx:else>原记录里没有绝育日期，补充一条绝育记录并确认日期后才会出现在时间线里。</view>
+    </view>
+    <view class="sterilize-hint-action" bindtap="addSterilizeRecord">{{sterilizeHint.date ? '补充记录' : '补充日期'}}</view>
+  </view>
+
   <view class="empty" wx:if="{{!loading && records.length === 0}}">暂无医疗记录</view>
 
   <view class="record-list">

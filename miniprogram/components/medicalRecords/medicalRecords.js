@@ -13,10 +13,28 @@ const TYPES = [
   { key: 'other', name: '其他' },
 ];
 const TYPE_NAMES = Object.fromEntries(TYPES.map(({ key, name }) => [key, name]));
+const STERILIZE_TYPE_INDEX = TYPES.findIndex(type => type.key === 'sterilize');
 
 // 疫苗照片：1-3 张
 const MAX_PHOTOS = 3;
 const PHOTO_COMPRESS_THRESHOLD = 512 * 1024;
+
+const app = getApp();
+
+// cat 上的旧绝育字段（sterilized_time）可能是日期字符串、时间戳或 Date，统一成 yyyy-MM-dd 给日期选择器
+function normalizeDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? '' : formatDate(date, 'yyyy-MM-dd');
+}
+
+// 绝育信息原来存在 cat 文档上，后来改为医疗记录；老猫只有标记没有记录，
+// 医疗 tab 里就完全看不到这条历史，需要提示管理员补一条。
+function buildSterilizeHint(info, records) {
+  if (!info || !info.sterilized) return null;
+  if (records.some(record => record.type === 'sterilize')) return null;
+  return { date: info.date };
+}
 
 function emptyForm() {
   return {
@@ -61,6 +79,8 @@ Component({
   data: {
     records: [],
     loading: true,
+    // 原始绝育标记（cat.sterilized / sterilized_time）尚未生成医疗记录时的提示，{ date } 或 null
+    sterilizeHint: null,
     types: TYPES,
     typeNames: TYPE_NAMES,
     editingId: '',
@@ -106,16 +126,60 @@ Component({
       const requestId = this._requestId = (this._requestId || 0) + 1;
       this.setData({ loading: true });
       try {
-        const res = await api.medicalOp({ operation: 'list', cat_id: catId });
+        const [res, sterilizeInfo] = await Promise.all([
+          api.medicalOp({ operation: 'list', cat_id: catId }),
+          this.loadSterilizeInfo(catId),
+        ]);
         if (requestId !== this._requestId) return;
         if (!res?.result) throw new Error(res?.msg || '加载失败');
-        this.setData({ records: (res.data || []).map(displayRecord), loading: false });
+        const records = (res.data || []).map(displayRecord);
+        this.setData({
+          records,
+          loading: false,
+          sterilizeHint: buildSterilizeHint(sterilizeInfo, records),
+        });
       } catch (error) {
         if (requestId !== this._requestId) return;
         console.error('[medicalRecords] 加载失败', error);
         wx.showToast({ title: '加载医疗记录失败', icon: 'none' });
-        this.setData({ loading: false });
+        this.setData({ loading: false, sterilizeHint: null });
       }
+    },
+
+    // 读 cat 上的旧绝育标记（只读，失败不影响医疗记录列表）
+    async loadSterilizeInfo(catId) {
+      try {
+        const { result } = await app.mpServerless.db.collection('cat').findOne({ _id: catId });
+        if (!result) return null;
+        return {
+          // 只填了日期没勾「已绝育」的老数据同样算已绝育
+          sterilized: !!result.sterilized || !!result.sterilized_time,
+          date: normalizeDate(result.sterilized_time),
+        };
+      } catch (error) {
+        console.warn('[medicalRecords] 读取绝育标记失败', error);
+        return null;
+      }
+    },
+
+    // 用原始绝育信息开一条绝育记录：有原日期就带进来，没有就让管理员自己选（不默认今天）
+    addSterilizeRecord() {
+      const hint = this.data.sterilizeHint;
+      if (!hint) return;
+      const form = emptyForm();
+      form.typeIndex = STERILIZE_TYPE_INDEX;
+      form.record_date = hint.date || '';
+      this.setData({
+        editingId: '',
+        form,
+        photoViews: [],
+        showUserPicker: false,
+        pickerKeyword: '',
+        pickerUsers: [],
+        showEditor: true,
+      });
+      // 没有原日期时 record_date 留空、保存按钮禁用，这里说明一下原因
+      if (!form.record_date) wx.showToast({ title: '请先确认绝育日期', icon: 'none' });
     },
 
     addRecord() {

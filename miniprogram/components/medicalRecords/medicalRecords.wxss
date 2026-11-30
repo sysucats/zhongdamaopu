@@ -147,6 +147,40 @@
   text-align: center;
   color: var(--color-gray-max);
 }
+
+/* 旧绝育标记（cat.sterilized）还没有对应医疗记录时的提示条 */
+.sterilize-hint {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 0 30rpx 24rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: var(--color-status-pending-bg);
+}
+.sterilize-hint-body {
+  flex: 1;
+  min-width: 0;
+}
+.sterilize-hint-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-status-pending-text);
+}
+.sterilize-hint-desc {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--color-status-pending-text);
+}
+.sterilize-hint-action {
+  flex: none;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+  font-size: 24rpx;
+}
 .editor-fields {
   box-sizing: border-box;
 }
