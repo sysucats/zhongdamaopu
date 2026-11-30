@@ -43,4 +43,3 @@
   <view class="leaderboard-state" wx:elif="{{ranks.length === 0}}">暂无拍照月榜</view>
   <view class="leaderboard-meta" wx:if="{{rankTime}}">更新于 {{rankTime}}</view>
 </view>
-

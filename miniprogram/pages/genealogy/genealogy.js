@@ -24,6 +24,16 @@ const tipInterval = 24; // 提示间隔时间 hours
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 const app = getApp();
 
+// 首页默认排序：最近有照片的在前，人气兜底。'default' 时取页后还会打乱，保持原有的曝光公平
+const DEFAULT_SORT = { mphoto: -1, popularity: -1 };
+// 能直接交给数据库排的几档。另外两档没有可排字段，走本地算序（见 getNotesOrder / getPopOrder）：
+// 留言数没有持久化计数；热力值是 popularity 与照片数的加权和，find 的 sort 不支持表达式。
+const SORT_SPECS = {
+  mphoto: { mphoto: -1 },
+  photos: { photo_count_total: -1 },
+  create_time: { create_time: -1 },
+};
+
 Page({
   data: {
     cats: [],
@@ -36,9 +46,27 @@ Page({
     navVars: '',
     navM: {},
     filterTop: 0,
+    // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
+    // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
+    filters_search: '',
+    // 每次重新加载列表时加 1，交给 collapseNav.wxs：列表回到顶部，搜索栏随之展开
+    navReset: 0,
     filters_empty: true,
     filters_count: 0,
+    // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
+    sort_key: 'default',
+    sort_pick: 'default',
+    sort_show: false,
+    sort_name: '默认排序',
+    sorts: [
+      { key: 'default', name: '默认排序', hint: '最近有照片的在前' },
+      { key: 'mphoto', name: '照片更新', hint: '按最近一张照片的时间' },
+      { key: 'popularity', name: '热力值', hint: '浏览数与照片数综合' },
+      { key: 'notes', name: '留言数', hint: '按便利贴数量' },
+      { key: 'photos', name: '照片数', hint: '按累计照片张数' },
+      { key: 'create_time', name: '入驻时间', hint: '按档案建立时间，新的在前' },
+    ],
     catsMax: 0,
     loading: false,
     loadnomore: false,
@@ -64,6 +92,9 @@ Page({
     catsStep: 1,
     loadingLock: 0,
     pageLoadingLock: false,
+    // 本地算序缓存（留言数 / 热力值），筛选或排序一变就由 clearOrderCache 作废
+    notesOrder: null,
+    popOrder: null,
     // 新增：待处理的scene参数
     pendingScene: null
   },
@@ -409,6 +440,8 @@ Page({
   async reloadCats() {
     this.jsData.loadingLock++;
     const nowLoadingLock = this.jsData.loadingLock;
+    // 筛选或排序变了，本地算序得到的 id 列表随之作废（留言数、热力值各自缓存了一份）
+    this.clearOrderCache();
     
     const query = await this.fGet();
     const { result: cat_count } = await app.mpServerless.db.collection('cat').count(query);
@@ -421,7 +454,9 @@ Page({
     this.setData({
       cats: [],
       expandedCatIndex: -1,
+      // 列表清空后自然回到顶部（scroll-top 可能本来就是 0、不会触发滚动事件），通知搜索栏展开
       targetScrollTop: 0,
+      navReset: this.data.navReset + 1,
       catsMax: cat_count,
       loadnomore: false,
       filters_empty: Object.keys(query).length === 0,
@@ -445,14 +480,27 @@ Page({
     const cats = this.data.cats;
     const step = this.jsData.catsStep;
     const query = await this.fGet();
+    const sortKey = this.data.sort_key || 'default';
     
-    let { result: new_cats } = await app.mpServerless.db.collection('cat').find(query, { 
-      sort: { mphoto: -1, popularity: -1 }, 
-      skip: cats.length, 
-      limit: step 
-    });
-    
-    new_cats = shuffle(new_cats);
+    let new_cats;
+    if (sortKey === 'notes') {
+      // 留言数没有持久化字段：先算出完整的有序 id 列表，再按页切片取回文档
+      const order = await this.getNotesOrder(query);
+      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+    } else if (sortKey === 'popularity') {
+      // 热力值要与卡片上显示的数字一致（复合分），同样先算序再切片
+      const order = await this.getPopOrder(query);
+      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+    } else {
+      let { result } = await app.mpServerless.db.collection('cat').find(query, {
+        sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
+        skip: cats.length,
+        limit: step
+      });
+      new_cats = result || [];
+      // 只有默认排序才打乱；选了排序就得严格按序，否则用户会觉得「排序不准」
+      if (sortKey === 'default') new_cats = shuffle(new_cats);
+    }
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
     
@@ -485,6 +533,105 @@ Page({
     });
 
     await this.loadCatsPhoto();
+  },
+
+  // 按给定的 id 顺序取回猫文档：$in 的返回顺序不保证，要按列表重排
+  async fetchCatsByIds(ids) {
+    if (!ids || !ids.length) return [];
+    const { result } = await app.mpServerless.db.collection('cat').find(
+      { _id: { $in: ids } },
+      { limit: ids.length }
+    );
+    const map = new Map();
+    (result || []).forEach(c => map.set(c._id, c));
+    return ids.map(id => map.get(id)).filter(Boolean);
+  },
+
+  // 本地算序得到的 id 列表是「某一次筛选 + 某一个排序」的快照，条件一变就必须重算
+  clearOrderCache() {
+    this.jsData.notesOrder = null;
+    this.jsData.popOrder = null;
+  },
+
+  // 取回筛选命中的全部猫（只取排序列），供本地算序用。按实际返回条数推进 skip：
+  // 不能按「不足 PAGE 就停」，服务端对 limit 的上限可能比 PAGE 更小，那样会跳着漏数据
+  async fetchAllCatsForOrder(query, projection) {
+    const PAGE = 200;
+    const cats = [];
+    let skip = 0;
+    // 上限 2000 是防御：猫量级远小于它，万一将来暴涨也不会把首页拖死
+    while (skip <= 2000) {
+      const { result } = await app.mpServerless.db.collection('cat').find(query, {
+        projection,
+        skip,
+        limit: PAGE
+      });
+      const batch = result || [];
+      cats.push(...batch);
+      if (!batch.length) break;
+      skip += batch.length;
+    }
+    return cats;
+  },
+
+  // 留言数排序：cat 上没有持久化的便利贴计数字段，只能现算一次完整顺序，分页时按 id 切片复用
+  async getNotesOrder(query) {
+    if (this.jsData.notesOrder) return this.jsData.notesOrder;
+
+    // 1) 取回所有符合筛选条件的猫（只取排序列），量大时分批
+    const cats = await this.fetchAllCatsForOrder(query, { _id: 1, mphoto: 1 });
+
+    // 2) 统计便利贴数。一批 40 只、单批上限 1000 条，足够覆盖单批留言量而不被截断
+    const db = app.mpServerless.db;
+    const tally = new Map();
+    const CHUNK = 40;
+    for (let i = 0; i < cats.length; i += CHUNK) {
+      const ids = cats.slice(i, i + CHUNK).map(c => c._id);
+      const { result } = await db.collection('comment').find(
+        { cat_id: { $in: ids }, deleted: { $ne: true } },
+        { projection: { cat_id: 1, photo_id: 1 }, limit: 1000 }
+      );
+      (result || []).forEach(c => {
+        if (!c || c.photo_id) return; // 照片评论不算便利贴
+        tally.set(c.cat_id, (tally.get(c.cat_id) || 0) + 1);
+      });
+    }
+
+    // 3) 留言多的在前，同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
+    const scored = cats.map(c => ({
+      id: c._id,
+      n: tally.get(c._id) || 0,
+      t: c.mphoto || ''
+    }));
+    scored.sort((a, b) => b.n - a.n || (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));
+
+    this.jsData.notesOrder = scored.map(s => s.id);
+    return this.jsData.notesOrder;
+  },
+
+  // 热力值排序：页面显示的是 popularity + photo_count_total × photoPopWeight 的复合分
+  // （genealogy.wxml / detailCat.wxml 同一个公式）。只按 popularity 排会出现
+  // 「照片多但点击少的猫排在前面、卡片数字却更小」的错乱，所以这里必须用同一个和值。
+  // 权重来自页面设置，与展示端同源，管理员改了也不会两边不一致。
+  async getPopOrder(query) {
+    if (this.jsData.popOrder) return this.jsData.popOrder;
+    const weight = Number(this.data.photoPopWeight) || 10;
+
+    const cats = await this.fetchAllCatsForOrder(query, {
+      _id: 1, mphoto: 1, popularity: 1, photo_count_total: 1
+    });
+
+    const scored = cats.map(c => ({
+      id: c._id,
+      // 字段可能缺失或是字符串（历史数据），统一按数字处理
+      s: (Number(c.popularity) || 0) + (Number(c.photo_count_total) || 0) * weight,
+      t: c.mphoto || ''
+    }));
+    // 同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
+    scored.sort((a, b) => b.s - a.s || (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));
+
+    this.jsData.popOrder = scored.map(s => s.id);
+    return this.jsData.popOrder;
   },
 
   async loadCatsPhoto() {
@@ -606,7 +753,6 @@ Page({
       query.select('#card-' + index).boundingClientRect();
       query.select('.cards').scrollOffset();
       query.select('.cards').boundingClientRect();
-      query.select('#search').boundingClientRect();
       query.exec(res => {
         if (!res || !res[0] || !res[1] || !res[2]) return;
         const cardRect = res[0];        // card 相对视口的位置
@@ -614,10 +760,13 @@ Page({
         const svRect = res[2];          // scroll-view 相对视口的位置
         // card 在 scroll-view 内容流中的偏移
         const cardOffsetTop = cardRect.top - svRect.top + scrollInfo.scrollTop;
-        // 卡片停在搜索栏当前下沿往下 24rpx（搜索栏可能已收进导航栏）
+        // 卡片停在「滚到位后」顶部遮挡的下沿往下 24rpx：滚到位后搜索栏收起则遮到导航栏下沿，展开则到搜索栏下沿
         const rpxToPx = wx.getWindowInfo().windowWidth / 750;
-        const offset = 24 * rpxToPx + (res[3] ? res[3].bottom : 0);
-        const targetScrollTop = Math.max(0, cardOffsetTop - offset);
+        const { navOn, navOff, navBottom, searchBottom, navCollapsed } = this.jsData;
+        let targetScrollTop = Math.max(0, cardOffsetTop - 24 * rpxToPx - searchBottom);
+        if (targetScrollTop > navOn || (navCollapsed && targetScrollTop >= navOff)) {
+          targetScrollTop = Math.max(0, cardOffsetTop - 24 * rpxToPx - navBottom);
+        }
         this.setData({ targetScrollTop });
       });
     });
@@ -674,30 +823,25 @@ Page({
   },
 
   // 过滤器相关函数
-  voidMove: function () { },
-  
   // 打开时记下当前筛选，点蒙层或再点筛选按钮收起时还原，只有「完成」才应用
   fToggle: function () {
     if (this.data.filters_show) this.fCancel();
     else this.fShow();
   },
 
+  // 卡片与按钮、蒙层同一次更新出现，过渡同时开始。位置按搜索栏最终状态直接算：收起时导航栏下沿、展开时搜索栏下沿，再往下 16rpx
   fShow: function () {
+    if (this.data.sort_show) this.setData({ sort_show: false }); // 与排序面板互斥
     this.jsData.filtersSnapshot = JSON.parse(JSON.stringify(this.data.filters));
-    // 搜索栏可能已收进导航栏：卡片从「搜索栏下沿」和「导航栏下沿」中较低的那个往下 16rpx 展开
-    this.createSelectorQuery().select('#search').boundingClientRect().exec(res => {
-      const rect = res && res[0];
-      const rpx = wx.getWindowInfo().windowWidth / 750;
-      const filterTop = rect ? Math.round(Math.max(rect.bottom, this.jsData.navBottom || 0) + 16 * rpx) : 0;
-      this.setFilters(this.data.filters, { filters_show: true, filterTop });
-    });
+    const { navCollapsed, navBottom, searchBottom } = this.jsData;
+    const rpx = wx.getWindowInfo().windowWidth / 750;
+    const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
+    this.setFilters(this.data.filters, { filters_show: true, filterTop });
   },
 
-  // collapseNav.wxs 在滚动停在半收起时调用：滚到完全展开（0）或完全收起（d）
-  snapNav: function ({ top }) {
-    // scroll-top 与上次相同时不会触发滚动，加一个极小偏移强制生效
-    const same = Math.abs(this.data.targetScrollTop - top) < 0.5;
-    this.setData({ targetScrollTop: same ? top + 0.1 : top });
+  // collapseNav.wxs 回报搜索栏最终是否收起
+  onNavState: function ({ collapsed }) {
+    this.jsData.navCollapsed = collapsed;
   },
 
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，折叠参数交给 WXS
@@ -713,10 +857,29 @@ Page({
     this.jsData.navBottom = navBottom;
     const searchTop = navBottom + 24 * rpx;            // 展开：导航栏下方 24rpx
     const searchArea = searchTop + 80 * rpx + 16 * rpx; // 下方 16rpx + 校区行自带 8rpx，合起来 24rpx
+
+    // 收起轨迹（进度 p 由 collapseNav.wxs 按时间推进）：先收窄变矮，再升进胶囊那一行，全程不碰胶囊。
+    // 纵向 qy = 4p³ − 3p⁴，横向 qx = smoothstep(p / ps)，两端速度都为 0。
+    // 顶边到胶囊下沿时（纵向进度 pc）横向必须已收完，ps 取满足 qy(ps) = pc 的值，即横向能用的最长区间
+    const rise = searchTop - capsule.top; // 纵向行程：搜索框顶边升到胶囊顶边
+    const pc = Math.min(Math.max((searchTop - capsule.bottom) / rise, 0.02), 0.98);
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (4 * mid ** 3 - 3 * mid ** 4 < pc) lo = mid; else hi = mid;
+    }
+    // 阈值：展开的搜索栏离下方校区行只有 24rpx，所以滚过 20rpx（内容碰到它之前）就收起；
+    // 回到 12rpx 以内展开（中间留缓冲防抖）。快速甩回顶部可能没有滚动事件落在 off 内，由到顶事件兜底
+    const on = 20 * rpx;
+    const off = 12 * rpx;
+    Object.assign(this.jsData, { navOn: on, navOff: off, searchBottom: searchTop + 80 * rpx });
     this.setData({
       navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --search-top: ${searchTop}px; --search-area: ${searchArea}px;`,
       navM: {
-        d: searchTop - capsule.top,                       // 收起时搜索框顶边对齐胶囊顶边
+        on,                                               // scrollTop 超过它收起
+        off,                                              // scrollTop 低于它展开
+        rise,                                             // 纵向行程
+        ps: lo,                                           // 横向（宽、高、左右边距）在进度 ps 时收完
         eh: 80 * rpx,
         ch: capsule.height,
         epl: 32 * rpx,                                     // 展开：左右边距同页面边距
@@ -945,10 +1108,10 @@ Page({
       }
     });
     
-    // 处理搜索输入
-    const filters_input = regReplace(this.data.filters_input);
-    if (filters_input) {
-      const searchTerms = filters_input.trim().split(' ');
+    // 处理搜索词：只用已生效的，输入框里未确认的文字不参与查询（否则翻页会混进新关键词的结果）
+    const search = regReplace(this.data.filters_search);
+    if (search) {
+      const searchTerms = search.trim().split(' ');
       const regexPattern = searchTerms.map(term => `.*${term}.*`).join('|');
       
       conditions.push({
@@ -998,6 +1161,46 @@ Page({
     this.fHide();
     this.unlockBtn();
   },
+
+  // ---------- 排序面板：与筛选同一套动作，点蒙层放弃、点「完成」应用 ----------
+  sToggle: function () {
+    if (this.data.sort_show) this.sCancel();
+    else this.sShow();
+  },
+
+  sShow: function () {
+    if (this.data.filters_show) this.fHide(); // 两个面板互斥，避免叠在一起
+    // 与筛选卡片同一水平位置：按搜索栏最终状态直接算（收起时导航栏下沿、展开时搜索栏下沿），再往下 16rpx
+    const { navCollapsed, navBottom, searchBottom } = this.jsData;
+    const rpx = wx.getWindowInfo().windowWidth / 750;
+    const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
+    // 每次展开都从「当前生效项」起步，上次没点完成的选择不带进来
+    this.setData({ sort_show: true, sort_pick: this.data.sort_key, filterTop });
+  },
+
+  sCancel: function () {
+    this.setData({ sort_show: false });
+  },
+
+  sPick: function (e) {
+    this.setData({ sort_pick: e.currentTarget.dataset.key });
+  },
+
+  sReset: function () {
+    this.setData({ sort_pick: 'default' });
+  },
+
+  sConfirm: function () {
+    const key = this.data.sort_pick;
+    this.setData({ sort_show: false });
+    if (key === this.data.sort_key) return; // 没变就不重新拉数据，省一次全量查询
+    const picked = this.data.sorts.find(s => s.key === key);
+    this.setData({ sort_key: key, sort_name: picked ? picked.name : '默认排序' });
+    this.clearOrderCache();
+    this.lockBtn();
+    this.reloadCats();
+    this.unlockBtn();
+  },
   
   fReset: async function() {
     const filters = this.data.filters.map(mainF => ({
@@ -1027,17 +1230,43 @@ Page({
     await this.fConfirm();
   },
   
+  // 搜索：输入框里的文字只有按键盘搜索键才生效。聚焦就在原地输入，没有单独的搜索模式
+  fSearchFocus: function() {
+    clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
+    this.jsData.searchEditing = true;
+    if (this.data.filters_show) this.fCancel(); // 筛选卡片开着时去搜索，放弃筛选修改
+  },
+
+  // 收起键盘但没按搜索：输入框恢复成已生效的搜索词，避免「框里是一个词、列表是另一个结果」。
+  // 稍等一下再判断：按搜索键时失焦可能先于 confirm 到达，点叉号也会短暂失焦
+  fSearchBlur: function() {
+    clearTimeout(this.jsData.searchBlurTimer);
+    this.jsData.searchBlurTimer = setTimeout(() => {
+      if (!this.jsData.searchEditing) return;
+      this.jsData.searchEditing = false;
+      this.setData({ filters_input: this.data.filters_search });
+    }, 150);
+  },
+
   fSearchInput: function(e) {
     this.setData({ filters_input: e.detail.value });
   },
   
   fSearch: function() {
-    this.reloadCats();
+    clearTimeout(this.jsData.searchBlurTimer);
+    this.jsData.searchEditing = false;
+    const value = (this.data.filters_input || '').trim();
+    const changed = value !== this.data.filters_search;
+    this.setData({ filters_input: value, filters_search: value });
+    if (changed) this.reloadCats();
   },
   
-  fSearchClear: async function() {
-    await this.setData({ filters_input: "" });
-    this.fSearch();
+  // 叉号：输入框已由 input 事件清空。正在输入时只是改输入，不加载；
+  // 没在输入时叉号只会出现在已生效的搜索词上，这时清掉才重新加载
+  fSearchClear: function() {
+    if (this.jsData.searchEditing || !this.data.filters_search) return;
+    this.setData({ filters_search: '' });
+    this.reloadCats();
   },
   
   // 广告相关
@@ -1139,8 +1368,9 @@ Page({
   async clickBackFirstPageBtn() {
     if (this.jsData.pageLoadingLock) return false;
     this.lockBtn();
+    // 先清搜索词再重置筛选，只由 fReset 加载一次
+    this.setData({ filters_input: '', filters_search: '' });
     await this.fReset();
-    await this.fSearchClear();
     this.unlockBtn();
   },
 
