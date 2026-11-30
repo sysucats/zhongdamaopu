@@ -1,6 +1,10 @@
 {
   "usingComponents": {
-    "newsModal": "/components/newsModal/newsModal"
+    "newsModal": "/components/newsModal/newsModal",
+    "search-bar": "/components/searchBar/searchBar",
+    "mask": "/components/mask/mask"
   },
-  "disableScroll": true
+  "disableScroll": true,
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black"
 }

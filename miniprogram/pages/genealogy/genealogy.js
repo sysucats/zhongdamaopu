@@ -7,6 +7,7 @@ import {
 } from "../../utils/utils";
 import {
   getAvatar,
+  getCatItem,
   getVisitedDate
 } from "../../utils/cat";
 import {
@@ -19,22 +20,53 @@ import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
 import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 
-const default_png = undefined;
 const tipInterval = 24; // 提示间隔时间 hours
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 const app = getApp();
+
+// 首页默认排序：最近有照片的在前，人气兜底。'default' 时取页后还会打乱，保持原有的曝光公平
+const DEFAULT_SORT = { mphoto: -1, popularity: -1 };
+// 能直接交给数据库排的几档。另外两档没有可排字段，走本地算序（见 getNotesOrder / getPopOrder）：
+// 留言数没有持久化计数；热力值是 popularity 与照片数的加权和，find 的 sort 不支持表达式。
+const SORT_SPECS = {
+  mphoto: { mphoto: -1 },
+  photos: { photo_count_total: -1 },
+  create_time: { create_time: -1 },
+};
 
 Page({
   data: {
     cats: [],
     filters: [],
     filters_sub: 0,
-    filters_legal: true,
     filters_show: false,
+    filters_tab_counts: [],
+    campus_on: [],
+    // 自定义导航栏：尺寸变量（挂在根节点）、折叠参数（给 collapseNav.wxs）、筛选卡片起点
+    navVars: '',
+    navM: {},
+    filterTop: 0,
+    // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
+    // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
-    filters_show_shadow: false,
+    filters_search: '',
+    // 每次重新加载列表时加 1，交给 collapseNav.wxs：列表回到顶部，搜索栏随之展开
+    navReset: 0,
     filters_empty: true,
-    heights: { filters: 40 },
+    filters_count: 0,
+    // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
+    sort_key: 'default',
+    sort_pick: 'default',
+    sort_show: false,
+    sort_name: '默认排序',
+    sorts: [
+      { key: 'default', name: '默认排序', hint: '最近有照片的在前' },
+      { key: 'mphoto', name: '照片更新', hint: '按最近一张照片的时间' },
+      { key: 'popularity', name: '热力值', hint: '浏览数与照片数综合' },
+      { key: 'notes', name: '留言数', hint: '按便利贴数量' },
+      { key: 'photos', name: '照片数', hint: '按累计照片张数' },
+      { key: 'create_time', name: '入驻时间', hint: '按档案建立时间，新的在前' },
+    ],
     catsMax: 0,
     loading: false,
     loadnomore: false,
@@ -45,8 +77,6 @@ Page({
     newsList: [],
     newsImage: "",
     text_cfg: config.text,
-    // 新增：数据加载完成标志
-    dataReady: false,
     // 卡片展开：当前展开的卡片索引，-1 表示无；展开后加 wide 样式、滚动到顶部、显示动作按钮
     expandedCatIndex: -1,
     // scroll-view 的 scroll-top，展开时计算带余量的目标值平滑滚动，避免顶部被遮挡
@@ -62,6 +92,9 @@ Page({
     catsStep: 1,
     loadingLock: 0,
     pageLoadingLock: false,
+    // 本地算序缓存（留言数 / 热力值），筛选或排序一变就由 clearOrderCache 作废
+    notesOrder: null,
+    popOrder: null,
     // 新增：待处理的scene参数
     pendingScene: null
   },
@@ -78,6 +111,8 @@ Page({
         pendingScene: null
       };
     }
+
+    this.initNavMetrics();
     
     // 保存scene参数，但不立即处理
     if (options.scene) {
@@ -175,9 +210,6 @@ Page({
       console.warn('检查用户权限失败:', e.message);
     }
 
-    // 标记数据加载完成
-    this.setData({ dataReady: true });
-    
     // 处理待处理的scene参数
     if (this.jsData.pendingScene) {
       this.handlePendingScene();
@@ -371,10 +403,6 @@ Page({
     await this.reloadCats();
   },
 
-  onReady: function () {
-    this.getHeights();
-  },
-
   onReachBottom: async function () {
     await this.loadMoreCats();
   },
@@ -412,6 +440,8 @@ Page({
   async reloadCats() {
     this.jsData.loadingLock++;
     const nowLoadingLock = this.jsData.loadingLock;
+    // 筛选或排序变了，本地算序得到的 id 列表随之作废（留言数、热力值各自缓存了一份）
+    this.clearOrderCache();
     
     const query = await this.fGet();
     const { result: cat_count } = await app.mpServerless.db.collection('cat').count(query);
@@ -424,7 +454,9 @@ Page({
     this.setData({
       cats: [],
       expandedCatIndex: -1,
+      // 列表清空后自然回到顶部（scroll-top 可能本来就是 0、不会触发滚动事件），通知搜索栏展开
       targetScrollTop: 0,
+      navReset: this.data.navReset + 1,
       catsMax: cat_count,
       loadnomore: false,
       filters_empty: Object.keys(query).length === 0,
@@ -448,26 +480,41 @@ Page({
     const cats = this.data.cats;
     const step = this.jsData.catsStep;
     const query = await this.fGet();
+    const sortKey = this.data.sort_key || 'default';
     
-    let { result: new_cats } = await app.mpServerless.db.collection('cat').find(query, { 
-      sort: { mphoto: -1, popularity: -1 }, 
-      skip: cats.length, 
-      limit: step 
-    });
-    
-    new_cats = shuffle(new_cats);
+    let new_cats;
+    if (sortKey === 'notes') {
+      // 留言数没有持久化字段：先算出完整的有序 id 列表，再按页切片取回文档
+      const order = await this.getNotesOrder(query);
+      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+    } else if (sortKey === 'popularity') {
+      // 热力值要与卡片上显示的数字一致（复合分），同样先算序再切片
+      const order = await this.getPopOrder(query);
+      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+    } else {
+      let { result } = await app.mpServerless.db.collection('cat').find(query, {
+        sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
+        skip: cats.length,
+        limit: step
+      });
+      new_cats = result || [];
+      // 只有默认排序才打乱；选了排序就得严格按序，否则用户会觉得「排序不准」
+      if (sortKey === 'default') new_cats = shuffle(new_cats);
+    }
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
     
     const today = new Date();
     new_cats.forEach(d => {
-      d.photo = default_png;
-      d.characteristics_string = [(d.colour || '') + ''].concat(d.characteristics || []).join('，');
+      d.photo = undefined; // 首图稍后由 loadCatPhoto 按需拉取
+      // 卡片上花色单独成胶囊，特征行只放其余描述
+      d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
       
       if (d.mphoto) {
         const modified_date = new Date(d.mphoto);
         const delta_days = (today - modified_date) / (1000 * 3600 * 24);
         d.mphoto_new = delta_days < 7;
+        d.mphoto_ago = delta_days < 1 ? '今天' : delta_days < 2 ? '昨天' : `${Math.floor(delta_days)} 天前`;
         
         const visit_date = getVisitedDate(d._id);
         if (visit_date >= modified_date) {
@@ -488,6 +535,105 @@ Page({
     await this.loadCatsPhoto();
   },
 
+  // 按给定的 id 顺序取回猫文档：$in 的返回顺序不保证，要按列表重排
+  async fetchCatsByIds(ids) {
+    if (!ids || !ids.length) return [];
+    const { result } = await app.mpServerless.db.collection('cat').find(
+      { _id: { $in: ids } },
+      { limit: ids.length }
+    );
+    const map = new Map();
+    (result || []).forEach(c => map.set(c._id, c));
+    return ids.map(id => map.get(id)).filter(Boolean);
+  },
+
+  // 本地算序得到的 id 列表是「某一次筛选 + 某一个排序」的快照，条件一变就必须重算
+  clearOrderCache() {
+    this.jsData.notesOrder = null;
+    this.jsData.popOrder = null;
+  },
+
+  // 取回筛选命中的全部猫（只取排序列），供本地算序用。按实际返回条数推进 skip：
+  // 不能按「不足 PAGE 就停」，服务端对 limit 的上限可能比 PAGE 更小，那样会跳着漏数据
+  async fetchAllCatsForOrder(query, projection) {
+    const PAGE = 200;
+    const cats = [];
+    let skip = 0;
+    // 上限 2000 是防御：猫量级远小于它，万一将来暴涨也不会把首页拖死
+    while (skip <= 2000) {
+      const { result } = await app.mpServerless.db.collection('cat').find(query, {
+        projection,
+        skip,
+        limit: PAGE
+      });
+      const batch = result || [];
+      cats.push(...batch);
+      if (!batch.length) break;
+      skip += batch.length;
+    }
+    return cats;
+  },
+
+  // 留言数排序：cat 上没有持久化的便利贴计数字段，只能现算一次完整顺序，分页时按 id 切片复用
+  async getNotesOrder(query) {
+    if (this.jsData.notesOrder) return this.jsData.notesOrder;
+
+    // 1) 取回所有符合筛选条件的猫（只取排序列），量大时分批
+    const cats = await this.fetchAllCatsForOrder(query, { _id: 1, mphoto: 1 });
+
+    // 2) 统计便利贴数。一批 40 只、单批上限 1000 条，足够覆盖单批留言量而不被截断
+    const db = app.mpServerless.db;
+    const tally = new Map();
+    const CHUNK = 40;
+    for (let i = 0; i < cats.length; i += CHUNK) {
+      const ids = cats.slice(i, i + CHUNK).map(c => c._id);
+      const { result } = await db.collection('comment').find(
+        { cat_id: { $in: ids }, deleted: { $ne: true } },
+        { projection: { cat_id: 1, photo_id: 1 }, limit: 1000 }
+      );
+      (result || []).forEach(c => {
+        if (!c || c.photo_id) return; // 照片评论不算便利贴
+        tally.set(c.cat_id, (tally.get(c.cat_id) || 0) + 1);
+      });
+    }
+
+    // 3) 留言多的在前，同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
+    const scored = cats.map(c => ({
+      id: c._id,
+      n: tally.get(c._id) || 0,
+      t: c.mphoto || ''
+    }));
+    scored.sort((a, b) => b.n - a.n || (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));
+
+    this.jsData.notesOrder = scored.map(s => s.id);
+    return this.jsData.notesOrder;
+  },
+
+  // 热力值排序：页面显示的是 popularity + photo_count_total × photoPopWeight 的复合分
+  // （genealogy.wxml / detailCat.wxml 同一个公式）。只按 popularity 排会出现
+  // 「照片多但点击少的猫排在前面、卡片数字却更小」的错乱，所以这里必须用同一个和值。
+  // 权重来自页面设置，与展示端同源，管理员改了也不会两边不一致。
+  async getPopOrder(query) {
+    if (this.jsData.popOrder) return this.jsData.popOrder;
+    const weight = Number(this.data.photoPopWeight) || 10;
+
+    const cats = await this.fetchAllCatsForOrder(query, {
+      _id: 1, mphoto: 1, popularity: 1, photo_count_total: 1
+    });
+
+    const scored = cats.map(c => ({
+      id: c._id,
+      // 字段可能缺失或是字符串（历史数据），统一按数字处理
+      s: (Number(c.popularity) || 0) + (Number(c.photo_count_total) || 0) * weight,
+      t: c.mphoto || ''
+    }));
+    // 同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
+    scored.sort((a, b) => b.s - a.s || (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));
+
+    this.jsData.popOrder = scored.map(s => s.id);
+    return this.jsData.popOrder;
+  },
+
   async loadCatsPhoto() {
     const nowLoadingLock = this.jsData.loadingLock;
     const cats = this.data.cats;
@@ -496,7 +642,7 @@ Page({
     const cat2commentCount = {};
     
     await Promise.all(cats.map(async cat => {
-      if (cat.photo === default_png) {
+      if (cat.photo === undefined) {
         const photo = await getAvatar(cat._id, { bestOnly: true });
         if (photo) {
           if (!photo.userInfo) {
@@ -614,10 +760,13 @@ Page({
         const svRect = res[2];          // scroll-view 相对视口的位置
         // card 在 scroll-view 内容流中的偏移
         const cardOffsetTop = cardRect.top - svRect.top + scrollInfo.scrollTop;
-        // 顶部余量 40rpx 转 px
+        // 卡片停在「滚到位后」顶部遮挡的下沿往下 24rpx：滚到位后搜索栏收起则遮到导航栏下沿，展开则到搜索栏下沿
         const rpxToPx = wx.getWindowInfo().windowWidth / 750;
-        const offset = 40 * rpxToPx;
-        const targetScrollTop = Math.max(0, cardOffsetTop - offset);
+        const { navOn, navOff, navBottom, searchBottom, navCollapsed } = this.jsData;
+        let targetScrollTop = Math.max(0, cardOffsetTop - 24 * rpxToPx - searchBottom);
+        if (targetScrollTop > navOn || (navCollapsed && targetScrollTop >= navOff)) {
+          targetScrollTop = Math.max(0, cardOffsetTop - 24 * rpxToPx - navBottom);
+        }
         this.setData({ targetScrollTop });
       });
     });
@@ -664,20 +813,6 @@ Page({
     wx.navigateTo({ url: `/pages/manage/catManage/catManage?cat_id=${cat_id}&activeTab=info` });
   },
 
-  getHeights() {
-    wx.getSystemInfo({
-      success: res => {
-        this.setData({
-          "heights.filters": res.screenHeight * 0.065,
-          "heights.screenHeight": res.screenHeight,
-          "heights.windowHeight": res.windowHeight,
-          "heights.statusBarHeight": res.statusBarHeight,
-          "heights.rpx2px": res.windowWidth / 750,
-        });
-      }
-    });
-  },
-
   async bindManageCat(e) {
     if (await isManagerAsync()) {
       const cat_id = e.currentTarget.dataset.cat_id;
@@ -688,94 +823,150 @@ Page({
   },
 
   // 过滤器相关函数
-  voidMove: function () { },
-  
+  // 打开时记下当前筛选，点蒙层或再点筛选按钮收起时还原，只有「完成」才应用
   fToggle: function () {
-    this.setData({ filters_show: !this.data.filters_show });
+    if (this.data.filters_show) this.fCancel();
+    else this.fShow();
   },
-  
+
+  // 卡片与按钮、蒙层同一次更新出现，过渡同时开始。位置按搜索栏最终状态直接算：收起时导航栏下沿、展开时搜索栏下沿，再往下 16rpx
   fShow: function () {
-    this.setData({ filters_show: true });
+    if (this.data.sort_show) this.setData({ sort_show: false }); // 与排序面板互斥
+    this.jsData.filtersSnapshot = JSON.parse(JSON.stringify(this.data.filters));
+    const { navCollapsed, navBottom, searchBottom } = this.jsData;
+    const rpx = wx.getWindowInfo().windowWidth / 750;
+    const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
+    this.setFilters(this.data.filters, { filters_show: true, filterTop });
   },
-  
+
+  // collapseNav.wxs 回报搜索栏最终是否收起
+  onNavState: function ({ collapsed }) {
+    this.jsData.navCollapsed = collapsed;
+  },
+
+  // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，折叠参数交给 WXS
+  initNavMetrics: function () {
+    const win = wx.getWindowInfo();
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    const rpx = win.windowWidth / 750;
+    const statusBar = win.statusBarHeight || 20;
+    // 和系统导航栏同高：状态栏 + iOS 44 / 安卓 48；胶囊在这一行里偏上，不能按胶囊上下对称算
+    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
+    const rowHeight = platform === 'android' ? 48 : 44;
+    const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    this.jsData.navBottom = navBottom;
+    const searchTop = navBottom + 24 * rpx;            // 展开：导航栏下方 24rpx
+    const searchArea = searchTop + 80 * rpx + 16 * rpx; // 下方 16rpx + 校区行自带 8rpx，合起来 24rpx
+
+    // 收起轨迹（进度 p 由 collapseNav.wxs 按时间推进）：先收窄变矮，再升进胶囊那一行，全程不碰胶囊。
+    // 纵向 qy = 4p³ − 3p⁴，横向 qx = smoothstep(p / ps)，两端速度都为 0。
+    // 顶边到胶囊下沿时（纵向进度 pc）横向必须已收完，ps 取满足 qy(ps) = pc 的值，即横向能用的最长区间
+    const rise = searchTop - capsule.top; // 纵向行程：搜索框顶边升到胶囊顶边
+    const pc = Math.min(Math.max((searchTop - capsule.bottom) / rise, 0.02), 0.98);
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (4 * mid ** 3 - 3 * mid ** 4 < pc) lo = mid; else hi = mid;
+    }
+    // 阈值：展开的搜索栏离下方校区行只有 24rpx，所以滚过 20rpx（内容碰到它之前）就收起；
+    // 回到 12rpx 以内展开（中间留缓冲防抖）。快速甩回顶部可能没有滚动事件落在 off 内，由到顶事件兜底
+    const on = 20 * rpx;
+    const off = 12 * rpx;
+    Object.assign(this.jsData, { navOn: on, navOff: off, searchBottom: searchTop + 80 * rpx });
+    this.setData({
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --search-top: ${searchTop}px; --search-area: ${searchArea}px;`,
+      navM: {
+        on,                                               // scrollTop 超过它收起
+        off,                                              // scrollTop 低于它展开
+        rise,                                             // 纵向行程
+        ps: lo,                                           // 横向（宽、高、左右边距）在进度 ps 时收完
+        eh: 80 * rpx,
+        ch: capsule.height,
+        epl: 32 * rpx,                                     // 展开：左右边距同页面边距
+        epr: 32 * rpx,
+        cpl: win.windowWidth - capsule.right,              // 收起：左边距与胶囊右侧留白相同，左右对称
+        cpr: win.windowWidth - capsule.left + 16 * rpx,    // 收起：筛选按钮离胶囊 16rpx
+      },
+    });
+  },
+
   fHide: function () {
+    this.jsData.filtersSnapshot = null;
     this.setData({ filters_show: false });
   },
-  
+
+  fCancel: function () {
+    const snapshot = this.jsData.filtersSnapshot;
+    this.jsData.filtersSnapshot = null;
+    this.setData({ filters_show: false });
+    if (snapshot) this.setFilters(snapshot);
+  },
+
   fClickMain: function (e) {
-    const filters = this.data.filters.map((f, i) => ({
-      ...f,
-      active: i === e.currentTarget.dataset.index
-    }));
-    
-    this.setData({
-      filters,
-      filters_sub: e.currentTarget.dataset.index
-    });
+    this.setData({ filters_sub: e.currentTarget.dataset.index });
   },
-  
-  fClickCategory: async function (e, singleChoose) {
-    const filters = [...this.data.filters];
-    let filters_sub = e.target.dataset.filters_sub;
-    if (filters_sub === undefined) filters_sub = this.data.filters_sub;
-    
-    const index = e.target.dataset.index;
-    const category = filters[filters_sub].category[index];
-    const all_active = !category.all_active;
-    
-    if (index === 0 || singleChoose) {
-      filters[filters_sub].category.forEach((ctg, i) => {
-        ctg.all_active = i === index ? all_active : false;
-        ctg.items.forEach(item => { item.active = false; });
-      });
+
+  // 写回筛选，并算出面板要用的派生数据：各组已选项数、各校区是否选中
+  setFilters: function (filters, extra = {}) {
+    const isOn = c => c.all_active || c.items.some(item => item.active);
+    const filters_tab_counts = filters.map(mainF => {
+      const cats = mainF.category;
+      if (cats[0].all_active) return 0;
+      if (mainF.cateKey) return cats.filter((c, i) => i > 0 && isOn(c)).length;
+      return cats.reduce((n, c, i) => n + c.items.filter(item => item.active).length + (i > 0 && c.all_active ? 1 : 0), 0);
+    });
+    const campusF = filters.find(mainF => mainF.cateKey);
+    const campus_on = campusF ? campusF.category.map((c, i) => i > 0 && isOn(c)) : [];
+    this.setData({ ...extra, filters, filters_tab_counts, campus_on });
+  },
+
+  // 面板里点选项：data-cat 为分类下标，data-item 为分类内选项下标（缺省表示点分类本身）
+  fPick: function (e) {
+    const { cat, item } = e.currentTarget.dataset;
+    const filters = this.data.filters;
+    const mainF = filters[this.data.filters_sub];
+    const cats = mainF.category;
+    const resetAll = () => cats.forEach((c, i) => {
+      c.all_active = i === 0;
+      c.items.forEach(it => { it.active = false; });
+    });
+
+    if (cat === 0 && item === undefined) {
+      // 「全部 X」
+      resetAll();
+    } else if (item === undefined) {
+      // 校区：整校区开关，区域清空
+      const c = cats[cat];
+      const on = c.all_active || c.items.some(it => it.active);
+      c.items.forEach(it => { it.active = false; });
+      c.all_active = !on;
+      if (!on) cats[0].all_active = false;
     } else {
-      filters[filters_sub].category[0].all_active = false;
-      category.all_active = all_active;
-      category.items.forEach(item => { item.active = false; });
-    }
-    
-    this.setData({
-      filters,
-      filters_legal: this.fCheckLegal(filters)
-    });
-  },
-  
-  fClickSub: function (e) {
-    const filters = [...this.data.filters];
-    const filters_sub = this.data.filters_sub;
-    const categoryIndex = e.target.dataset.index;
-    const itemIndex = e.target.dataset.innerindex;
-    
-    const category = filters[filters_sub].category[categoryIndex];
-    category.items[itemIndex].active = !category.items[itemIndex].active;
-    category.all_active = false;
-    
-    if (categoryIndex !== 0) {
-      filters[filters_sub].category[0].all_active = false;
-    }
-    
-    this.setData({
-      filters,
-      filters_legal: this.fCheckLegal(filters)
-    });
-  },
-  
-  fCheckLegal: function (filters) {
-    for (const mainF of filters) {
-      if (mainF.category[0].all_active) continue;
-      
-      let count = 0;
-      for (const category of mainF.category) {
-        if (category.all_active) {
-          count += category.items.length;
-        } else {
-          count += category.items.filter(item => item.active).length;
-        }
+      const c = cats[cat];
+      c.items[item].active = !c.items[item].active;
+      if (mainF.cateKey) {
+        // 校区下的区域一个都不选时，回到整个校区
+        c.all_active = !c.items.some(it => it.active);
+      } else {
+        c.all_active = false;
+        cats[0].all_active = false;
       }
-      
-      if (count === 0) return false;
     }
-    return true;
+
+    // 一项都没选时回到「全部」，保证面板始终是合法状态
+    const any = cats.some((c, i) => (i > 0 && c.all_active) || c.items.some(it => it.active));
+    if (!any) resetAll();
+    this.setFilters(filters);
+  },
+
+  // 面板里的「重置」只清空选择，点「完成」才应用
+  fResetPanel: function () {
+    const filters = this.data.filters;
+    filters.forEach(mainF => mainF.category.forEach(c => {
+      c.all_active = c.name.includes('全部');
+      c.items.forEach(it => { it.active = false; });
+    }));
+    this.setFilters(filters);
   },
 
   // advance版状态过滤器，临时添加，期待完全重构。（TODO）
@@ -864,14 +1055,24 @@ Page({
       
       // 处理其他过滤器 (area, colour)
       if (mainF.category[0].all_active) return;
-      
+
+      // 校区：整校区选中按 campus 过滤（没有二级地址的校区也能筛），只选了部分区域时按「校区+区域」过滤
+      if (mainF.cateKey) {
+        const campusConds = [];
+        mainF.category.slice(1).forEach(category => {
+          if (category.all_active) {
+            campusConds.push({ [mainF.cateKey]: category.name });
+            return;
+          }
+          const areas = category.items.filter(item => item.active).map(item => item.name);
+          if (areas.length) campusConds.push({ [mainF.cateKey]: category.name, [key]: { $in: areas } });
+        });
+        if (campusConds.length) conditions.push(campusConds.length > 1 ? { $or: campusConds } : campusConds[0]);
+        return;
+      }
+
       const selected = [];
-      let cateSelected = [];
-      const cateFilter = Boolean(mainF.cateKey);
-      
       mainF.category.forEach(category => {
-        let cateKeyPushed = false;
-        
         category.items.forEach(item => {
           if (category.all_active || item.active) {
             let choice = item.name;
@@ -883,11 +1084,6 @@ Page({
             }
             
             selected.push(choice);
-            
-            if (cateFilter && !cateKeyPushed && category.name) {
-              cateSelected.push(category.name);
-              cateKeyPushed = true;
-            }
           }
         });
       });
@@ -909,17 +1105,13 @@ Page({
         } else if (fieldCondition.length === 1) {
           conditions.push(fieldCondition[0]);
         }
-        
-        if (cateFilter && cateSelected.length > 0) {
-          conditions.push({ [mainF.cateKey]: { $in: cateSelected } });
-        }
       }
     });
     
-    // 处理搜索输入
-    const filters_input = regReplace(this.data.filters_input);
-    if (filters_input) {
-      const searchTerms = filters_input.trim().split(' ');
+    // 处理搜索词：只用已生效的，输入框里未确认的文字不参与查询（否则翻页会混进新关键词的结果）
+    const search = regReplace(this.data.filters_search);
+    if (search) {
+      const searchTerms = search.trim().split(' ');
       const regexPattern = searchTerms.map(term => `.*${term}.*`).join('|');
       
       conditions.push({
@@ -932,9 +1124,15 @@ Page({
     
     // 检查是否有用户定义的过滤条件
     const hasUserFilters = conditions.length > 0;
+    // 筛选按钮角标：生效的筛选维度数（校区、花色、状态各算一个）。
+    // 校区也计入：上滑后校区行会滚出屏幕，且筛选卡片的「校区」标签同样显示数量
+    const filters_count = filters.filter(mainF => (
+      mainF.key === 'status' ? this.buildStatusConditions(mainF).length > 0 : !mainF.category?.[0]?.all_active
+    )).length;
     this.setData({ 
       filters_active: hasUserFilters,
-      filters_empty: !hasUserFilters
+      filters_empty: !hasUserFilters,
+      filters_count,
     });
     
     // 添加软删除过滤条件
@@ -956,12 +1154,51 @@ Page({
     return { $and: rest.concat([merged]) };
   },
   
-  fComfirm: function() {
-    if (!this.data.filters_legal) return false;
-    
+  // 筛选面板的各种点选都保证至少有一项（「全部」也算），这里直接应用
+  fConfirm: function() {
     this.lockBtn();
     this.reloadCats();
     this.fHide();
+    this.unlockBtn();
+  },
+
+  // ---------- 排序面板：与筛选同一套动作，点蒙层放弃、点「完成」应用 ----------
+  sToggle: function () {
+    if (this.data.sort_show) this.sCancel();
+    else this.sShow();
+  },
+
+  sShow: function () {
+    if (this.data.filters_show) this.fHide(); // 两个面板互斥，避免叠在一起
+    // 与筛选卡片同一水平位置：按搜索栏最终状态直接算（收起时导航栏下沿、展开时搜索栏下沿），再往下 16rpx
+    const { navCollapsed, navBottom, searchBottom } = this.jsData;
+    const rpx = wx.getWindowInfo().windowWidth / 750;
+    const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
+    // 每次展开都从「当前生效项」起步，上次没点完成的选择不带进来
+    this.setData({ sort_show: true, sort_pick: this.data.sort_key, filterTop });
+  },
+
+  sCancel: function () {
+    this.setData({ sort_show: false });
+  },
+
+  sPick: function (e) {
+    this.setData({ sort_pick: e.currentTarget.dataset.key });
+  },
+
+  sReset: function () {
+    this.setData({ sort_pick: 'default' });
+  },
+
+  sConfirm: function () {
+    const key = this.data.sort_pick;
+    this.setData({ sort_show: false });
+    if (key === this.data.sort_key) return; // 没变就不重新拉数据，省一次全量查询
+    const picked = this.data.sorts.find(s => s.key === key);
+    this.setData({ sort_key: key, sort_name: picked ? picked.name : '默认排序' });
+    this.clearOrderCache();
+    this.lockBtn();
+    this.reloadCats();
     this.unlockBtn();
   },
   
@@ -975,41 +1212,63 @@ Page({
       }))
     }));
     
-    this.setData({
-      filters,
-      filters_legal: this.fCheckLegal(filters)
-    });
-    
-    await this.fComfirm();
+    this.setData({ filters });
+    await this.fConfirm();
   },
   
   fClickCampus: async function(e) {
     if (this.jsData.pageLoadingLock) return false;
-    await this.fClickCategory(e, true);
-    await this.fComfirm();
+    // 外显校区是单选：只亮点中的那个，再点已选中的不取消
+    const index = e.currentTarget.dataset.index;
+    const filters = this.data.filters;
+    if (filters[0].category[index]?.all_active) return false;
+    filters[0].category.forEach((c, i) => {
+      c.all_active = i === index;
+      c.items.forEach(item => { item.active = false; });
+    });
+    this.setData({ filters });
+    await this.fConfirm();
   },
   
+  // 搜索：输入框里的文字只有按键盘搜索键才生效。聚焦就在原地输入，没有单独的搜索模式
+  fSearchFocus: function() {
+    clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
+    this.jsData.searchEditing = true;
+    if (this.data.filters_show) this.fCancel(); // 筛选卡片开着时去搜索，放弃筛选修改
+  },
+
+  // 收起键盘但没按搜索：输入框恢复成已生效的搜索词，避免「框里是一个词、列表是另一个结果」。
+  // 稍等一下再判断：按搜索键时失焦可能先于 confirm 到达，点叉号也会短暂失焦
+  fSearchBlur: function() {
+    clearTimeout(this.jsData.searchBlurTimer);
+    this.jsData.searchBlurTimer = setTimeout(() => {
+      if (!this.jsData.searchEditing) return;
+      this.jsData.searchEditing = false;
+      this.setData({ filters_input: this.data.filters_search });
+    }, 150);
+  },
+
   fSearchInput: function(e) {
     this.setData({ filters_input: e.detail.value });
   },
   
   fSearch: function() {
+    clearTimeout(this.jsData.searchBlurTimer);
+    this.jsData.searchEditing = false;
+    const value = (this.data.filters_input || '').trim();
+    const changed = value !== this.data.filters_search;
+    this.setData({ filters_input: value, filters_search: value });
+    if (changed) this.reloadCats();
+  },
+  
+  // 叉号：输入框已由 input 事件清空。正在输入时只是改输入，不加载；
+  // 没在输入时叉号只会出现在已生效的搜索词上，这时清掉才重新加载
+  fSearchClear: function() {
+    if (this.jsData.searchEditing || !this.data.filters_search) return;
+    this.setData({ filters_search: '' });
     this.reloadCats();
   },
   
-  fSearchClear: async function() {
-    await this.setData({ filters_input: "" });
-    this.fSearch();
-  },
-  
-  fScroll: function(e) {
-    const scrollTop = e.detail.scrollTop;
-    const showShadow = scrollTop >= 50;
-    if (this.data.filters_show_shadow !== showShadow) {
-      this.setData({ filters_show_shadow: showShadow });
-    }
-  },
-
   // 广告相关
   changeState(ad_id, show) {
     const ad_show = { ...this.data.ad_show, [ad_id]: show };
@@ -1024,10 +1283,6 @@ Page({
     this.changeState(e.currentTarget.dataset.ad_id, false);
   },
   
-  adClose(e) {
-    this.changeState(e.currentTarget.dataset.ad_id, false);
-  },
-
   async countWaitingAdopt() {
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
@@ -1089,10 +1344,7 @@ Page({
     // 激活目标领养状态
     adoptCategory.items[target_index].active = true;
     
-    this.setData({
-      filters,
-      filters_legal: this.fCheckLegal(filters)
-    });
+    this.setData({ filters });
     
     await Promise.all([this.reloadCats(), this.showFilterTip()]);
     this.unlockBtn();
@@ -1116,8 +1368,9 @@ Page({
   async clickBackFirstPageBtn() {
     if (this.jsData.pageLoadingLock) return false;
     this.lockBtn();
+    // 先清搜索词再重置筛选，只由 fReset 加载一次
+    this.setData({ filters_input: '', filters_search: '' });
     await this.fReset();
-    await this.fSearchClear();
     this.unlockBtn();
   },
 
@@ -1139,10 +1392,42 @@ Page({
     }
     
     this.setData({ newsImage });
-    
+
+    // 关联猫猫（选填）
+    await this.loadNewsCat(newsList[0]);
+
     if (!this.checkNewsVisited()) {
       this.newsModal.showNewsModal();
     }
+  },
+
+  // 弹窗里的关联猫猫：名称 + 随机精选头像
+  async loadNewsCat(news) {
+    if (!news || !news.cat_id) {
+      return;
+    }
+    try {
+      const [cat, avatar] = await Promise.all([getCatItem(news.cat_id), getAvatar(news.cat_id)]);
+      if (!cat) return;
+      this.setData({
+        'newsList[0].catName': cat.name || '',
+        'newsList[0].catAvatar': avatar ? (avatar.photo_compressed || avatar.photo_id) : '',
+        'newsList[0].catInitial': cat.name ? String(cat.name).slice(0, 1) : '',
+      });
+    } catch (err) {
+      console.warn('[loadNewsCat] - 读取关联猫猫失败:', err);
+    }
+  },
+
+  // 点击弹窗内猫猫头像：关闭弹窗并进入猫咪主页
+  _catTapEvent() {
+    const news = this.data.newsList[0];
+    this.newsModal.hideNewsModal();
+    this.setNewsVisited();
+    if (!news || !news.cat_id) return;
+    wx.navigateTo({
+      url: `/pages/genealogy/detailCat/detailCat?cat_id=${news.cat_id}`,
+    });
   },
 
   _cancelEvent() {
