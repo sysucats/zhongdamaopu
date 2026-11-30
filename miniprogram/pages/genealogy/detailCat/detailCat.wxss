@@ -1,6 +1,7 @@
 @import "/pages/public/wxss/tag.wxss";
 @import "/pages/public/wxss/card.wxss";
 @import "/pages/public/wxss/button.wxss";
+@import "/pages/public/wxss/formControls.wxss";
 page {
   height: 100%;
   overflow: hidden;
@@ -452,12 +453,11 @@ swiper-item image {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  box-sizing: border-box;
-  padding: 10rpx;
+  /* 行距放在行与行之间，最后一行下方只留弹窗统一的底部留白 */
+  row-gap: 50rpx;
 }
 .button {
   filter: drop-shadow(0px 12rpx 12rpx rgba(0, 0, 0, 0.15));
-  margin-bottom: 50rpx;
   width: 33.33%;
   display: flex;
   flex-direction: column;
@@ -627,41 +627,8 @@ swiper-item image {
   color: transparent;
 }
 
-/* 赠予徽章 */
-.search {
-  width: 750rpx;
-  background-color: var(--color-white-dark);
-  position: fixed;
-  bottom: 0;
-  padding: 20rpx 20rpx;
-  padding-bottom: max(20rpx, constant(safe-area-inset-bottom));
-  padding-bottom: max(20rpx, env(safe-area-inset-bottom));
-  display: block;
-
-  /* border-top: 5rpx solid var(--color-primary); */
-  border-top-left-radius: 50rpx;
-  border-top-right-radius: 50rpx;
-
-  overflow: hidden;
-  box-sizing: border-box;
-  transition:
-    height 400ms ease,
-    bottom 400ms ease;
-
-  z-index: 999;
-
-  background-color: var(--color-gray-light);
-
-  filter: drop-shadow(0px 12rpx 12rpx rgba(0, 0, 0, 0.15));
-}
-
-.search.hidden {
-  bottom: -1000rpx;
-}
-
 .user-badge-list {
   display: flex;
-  height: 380rpx;
   flex-wrap: wrap;
 }
 
@@ -720,35 +687,6 @@ swiper-item image {
 
 .badge-level-C .user-badge-item-name {
   color: var(--color-badge-C);
-}
-
-/* search按钮 */
-.search-buttons {
-  display: flex;
-  justify-content: space-evenly;
-  margin-top: 20rpx;
-}
-
-.search-btn {
-  width: 300rpx;
-  height: 42rpx;
-  line-height: 42rpx;
-  font-size: 22rpx;
-  text-align: center;
-  background-color: var(--color-surface);
-  border-radius: 10rpx;
-  border: 1rpx solid var(--color-gray-normal);
-}
-.search-btn.active {
-  background-color: var(--color-primary);
-  color: var(--color-text-onPrimary);
-}
-.search-btn.active.hover {
-  background-color: var(--color-primary-dark);
-}
-.search-btn.disabled {
-  background-color: var(--color-gray-normal);
-  color: var(--color-gray-max);
 }
 
 /* 徽章 */
@@ -874,18 +812,14 @@ one-rating-title {
   gap: 12rpx;
 }
 
-/* 最新一条记录：实心主题色配白字，与其余浅底标签区分开。
-   底色取 primary-dark 而非 primary —— #529235 配白字只有 3.8:1，
-   标签是 24rpx 小字，用 #417D26 能到 5.0:1，够 AA。
-   原来用琥珀 --color-vaccine，与卡片里其余绿色元素（照片标签、浅底）不搭。 */
 .medical-type-tag.recent {
-  background-color: var(--color-primary-dark);
-  color: var(--color-text-onPrimary);
+  background-color: var(--color-vaccine);
+  color: var(--color-black-min);
 }
 
 .medical-summary-check {
   flex: none;
-  color: var(--color-primary);
+  color: var(--color-vaccine);
   font-size: 40rpx;
 }
 
@@ -918,60 +852,9 @@ one-rating-title {
   font-size: 26rpx;
 }
 
-/* 医疗时间线 */
-.modal-content-wrapper {
-  width: 80vw;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  border-radius: 40rpx;
-  overflow: hidden;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.1);
-}
-
-.modal-body {
-  flex: 1;
-  margin-top: 20rpx;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-/* 弹层自绘头部：关闭按钮内缩，避免贴/压卡片圆角 */
-.modal-header {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-height: 120rpx;
-  padding: 0 112rpx;
-}
-.modal-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-  color: var(--color-black-light);
-}
-.modal-close {
-  position: absolute;
-  top: 50%;
-  right: 24rpx;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 50%;
-  color: var(--color-black-min);
-}
-.modal-close .iconfont {
-  font-size: 38rpx;
-}
-
 .medical-timeline {
-  padding: 0 30rpx 20rpx 48rpx;
+  /* 时间轴节点以左侧 26rpx 为中心：最近一条的节点（半径 20rpx + 6rpx 光圈）左沿正好落在外层内边距上，不再探出 */
+  padding: 0 0 0 26rpx;
   position: relative;
 }
 
@@ -979,6 +862,9 @@ one-rating-title {
   position: relative;
   display: flex;
   margin-bottom: 20rpx;
+}
+.timeline-item:last-child {
+  margin-bottom: 0;
 }
 
 .timeline-node {
@@ -1001,12 +887,12 @@ one-rating-title {
   height: 40rpx;
   border: none;
   border-radius: 50%;
-  background-color: var(--color-primary);
-  color: var(--color-text-onPrimary);
+  background-color: var(--color-vaccine-light);
+  color: var(--color-vaccine);
   font-size: 26rpx;
   line-height: 40rpx;
   text-align: center;
-  box-shadow: 0 0 0 6rpx var(--color-primary-light);
+  box-shadow: 0 0 0 6rpx rgba(255, 192, 67, 0.12);
 }
 
 .timeline-connector {
@@ -1038,7 +924,7 @@ one-rating-title {
 }
 
 .timeline-item:first-child .timeline-content {
-  border-color: var(--color-primary);
+  border-color: var(--color-vaccine);
   background-color: var(--color-primary-bg);
 }
 
@@ -1076,8 +962,8 @@ one-rating-title {
   padding: 2rpx 14rpx;
   border-radius: 999rpx;
   font-size: 22rpx;
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
+  color: var(--color-vaccine);
+  background: var(--color-vaccine-light);
 }
 
 .timeline-open-hint {
@@ -1092,3 +978,4 @@ one-rating-title {
   background: var(--grad-warm-banner);
   color: var(--color-primary-text);
 }
+
