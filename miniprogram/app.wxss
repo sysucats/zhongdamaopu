@@ -55,8 +55,6 @@ page {
   --color-text-inverse-secondary: rgba(255, 255, 255, 0.65);
   /* 照片底部渐隐遮罩：由深到透明，保证压在照片上的白字可读 */
   --grad-photo-overlay: linear-gradient(to top, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0) 100%);
-  /* 浮层背后的通用蒙层（筛选卡片等） */
-  --color-mask: rgba(0, 0, 0, 0.35);
 
   --color-black-min:#414141;
   --color-black-light: #222222;
@@ -139,6 +137,8 @@ page {
   --color-status-success-line: var(--color-green);
   --color-status-error-bg: #ffe7e8;
   --color-status-error-line: var(--color-red);
+  /* 错误态描边的淡版：2rpx 细描边用 --color-status-error-line 会过重（同 -red 系取淡，随状态色一起换过） */
+  --color-status-error-line-weak: #ffd7d8;
   /* 微信品牌绿，只用于微信品牌元素；成功态用 --color-green。 */
   --color-brand-wechat: #07c160;
   /* 链接/次级操作蓝。 */

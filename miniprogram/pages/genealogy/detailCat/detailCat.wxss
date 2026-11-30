@@ -950,6 +950,28 @@ one-rating-title {
   color: var(--color-red-dark);
 }
 
+/* 时间线底部：照片张数 + 查看详情入口 */
+.timeline-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10rpx;
+}
+
+.timeline-photo-tag {
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  color: var(--color-vaccine);
+  background: var(--color-vaccine-light);
+}
+
+.timeline-open-hint {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: var(--color-gray-max);
+}
+
 /* 领养入口保留原来的浅橙渐变，内容居中。 */
 .form-button.adopt-banner {
   margin-top: var(--space-lg);
