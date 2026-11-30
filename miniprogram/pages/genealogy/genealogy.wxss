@@ -494,43 +494,19 @@ scroll-view {
   transform: translateX(4rpx);
 }
 
-/* 排序图标：双箭头 SVG 走 mask，颜色由 background-color: currentColor 决定，
-   这样 .open / .active 状态下和漏斗一样跟着变绿；转 PNG 就没法改色了。
-   取 36rpx 是为了跟 38rpx 的漏斗字形视觉等重（SVG 内容铺满 viewBox，实际占位偏大，不能直接照抄字号） */
-.sort-btn .sort-glyph {
-  width: 36rpx;
-  height: 36rpx;
-  background-color: currentColor;
-  -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPjxwYXRoIGQ9Ik0xNTYuMzkyNzI3IDY1Ni41MjM2MzZhNDMuNTIgNDMuNTIgMCAwIDEgNjEuMjA3MjczIDcuMjE0NTQ2bDExMy4xMDU0NTUgMTQ0LjA1ODE4MlY5MC4yOTgxODJhNDMuNzUyNzI3IDQzLjc1MjcyNyAwIDEgMSA4Ny4yNzI3MjcgMHY4NDMuNDAzNjM2YTQzLjc1MjcyNyA0My43NTI3MjcgMCAwIDEtMjkuMzIzNjM3IDQxLjQyNTQ1NSA0Mi4xMjM2MzYgNDIuMTIzNjM2IDAgMCAxLTE0LjE5NjM2MyAyLjMyNzI3MiA0My4yODcyNzMgNDMuMjg3MjczIDAgMCAxLTM0LjIxMDkwOS0xNi43NTYzNjNMMTQ4Ljk0NTQ1NSA3MTcuNzMwOTA5YTQzLjUyIDQzLjUyIDAgMCAxIDcuNDQ3MjcyLTYxLjIwNzI3M3pNNjM0LjQxNDU0NSA0OC44NzI3MjdhNDMuNzUyNzI3IDQzLjc1MjcyNyAwIDAgMSA0OC42NCAxNC40MjkwOTFsMTkxLjA2OTA5MSAyNDIuOTY3MjczYTQzLjc1MjcyNyA0My43NTI3MjcgMCAxIDEtNjkuODE4MTgxIDUzLjk5MjcyN2wtMTExLjk0MTgxOS0xNDQuMDU4MTgydjcxNy40OTgxODJhNDMuNzUyNzI3IDQzLjc1MjcyNyAwIDEgMS04Ny4yNzI3MjcgMFY5MC4yOTgxODJhNDQuMjE4MTgyIDQ0LjIxODE4MiAwIDAgMSAyOS4zMjM2MzYtNDEuNDI1NDU1eiIvPjwvc3ZnPg==");
-  mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPjxwYXRoIGQ9Ik0xNTYuMzkyNzI3IDY1Ni41MjM2MzZhNDMuNTIgNDMuNTIgMCAwIDEgNjEuMjA3MjczIDcuMjE0NTQ2bDExMy4xMDU0NTUgMTQ0LjA1ODE4MlY5MC4yOTgxODJhNDMuNzUyNzI3IDQzLjc1MjcyNyAwIDEgMSA4Ny4yNzI3MjcgMHY4NDMuNDAzNjM2YTQzLjc1MjcyNyA0My43NTI3MjcgMCAwIDEtMjkuMzIzNjM3IDQxLjQyNTQ1NSA0Mi4xMjM2MzYgNDIuMTIzNjM2IDAgMCAxLTE0LjE5NjM2MyAyLjMyNzI3MiA0My4yODcyNzMgNDMuMjg3MjczIDAgMCAxLTM0LjIxMDkwOS0xNi43NTYzNjNMMTQ4Ljk0NTQ1NSA3MTcuNzMwOTA5YTQzLjUyIDQzLjUyIDAgMCAxIDcuNDQ3MjcyLTYxLjIwNzI3M3pNNjM0LjQxNDU0NSA0OC44NzI3MjdhNDMuNzUyNzI3IDQzLjc1MjcyNyAwIDAgMSA0OC42NCAxNC40MjkwOTFsMTkxLjA2OTA5MSAyNDIuOTY3MjczYTQzLjc1MjcyNyA0My43NTI3MjcgMCAxIDEtNjkuODE4MTgxIDUzLjk5MjcyN2wtMTExLjk0MTgxOS0xNDQuMDU4MTgydjcxNy40OTgxODJhNDMuNzUyNzI3IDQzLjc1MjcyNyAwIDEgMS04Ny4yNzI3MjcgMFY5MC4yOTgxODJhNDQuMjE4MTgyIDQ0LjIxODE4MiAwIDAgMSAyOS4zMjM2MzYtNDEuNDI1NDU1eiIvPjwvc3ZnPg==");
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
+/* 排序图标：iconfont 的双向箭头横着排，转 90° 就是上下，语义正好对上「排序」。
+   走字形而不是 mask，颜色直接由 .sort-btn 的 color 继承，.open / .active 时跟漏斗一起变色 */
+.sort-btn .iconfont {
+  display: block;
+  font-size: 36rpx;
+  line-height: 1;
+  transform: rotate(90deg);
 }
 
-/* 收起态（class 由 collapseNav.wxs 在 p 到 1 时挂上）：宽度全留给输入框。
-   收起后一行里塞了「搜索框 + 排序 + 筛选」和右侧系统胶囊，横向本来就不够，
-   拍照识猫固定 40px 宽且不随高度缩放，不藏起来占位文案（9 个字约 126px）就会被截断。
-   展开态它照常显示 —— 那时搜索栏独占一行，空间充足。 */
+/* 收起态（class 由 collapseNav.wxs 在 p 到 1 时挂上）：一行里要塞「搜索框 + 拍照识猫 + 排序 + 筛选」
+   和右侧系统胶囊，横向本来就不够，收紧按钮间距尽量给输入框让宽度 */
 #search.collapsed {
   gap: 8rpx;
-}
-
-/* 收窄到 0 而不是 display:none：多一点过渡，收起那一下输入框是撑开而不是跳一下。
-   不给 #search 本身加 transition —— padding 是 wxs 逐帧写的，带动画会跟手变卡。 */
-.recognize-btn {
-  transition: width 0.16s ease, margin-left 0.16s ease, opacity 0.16s ease;
-  overflow: hidden;
-}
-
-#search.collapsed .recognize-btn {
-  width: 0;
-  margin-left: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* 卡片展开中：白底黄描边 */

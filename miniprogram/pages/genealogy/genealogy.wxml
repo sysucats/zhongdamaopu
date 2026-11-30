@@ -24,7 +24,7 @@
 
   <!-- 排序：与筛选同款圆形按钮，生效时高亮 -->
   <view class='sort-btn {{sort_show ? "open" : (sort_key != "default" ? "active" : "")}}' bind:tap='sToggle' aria-role="button" aria-label="排序，当前：{{sort_name}}">
-    <view class='sort-glyph'></view>
+    <view class='iconfont icon-switch-horizontal'></view>
   </view>
 
   <view class='filter-btn {{filters_show ? "open" : (filters_count ? "active" : "")}}' bind:tap='fToggle' aria-role="button" aria-label="{{filters_count ? '筛选，已选 ' + filters_count + ' 项' : '筛选'}}">

@@ -33,8 +33,8 @@ function apply(m, p, ins, state) {
   var tp = clamp(p / 0.4);
   ins.selectComponent('.nav-title').setStyle('opacity: ' + (1 - tp) + '; transform: translateY(' + (-6 * tp) + 'px);');
 
-  // 完全收起后：导航栏下沿加一道轻投影；搜索行切到紧凑态（隐藏拍照识猫、收紧按钮间距），
-  // 把宽度让给输入框，否则 9 个字的占位文案会被截掉。只在状态变化时改 class
+  // 完全收起后：导航栏下沿加一道轻投影；搜索行切到紧凑态（收紧按钮间距），
+  // 把宽度让给输入框。只在状态变化时改 class
   var collapsed = p >= 1;
   if (state.collapsed !== collapsed) {
     state.collapsed = collapsed;
