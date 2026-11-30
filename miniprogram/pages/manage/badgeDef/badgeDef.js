@@ -6,7 +6,6 @@ import { generateUUID } from "../../../utils/utils";
 import { watchGeneration, stopGenerationWatch } from "./generationProgress";
 const app = getApp();
 
-
 Page({
 
   /**

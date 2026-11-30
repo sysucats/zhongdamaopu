@@ -25,7 +25,6 @@ const AGG_OPTIONS = [
   { key: 'cats', name: '按不同猫数', unit: '只' },
 ];
 
-// 设备本地日期 YYYY-MM-DD，作为时间窗口的默认值
 // 测试：只对超级管理员展示和发放，用于在正式环境验收
 const STATUS_OPTIONS = [
   { key: 'draft', name: '草稿' },
@@ -39,6 +38,7 @@ function statusAllowed(from, to, holders) {
   return from === 'test' && to === 'active';
 }
 
+// 设备本地日期 YYYY-MM-DD，作为时间窗口的默认值
 function today() {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');

@@ -218,7 +218,6 @@ page {
   color: var(--color-gray-dark);
 }
 
-
 .footer-tip {
   text-align: center;
   font-size: var(--font-size-caption);
