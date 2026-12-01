@@ -28,12 +28,18 @@ const project = new ci.Project({
   ignores: [
     'node_modules/**/*',
     'functionsEMAS/**/*',
+    'functionsCloud/**/*',
     'wb_code/**/*',
     'initDatabase/**/*',
     'initStorage/**/*',
+    'data-migration/**/*',
     'readme/**/*',
+    'maintenance/**/*',
     '.git/**/*',
     'preview-qrcode.png',
+    'cpt.exe',
+    'private.*',
+    '*.key',
   ],
 });
 
