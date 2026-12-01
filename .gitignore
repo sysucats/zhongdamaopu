@@ -41,3 +41,7 @@ cpt
 
 # CPT 部署配置（含个人环境 ID，用 cloudbaserc.example.json 作模板）
 cloudbaserc.json
+
+# 数据库迁移用的临时目录（EMAS mongodump 导出、转换后的中间文件，含用户数据）
+data-migration/
+*.tar.gz

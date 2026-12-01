@@ -129,7 +129,17 @@ cd miniprogram
 npm install
 ```
 
-然后在微信开发者工具里 **工具 → 构建 npm**。
+**构建 npm 二选一：**
+
+| 方式 | 操作 | 适用 |
+|---|---|---|
+| 命令行（推荐） | 仓库根目录 `npm install` → `npm run build:npm` | 可脚本化、CI |
+| 开发者工具 | 工具 → 构建 npm | 纯图形界面操作 |
+
+命令行方式走的是 `miniprogram-ci` 的 `packNpmManually`（已写在根目录 `package.json` 的
+devDependencies 里），不需要上传密钥，只做本地构建，效果等价于开发者工具的「构建 npm」。
+注意它是**两个目录各装一次依赖**：根目录装 `miniprogram-ci`，`miniprogram/` 装小程序自身的依赖。
+
 `miniprogram_npm/` 和 `node_modules/` 都不入库，换台机器要重新构建；
 漏掉这一步会报 `module '.../@alipay/faas-web-sdk.js' is not defined`。
 
@@ -154,7 +164,10 @@ npm install
 
 ### 7.1 集合
 
-在控制台数据管理里先建好集合，云函数首次写入时集合不存在会报错。
+**集合不需要手工创建**：往一个不存在的集合写入时，支付宝云会自动建集合（实测通过）。
+所以部署完云函数、配好 `app_secret` 就能跑起来，不用先去控制台点二十几个集合。
+
+下表是会用到的集合，供排查数据去向时对照：
 
 | 集合 | 用途 |
 |---|---|
@@ -191,8 +204,16 @@ npm install
 
 ### 7.3 索引
 
-如果原 EMAS 环境给集合建过索引，迁移后要在支付宝云**重建一遍**（控制台集合详情 → 索引）。
-索引不随数据导出迁移，漏建会在大数据量下变慢，而不是报错。
+索引**不会**随数据一起迁移，也不会自动生成（SDK 里没有建索引的 API），只能在
+控制台集合详情 → 索引里手工建。漏建不会报错，只会在数据量上来后明显变慢。
+
+本项目在 EMAS 给 `photo` 建过三个索引，迁移后建议原样重建：
+
+| 索引名 | 字段 |
+|---|---|
+| `修改时间` | `mdate: 1` |
+| `找猫图` | `cat_id: 1, verified: -1, mdate: 1` |
+| `photo_verified_checktime` | `verified: 1, check_time: -1` |
 
 ---
 
@@ -314,21 +335,84 @@ npm install
 
 ## 11. 从 EMAS 迁移数据
 
-代码切换和数迁移建议分两步，先把环境跑通再动数据。
+**全新部署不需要这一节。** 只有把老 EMAS 环境的存量数据搬过来时才要读。
 
-1. **停写**：发一条维护公告（`news` 集合），并在那段时间里让前端只读，避免导出后又产生增量。
-2. **导出**：EMAS 控制台 → 数据库 → 逐集合导出（JSON）。记录每个集合的条数。
-3. **建集合与索引**：按第 7 节建好，索引先建后灌数据会更快。
-4. **导入**：支付宝云控制台 → 数据管理 → 导入。导入格式以控制台支持的类型为准；
-   如果控制台不接受你的 JSON 结构，可以临时写一个一次性云函数，读 JSON 后 `insertMany` 分批写入。
-5. **注意几类字段**：
-   - `_id` 要保留，否则 `cat` 与 `photo`、`comment` 之间的引用关系会断。
-   - 日期字段：导出成字符串的话，导入后要转回 Date，否则按时间排序和比较会失效
-     （`session.expire_at`、`photo.create_at` 这类尤其敏感）。
-   - `app_secret.cache` 不要迁移，让它重新生成。
-   - `session` 不要迁移，用户重新登录即可（旧 token 本来就不认）。
-6. **核对**：逐集合比对条数，再抽查几条 `cat` 的关联照片、留言是否能正常展示。
-7. **切流量**：`config.cloud_provider` 已经是 `"alipay"`，此时发布新版本即可。
+坑主要不在"怎么搬"，而在"类型对不对"——搬过去能读出文档，不代表关联查询还能用。
+
+### 11.1 五步流程
+
+1. **停写**：发维护公告，这段时间让小程序只读，否则导出之后的新写入会丢。
+2. **导出**：EMAS 控制台的数据导出给的是 **mongodump 格式**（一个 tar.gz，解压后每个集合一对
+   `<集合>.bson.gz` + `<集合>.metadata.json.gz`）。`metadata` 里有索引定义，留着对照。
+3. **本地转换**：BSON 不能直接进支付宝云控制台，要先转成 NDJSON（一行一条 JSON）。
+   转换时必须处理两类类型，见 11.2。
+4. **分批写入**：控制台的数据导入只吃 JSON/CSV 且对体积有限制，几十万条基本传不上去。
+   写一个一次性云函数按批 `insertMany`，本地脚本用 Web SDK 的 `callFunction` 往里灌。
+5. **核对**：逐集合 `count` 与导出条数比对，再抽查关联（某只猫的照片、留言能不能正常显示）。
+
+### 11.2 转换时两个必须处理的类型（实际踩过）
+
+**ObjectId → 字符串。** 老数据里 `_id` 是 ObjectId 与自定义字符串混用的，外键（`cat_id`、
+`user_id`、`photo_id` 等）也存成了 ObjectId。全部转成 24 位十六进制字符串，
+理由是新代码写入的是字符串，不统一就会出现"同一只猫两种 `cat_id`"：
+`where({cat_id: 'xxx'})` 查不到老数据，且不报错。
+
+**Date 要保持日期类型。** 转成 JSON 时很容易变成 `"2024-03-11T10:31:34.837Z"` 这样的字符串，
+写回去就成了字符串。按时间排序、按时间范围查询会全部失效。做法是转换时打标记
+（如 `{"$date":"..."}`），写入前在云函数里 `new Date()` 还原。
+
+其余类型（数组、嵌套对象、布尔、null、数字）直接透传即可。
+
+### 11.3 一次性导入函数（自包含最小版）
+
+放在任意能部署上去的目录，导完删掉。**必须带一个口令**，否则等于开了个谁都能写的接口：
+
+```js
+// index.js —— 临时函数，导完就删
+const SECRET = '换成一串随机字符'
+
+function revive(v) {
+  if (v === null || typeof v !== 'object') return v
+  if (Array.isArray(v)) return v.map(revive)
+  if (Object.keys(v).length === 1 && v.$date) return new Date(v.$date)
+  const out = {}
+  for (const k of Object.keys(v)) out[k] = revive(v[k])
+  return out
+}
+
+exports.main = async (event) => {
+  if (!event || event.secret !== SECRET) return { ok: false, errMsg: 'forbidden' }
+  const db = require('@alipay/faas-server-sdk').init().database()
+  if (event.op === 'count') {
+    return { ok: true, total: await db.collection(event.collection).count() }
+  }
+  const res = await db.collection(event.collection).add({ data: event.docs.map(revive) })
+  return { ok: true, inserted: (res && res._ids && res._ids.length) || event.docs.length }
+}
+```
+
+本地灌数据（Node 18+，AK/SK 见第 3 节）：
+
+```js
+// 每批 1000~1500 条、1.5MB 以内；网关实测能吃 8MB，但小批重试更省心
+for (const batch of batches) {
+  await cloud.callFunction({ name: 'dataImport', data: { secret: SECRET, collection, docs: batch } })
+}
+```
+
+实测参考：约 20 万条、78MB（解压后），单线程 1500 条/批，三分钟出头灌完。
+
+### 11.4 几条实测结论
+
+- **集合会自动创建**，导入时不用先建。
+- **重复 `_id` 会被静默跳过**，不报错也不覆盖。所以导入是可重跑的，但"插入条数"不能当
+  成功依据，**只能信 `count`**。
+- 刚灌完数据立刻 `count` **偶发返回 0**（写入压力大时明显），等一会儿再查就正常。
+  核对数量这一步建议在写入全部结束后单独跑一遍，别把它放进导入循环里。
+- 索引不会跟着数据走，控制台手工建（见 7.3）。
+- `app_secret` 可以整条导入，但 `cache` 字段建议清空让它重新取。
+- `session` 不要导，旧 token 支付宝云本来就不认，用户重新登录即可。
+- `badge_code` 这类空集合导了等于没导，忽略即可。
 
 ---
 
@@ -372,7 +456,7 @@ npm install
 | 所有需要登录的接口都返回 `needLogin` | `app_secret` 没配，或 AppSecret 不对 | 补齐 `MP_APPID`/`MP_SECRET`，看云函数日志里 `jscode2session` 的 `errcode` |
 | 首页首屏偶发空白 | 首屏查询早于登录完成 | 设计如此（`dbOp` 放行匿名只读），若持续空白查 `dbOp` 日志 |
 | 照片一直不出现 | 定时触发器没配，或 `photoProcess` 报错 | 看 `timeTrigger` 日志的 `processed`/`ok` 字段，内存不足会 OOM |
-| 写入报「集合不存在」 | 集合没建 | 按第 7 节建集合 |
+| 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否用了正确的环境、`app_secret` 是否有写权限；手动在控制台建一次也可绕过 |
 | 榜单不更新 | 当天已算过 | 试运行 `{"force_rank": true}` 强制刷新 |
 | `cpt` 报「获取输入信息失败：Incorrect function.」 | `fn deploy --create` 是交互式命令，当前环境没有终端 | 在带终端的机器上创建一次，或直接在控制台建函数 |
 | `cpt` 报「xxx 环境不存在」 | `-e` 传了环境 ID | 改传**环境名称**，用 `cpt cloudbase env list` 查 |
