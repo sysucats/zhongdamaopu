@@ -1,0 +1,175 @@
+const { getCallerOpenid } = require('./_helper.js')
+const curdOpHandler = require('./curdOp.js')
+const getAllSciHandler = require('./getAllSci.js')
+const catRelationOpHandler = require('./catRelationOp.js')
+const commentCheckHandler = require('./commentCheck.js')
+const genBadgeCodeHandler = require('./genBadgeCode.js')
+const userOpHandler = require('./userOp.js')
+const sendMsgV2Handler = require('./sendMsgV2.js')
+const getMpCodeHandler = require('./getMpCode.js')
+const managePhotoHandler = require('./managePhoto.js')
+const updateCatHandler = require('./updateCat.js')
+const getBadgeHandler = require('./getBadge.js')
+const giveBadgeHandler = require('./giveBadge.js')
+const getUserStatsHandler = require('./getUserStats.js')
+const updateCatRatingHandler = require('./updateCatRating.js')
+const getCatStatsHandler = require('./getCatStats.js')
+const updateFollowCatsHandler = require('./updateFollowCats.js')
+const vaccineOpHandler = require('./vaccineOp.js')
+const manageRelationRulesHandler = require('./manageRelationRules.js')
+const initVaccineTypesHandler = require('./initVaccineTypes.js')
+const getURLHandler = require('./getURL.js')
+const getTempCOSHandler = require('./getTempCOS.js')
+const getAccessTokenHandler = require('./getAccessToken.js')
+const deleteFilesHandler = require('./deleteFiles.js')
+const deleteCosFilesHandler = require('./deleteCosFiles.js')
+const isManagerHandler = require('./isManager.js')
+const getCatLocationsHandler = require('./getCatLocations.js')
+const getCatTrajectoryHandler = require('./getCatTrajectory.js')
+const adoptionOpHandler = require('./adoptionOp.js')
+const medicalOpHandler = require('./medicalOp.js')
+const getAchievementRankHandler = require('./getAchievementRank.js')
+const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
+const achievementHandler = require('./achievement.js')
+
+// ===== 支付宝云迁移新增 =====
+const authHandler = require('./auth.js')
+const dbOpHandler = require('./dbOp.js')
+const {
+    createDb,
+    createFileAdapter,
+    createFunctionAdapter,
+    createHttpClient,
+} = require('./_adapter.js')
+
+const FUNCTION_VERSION = 'v1.12'
+
+const actionMap = {
+    curdOp: curdOpHandler,
+    getAllSci: getAllSciHandler,
+    catRelationOp: catRelationOpHandler,
+    commentCheck: commentCheckHandler,
+    genBadgeCode: genBadgeCodeHandler,
+    userOp: userOpHandler,
+    sendMsgV2: sendMsgV2Handler,
+    getMpCode: getMpCodeHandler,
+    managePhoto: managePhotoHandler,
+    updateCat: updateCatHandler,
+    getBadge: getBadgeHandler,
+    giveBadge: giveBadgeHandler,
+    getUserStats: getUserStatsHandler,
+    updateCatRating: updateCatRatingHandler,
+    getCatStats: getCatStatsHandler,
+    updateFollowCats: updateFollowCatsHandler,
+    vaccineOp: vaccineOpHandler,
+    manageRelationRules: manageRelationRulesHandler,
+    initVaccineTypes: initVaccineTypesHandler,
+    getURL: getURLHandler,
+    getTempCOS: getTempCOSHandler,
+    getAccessToken: getAccessTokenHandler,
+    deleteFiles: deleteFilesHandler,
+    deleteCosFiles: deleteCosFilesHandler,
+    isManager: isManagerHandler,
+    getCatLocations: getCatLocationsHandler,
+    getCatTrajectory: getCatTrajectoryHandler,
+    adoptionOp: adoptionOpHandler,
+    medicalOp: medicalOpHandler,
+    getAchievementRank: getAchievementRankHandler,
+    manageAchievementCatalog: manageAchievementCatalogHandler,
+    achievement: achievementHandler,
+    // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
+    dbOp: dbOpHandler,
+}
+
+// 仅服务端内部使用、不允许客户端直接调用的动作：
+//   getAccessToken → 会把小程序 access_token 直接返回给调用方
+//   deleteFiles / deleteCosFiles → 删除存储文件
+// 这些只被其它云函数通过 require() 内部调用，客户端从不直接调用 → 在路由层封死。
+const SERVER_ONLY_ACTIONS = { getAccessToken: true, deleteFiles: true, deleteCosFiles: true }
+
+// 允许未登录调用的纯读动作（公开页面用，不涉及任何用户数据写入）
+// getTempCOS / getURL 是例外：timeTrigger 定时器会不带登录态调它们（取 COS 凭证），
+// 而它们本来也是前端匿名可调的，所以必须放行。
+const PUBLIC_ACTIONS = {
+    getAllSci: true,
+    getCatLocations: true,
+    getCatTrajectory: true,
+    getAchievementRank: true,
+    getTempCOS: true,
+    getURL: true,
+}
+
+/**
+ * 支付宝云函数入口。
+ * EMAS 的约定是 module.exports = async (ctx) => {}，ctx 由平台注入；
+ * 支付宝云是 exports.main = async (event, context) => {}，
+ * 这里把 event 包装成 EMAS 风格的 ctx，让 38 个 handler 保持零改动。
+ */
+exports.main = async (event, context) => {
+    const args = (event && typeof event === 'object') ? event : {}
+
+    if (args.deploy_test === true) {
+        return FUNCTION_VERSION
+    }
+
+    const ctx = {
+        args,
+        mpserverless: {
+            db: createDb(),
+            function: createFunctionAdapter(),
+            file: createFileAdapter(),
+            // 注意：支付宝云不存在平台侧微信身份，这个方法只在内部兜底时用；
+            //       真实身份走下面的 token 解析。
+            user: {
+                async getInfo() {
+                    return { success: false, result: { user: { oAuthUserId: ctx.openid || null } } }
+                },
+            },
+        },
+        httpclient: createHttpClient(),
+        openid: null,
+    }
+
+    // ===== 登录：唯一不需要 token 的动作 =====
+    if (args.unionAction === 'login') {
+        return await authHandler.login(ctx)
+    }
+
+    // ===== 身份解析：token → openid =====
+    const claimedOpenid = args.openid
+    ctx.openid = await authHandler.resolveOpenid(ctx, args.__token)
+
+    if (claimedOpenid && ctx.openid && String(claimedOpenid) !== String(ctx.openid)) {
+        // 正常客户端不会出现这种情况；一旦出现即代表有人在冒充，留痕便于排查
+        console.log('[SECURITY] identity mismatch: claimed=' + claimedOpenid + ' real=' + ctx.openid +
+            ' action=' + String(args.unionAction))
+    }
+
+    // 客户端传来的 openid 一律不可信，统一覆盖成服务端解析出来的身份
+    ctx.args.openid = ctx.openid
+
+    const callerOpenid = await getCallerOpenid(ctx)
+
+    const action = args.unionAction
+    if (!action) {
+        return { errMsg: 'no action specified', ok: false }
+    }
+
+    if (SERVER_ONLY_ACTIONS[action]) {
+        console.log('[SECURITY] blocked server-only action from client: ' + action)
+        return { errMsg: 'forbidden: server-only action', ok: false }
+    }
+
+    const handler = actionMap[action]
+    if (!handler) {
+        return { errMsg: `unknown action: ${action}`, ok: false }
+    }
+
+    // 需要身份的动作：没有登录态直接拒绝，避免出现「匿名调用以 null 身份写库」这种半吊子状态。
+    // dbOp 只读且走白名单，公开页面首屏可能先于登录完成，故放行。
+    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action]) {
+        return { errMsg: 'unauthenticated', ok: false, needLogin: true }
+    }
+
+    return await handler(ctx)
+}

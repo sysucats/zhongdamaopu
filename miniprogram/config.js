@@ -9,6 +9,14 @@ module.exports = {
   app_version: "v1.20.6",
   // 小程序appid
   app_id: "wx5bd705b2bc91c73b",
+
+  // ===== 云服务商 =====
+  // "alipay" 支付宝云（当前）| "emas" 阿里云 EMAS（迁移前的旧后端，回滚用）
+  // 切回 emas 时还要把下面 EMAS 的 space_secret 配好，并安装 @alicloud/mpserverless-sdk
+  cloud_provider: "alipay",
+  // 支付宝云环境参数，实际值放在 gitignore 掉的 appSecret.js 里
+  alipay_cloud: (() => { try { return require('./appSecret').alipay_cloud || {}; } catch(e) { return {}; } })(),
+
   // EMAS空间ID
   space_id: "mp-4bc42af8-4abd-490d-85dd-7cb5b9e58f5b",
   // 服务空间 secret key

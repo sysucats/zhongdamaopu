@@ -1,0 +1,97 @@
+// timeTrigger 云函数统一入口（支付宝云版）
+// 5 个子 handler：
+//   - countPhoto + getTempCOS + photoProcess：保持原频率（定时触发，约 5 分钟一次）
+//   - getBadgeRank（徽章收集榜）+ getPhotoRank（拍照月榜）：每日 0 点更新（北京时间）
+//     通过 setting 集合 rankDailyGate 记录上次运行日期，每天 0 点后第一次触发时执行
+// 手动强制刷新榜单：支付宝云控制台试运行，参数 {"force_rank": true}
+//
+// 迁移说明：EMAS 用 module.exports = async (ctx) => {}，ctx 由平台注入；
+//          支付宝云是 exports.main = async (event, context) => {}，
+//          这里用 _adapter.js 把 event 包装成 EMAS 风格的 ctx，子 handler 零改动。
+// 历史版本：
+//   v1.4 守门模式（runPhotoProcess 显式触发，前端测试用）— 已废弃
+//   v1.5 移除守门，photoProcess 始终跑
+//   v1.6 徽章榜/拍照榜改为每日 0 点（北京时间）更新
+//   v1.8 迁移到支付宝云
+
+const countPhotoHandler = require('./countPhoto.js')
+const getBadgeRankHandler = require('./getBadgeRank.js')
+const getPhotoRankHandler = require('./getPhotoRank.js')
+const getTempCOSHandler = require('./getTempCOS.js')
+const photoProcessHandler = require('./photoProcess.js')
+const {
+    createDb,
+    createFileAdapter,
+    createFunctionAdapter,
+    createHttpClient,
+} = require('./_adapter.js')
+
+const FUNCTION_VERSION = 'v1.8'
+const RANK_GATE_ID = 'rankDailyGate'
+
+// 北京时间今日日期串（如 2026-09-18）
+function beijingToday() {
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+async function rankAlreadyRanToday(ctx, today) {
+    const { result: gate } = await ctx.mpserverless.db.collection('setting').findOne({ _id: RANK_GATE_ID })
+    return !!(gate && gate.lastRunDate === today)
+}
+
+async function markRankRan(ctx, today) {
+    await ctx.mpserverless.db.collection('setting').findOneAndUpdate(
+        { _id: RANK_GATE_ID },
+        { $set: { lastRunDate: today, lastRunAt: new Date() } },
+        { upsert: true }
+    )
+}
+
+exports.main = async (event) => {
+    const args = (event && typeof event === 'object') ? event : {}
+
+    if (args.deploy_test === true) {
+        return FUNCTION_VERSION
+    }
+
+    // 定时触发没有用户身份，openid 恒为 null，子 handler 依赖这一点（见 Readme）
+    const ctx = {
+        args,
+        openid: null,
+        mpserverless: {
+            db: createDb(),
+            function: createFunctionAdapter(),
+            file: createFileAdapter(),
+            user: {
+                async getInfo() {
+                    return { success: false, result: { user: { oAuthUserId: null } } }
+                },
+            },
+        },
+        httpclient: createHttpClient(),
+    }
+
+    const tasks = [
+        countPhotoHandler(ctx),
+        getTempCOSHandler(ctx),
+        photoProcessHandler(ctx),
+    ]
+
+    const today = beijingToday()
+    const force = ctx.args && ctx.args.force_rank === true
+    if (force || !(await rankAlreadyRanToday(ctx, today))) {
+        // 今天还没算过（或被强制触发）：算榜 → 成功后才盖章，失败则下次触发自动重试
+        tasks.push((async () => {
+            const res = await Promise.all([
+                getBadgeRankHandler(ctx),
+                getPhotoRankHandler(ctx),
+            ])
+            await markRankRan(ctx, today)
+            return res
+        })())
+    } else {
+        tasks.push(Promise.resolve('rank skipped: already updated today'))
+    }
+
+    return await Promise.all(tasks)
+}

@@ -47,7 +47,7 @@ async function checkFunctions() {
   if (!openid) {
     return {
       status: STATUS_FAIL,
-      addition: "登录失败，请检查本地“AppSecret.js”是否配置正确、检查EMAS云函数是否部署"
+      addition: "登录失败，请检查支付宝云环境配置（config.js → alipay_cloud / appSecret.js）与云函数部署情况"
     };
   }
   

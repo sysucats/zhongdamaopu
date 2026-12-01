@@ -28,6 +28,8 @@ private.*.key
 preview-qrcode.png
 badgeAssets/*
 functionsEMAS/**/*.zip
+functionsCloud/*.zip
+functionsCloud/**/*.zip
 wb_code/
 
 # 一次性导入函数的内嵌图片数据（由 wb_code/buildBadgeImport.cjs 生成）

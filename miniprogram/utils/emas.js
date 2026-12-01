@@ -1,45 +1,16 @@
-import { signCosUrl } from './common';
+// 历史遗留：EMAS 时期通过给 db.collection 的原型打补丁，在 find/findOne 返回时
+// 自动对 COS 图片地址做签名。
+//
+// 迁移到支付宝云后，db 已经是 utils/cloud/db.js 里的只读代理对象，
+// 没有可打补丁的原型链（强行 patch 会改到 Object.prototype 上，非常危险），
+// 而业务代码本来就是自己调 signCosUrl 的，所以这里只保留空实现。
+//
+// 保留导出是为了不让历史分支/引用炸掉，新代码不要再调用。
 
-// 注入各种函数
-function injectEmas(mpServerless) {
-  const collectionPrototype = mpServerless.db.collection('$').__proto__;
-
-  // 对find、findOne获取的数据进行CosUrl签名
-  const _findOne = collectionPrototype.findOne;
-  collectionPrototype.findOne = async function (...args) {
-    try {
-      let res = await _findOne.call(this, ...args);
-      // console.log("findOne result:", res);
-      await _deepReplaceCosUrl(res);
-      return res;
-    } catch (err) {
-      throw err;
-    }
-  };
-
-  const _find = collectionPrototype.find;
-  collectionPrototype.find = async function (...args) {
-    try {
-      let res = await _find.call(this, ...args);
-      // console.log("find result:", res);
-      await _deepReplaceCosUrl(res);
-      return res;
-    } catch (err) {
-      throw err;
-    }
-  };
-
-}
-
-
-async function _deepReplaceCosUrl(obj) {
-  for (let key in obj) {
-    // console.log(key, obj[key]);
-    if (typeof obj[key] === 'string') obj[key] = await signCosUrl(obj[key])
-    else if (typeof obj[key] === 'object') await _deepReplaceCosUrl(obj[key])
-  }
+function injectEmas() {
+  console.warn('[emas] injectEmas 已废弃：支付宝云下 db 走只读代理，图片签名请显式调用 signCosUrl');
 }
 
 module.exports = {
-  injectEmas
+  injectEmas,
 };
