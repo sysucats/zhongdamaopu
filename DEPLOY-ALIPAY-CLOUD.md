@@ -205,10 +205,10 @@ npm install
 
 | 配置 | 建议值 |
 |---|---|
-| 运行时 | Node.js 18 |
-| 内存 | 512 MB（带图片/PDF 操作的模块多时可给 1024 MB） |
+| 运行时 | NODE JS 18 |
+| 内存 | 1 GB（控制台档位是 500 MB / 1 GB / 2 GB，选 1 GB 更稳） |
 | 超时 | 60 s |
-| 依赖 | 控制台安装依赖，或本地 `npm install` 后连 `node_modules` 一起打包上传 |
+| 依赖 | 云端安装依赖，或本地 `npm install` 后连 `node_modules` 一起打包上传 |
 
 上传后在控制台「试运行」填：
 
@@ -227,14 +227,60 @@ npm install
 
 | 配置 | 值 | 原因 |
 |---|---|---|
-| 运行时 | Node.js 18 | |
-| 内存 | **1024 MB** | jimp + 双字体 + COS SDK 同时加载，512 MB 会 OOM |
+| 运行时 | NODE JS 18 | |
+| 内存 | **1 GB** | jimp + 双字体 + COS SDK 同时加载，500 MB 会 OOM |
 | 超时 | **60 s** | `photoProcess` 内部预算就是 60 s |
 | 定时触发器 | 每 5 分钟 | 与批量上限、60 s 超时配套 |
 
 试运行 `{ "deploy_test": true }` 应返回 **`v1.8`**。
 
 `timeTrigger` 目录里有 `fonts/`（约 9 MB 字体），上传时别漏。
+
+### 8.3 用 CPT 命令行部署（可选）
+
+支付宝云官方 CLI（CloudPiloT，可执行文件 `cpt`）支持部署函数，适合想脚本化或不想开控制台的人。
+它要求的是**支付宝小程序 AppID + CPT 密钥**（控制台生成，专供 CLI），**不是 AK/SK**。
+
+```bash
+# 1. 登录（凭据存在 ~/.cpt/credential.yaml，不进仓库）
+./cpt login -a <支付宝小程序AppID> -k <CPT密钥>
+
+# 2. 环境名，注意是"名称"不是环境 ID
+./cpt cloudbase env list
+
+# 3. 首次创建（会交互式询问运行环境、内存、网络访问）
+./cpt cloudbase fn deploy unionOp --create
+./cpt cloudbase fn deploy timeTrigger --create
+
+# 4. 之后改代码只更新，不再交互
+./cpt cloudbase fn deploy unionOp
+./cpt cloudbase fn deploy timeTrigger
+
+# 5. 远端调用，验证版本号
+./cpt cloudbase fn invoke unionOp -e <环境名> -p deploy_test=true
+```
+
+几个实测踩到的点：
+
+- `-e` 参数要填**环境名称**（如 `maopu`），填环境 ID 会报「环境不存在」。
+- `--create` 是**交互式**的，会让你选运行环境 / 内存 / 网络访问方式 / 函数描述。
+  非 TTY 环境（CI、管道）会直接报「获取输入信息失败：Incorrect function.」，
+  所以首次创建最好在带终端的机器或控制台做一次，后续更新就可以纯命令行了。
+- 创建时**没有「超时」这一项**，超时需要在控制台的函数「配置」页签里确认（两个函数都应为 60 s）。
+- 命令行只覆盖函数本身，**定时触发器仍然只能在控制台配**（CLI 没有触发器相关命令）。
+- `cloudbaserc.json`（放仓库根目录，含个人环境名，别提交）用来告诉 CLI 函数目录：
+
+  ```json
+  {
+    "version": "1.0",
+    "env": "<环境名称>",
+    "functionRoot": "./functionsCloud",
+    "functions": [
+      { "name": "unionOp", "path": "./unionOp", "main": "index.main", "timeout": 60 },
+      { "name": "timeTrigger", "path": "./timeTrigger", "main": "index.main", "timeout": 60 }
+    ]
+  }
+  ```
 
 ---
 
@@ -328,3 +374,5 @@ npm install
 | 照片一直不出现 | 定时触发器没配，或 `photoProcess` 报错 | 看 `timeTrigger` 日志的 `processed`/`ok` 字段，内存不足会 OOM |
 | 写入报「集合不存在」 | 集合没建 | 按第 7 节建集合 |
 | 榜单不更新 | 当天已算过 | 试运行 `{"force_rank": true}` 强制刷新 |
+| `cpt` 报「获取输入信息失败：Incorrect function.」 | `fn deploy --create` 是交互式命令，当前环境没有终端 | 在带终端的机器上创建一次，或直接在控制台建函数 |
+| `cpt` 报「xxx 环境不存在」 | `-e` 传了环境 ID | 改传**环境名称**，用 `cpt cloudbase env list` 查 |
