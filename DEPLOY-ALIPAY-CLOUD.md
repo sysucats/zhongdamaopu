@@ -1,0 +1,330 @@
+# 支付宝云部署指南
+
+> 适用：从本仓库全新部署一份猫谱，或把已有的 EMAS 版迁移到支付宝云。
+> 本文对应代码版本：`unionOp` v1.12 / `timeTrigger` v1.8 / 小程序 v1.20.6。
+
+猫谱的云能力已经从阿里云 **EMAS Serverless** 迁移到 **支付宝云（小程序云）**。
+两个平台的能力差异不小，直接照 EMAS 的经验配置会踩坑，下面按顺序走一遍即可。
+
+---
+
+## 1. 架构与迁移要点
+
+| 层 | 实现 | 说明 |
+|---|---|---|
+| 小程序端 | `@alipay/faas-web-sdk`，`runtime: 'WEICHAT_MINI'` | 微信小程序只能用 Web SDK（AK/SK 签名）访问支付宝云 |
+| 前端 → 数据库 | 云函数 `unionOp` 的 `dbOp` 动作 | **Web SDK 没有数据库能力**，前端所有 db 查询走云函数中转 |
+| 前端 → 业务 | 云函数 `unionOp` 的各个 action | 与原 EMAS 版一致，共 30+ 个 action |
+| 云函数底层 | `@alipay/faas-server-sdk` | 由 `functionsCloud/*/_adapter.js` 包装成 EMAS 的 `ctx.mpserverless` |
+| 用户身份 | 自建登录态 | `wx.login` → `jscode2session` → 自签 token 存 `session` 集合（7 天） |
+| 照片存储 | 腾讯云 COS（未迁移） | 云函数签发 STS 临时凭证给前端 |
+
+三个必须知道的事实：
+
+1. **前端不能直连数据库**。EMAS 时代前端有 145 处 `db.collection(...).find()` 直调；
+   支付宝云 Web SDK 只提供 `callFunction` 和文件存储。这些查询现在统一由
+   `miniprogram/utils/cloud/db.js` 合并成一批，发给云函数 `dbOp`。
+2. **`dbOp` 是只读代理**，有集合白名单、条数上限（单次 100，最多 1000，一批最多 20 个查询），
+   并禁用 `$out/$merge/$where/$function` 等阶段。它不是通用数据库通道。
+3. **身份是自己签发的**，不是平台给的。所以第一次进小程序会多一次 `wx.login` + 换 token 的
+   往返，之后走本地缓存。
+
+### 代码地图
+
+```
+miniprogram/
+├── appSecret.js            # 密钥文件（.gitignore，需自己创建）
+├── appSecret.demo.js       # 上面那个文件的模板
+├── config.js               # cloud_provider 开关、支付宝云参数引用
+└── utils/cloud/
+    ├── index.js            # 造出与 EMAS 语义一致的 mpServerless 对象
+    ├── auth.js             # 登录态：wx.login → token → storage 缓存
+    └── db.js               # db 只读代理，合批后调云函数 dbOp
+
+functionsCloud/
+├── unionOp/                # 业务函数（含 login、dbOp、38 个业务 handler）
+│   ├── index.js            # exports.main 入口 + 鉴权闸门
+│   ├── _adapter.js         # 支付宝云 SDK → EMAS ctx 适配层
+│   ├── auth.js             # 登录态签发与解析
+│   └── dbOp.js             # 前端只读代理
+└── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
+
+functionsEMAS/              # 迁移前的旧后端，保留用于回滚
+```
+
+---
+
+## 2. 前置条件
+
+- 微信小程序 AppID + AppSecret（小程序后台可见）
+- 支付宝云环境一个，能拿到 **环境 ID、网关地址、AK、SK**
+- Node.js 18+、微信开发者工具
+- 腾讯云 COS 存储桶（可选，不配则照片上传相关功能不可用）
+
+---
+
+## 3. 支付宝云环境准备
+
+1. 开通「支付宝小程序云」，创建一个环境。
+2. 在 **环境管理 → 环境概览** 记下四个值：
+
+   | 名称 | 形如 |
+   |---|---|
+   | 环境 ID | `env-xxxxxxxxxxxx` |
+   | 网关地址 | `https://env-xxxxxxxxxxxx.api-hz.cloudbasefunction.cn` |
+   | AK | 一串字母数字 |
+   | SK | 一串字母数字 |
+
+3. 在 **函数服务** 里先建两个函数：`unionOp`、`timeTrigger`（代码在第 7 节上传）。
+
+> AK/SK 会被打进小程序包，它不是服务端密钥级别的保密。真正的防线在云函数侧
+> （只读代理、token 鉴权、服务端动作封禁）。建议定期轮换 AK/SK，轮换时只改一个文件。
+
+---
+
+## 4. 小程序端配置
+
+### 4.1 密钥文件
+
+```bash
+cp miniprogram/appSecret.demo.js miniprogram/appSecret.js
+```
+
+填入自己的值：
+
+```js
+module.exports = {
+  // 仅当 cloud_provider 回退成 "emas" 时才需要
+  space_secret: "",
+
+  alipay_cloud: {
+    envId: "env-xxxxxxxxxxxx",
+    endpoint: "https://env-xxxxxxxxxxxx.api-hz.cloudbasefunction.cn",
+    secretId: "你的 AK",
+    secretKey: "你的 SK",
+    appId: "你的微信小程序 AppID",
+  },
+}
+```
+
+`miniprogram/appSecret.js` 已在 `.gitignore` 里（`.gitignore` 第 18 行），不要用
+`git add -f` 强行提交。
+
+### 4.2 config.js
+
+| 字段 | 改为 |
+|---|---|
+| `app_id` | 你的微信小程序 AppID |
+| `cloud_provider` | 保持 `"alipay"` |
+| `space_id` / `space_endpoint` | 不用改，只有回滚到 EMAS 时才生效 |
+
+`map_center` 建议一并改成本地坐标，这是地图页的默认中心点。
+
+---
+
+## 5. 安装依赖并构建 npm
+
+```bash
+cd miniprogram
+npm install
+```
+
+然后在微信开发者工具里 **工具 → 构建 npm**。
+`miniprogram_npm/` 和 `node_modules/` 都不入库，换台机器要重新构建；
+漏掉这一步会报 `module '.../@alipay/faas-web-sdk.js' is not defined`。
+
+---
+
+## 6. 微信后台域名白名单
+
+小程序后台 → 开发 → 开发设置 → 服务器域名，把网关地址加到三处：
+
+| 类型 | 值 |
+|---|---|
+| request 合法域名 | `https://env-xxxxxxxxxxxx.api-hz.cloudbasefunction.cn` |
+| uploadFile 合法域名 | 同上 |
+| downloadFile 合法域名 | 同上 |
+
+漏配任意一处都会在真机上报 `url not in domain list`，开发者工具里勾了「不校验合法域名」
+则看不出来——**发布前务必在真机验证一次**。
+
+---
+
+## 7. 数据库准备
+
+### 7.1 集合
+
+在控制台数据管理里先建好集合，云函数首次写入时集合不存在会报错。
+
+| 集合 | 用途 |
+|---|---|
+| `app_secret` | 微信 AppID/AppSecret、COS 密钥（**必需**） |
+| `session` | 登录态 token（**必需**，由云函数写入） |
+| `cat` | 猫猫档案 |
+| `photo` / `photo_rank` | 照片 / 拍照榜 |
+| `user` / `rating` / `comment` / `inter` | 用户、评分、留言、互动 |
+| `badge` / `badge_def` / `badge_rank` / `badge_code` | 徽章体系 |
+| `achievement` / `achievement_def` / `achievement_material` | 成就体系 |
+| `adoption` / `medical` / `vaccine` | 领养、医疗、疫苗 |
+| `news` / `science` / `feedback` / `reward` | 公告、科普、反馈、赞赏 |
+| `setting` | 业务配置（关联规则、疫苗类型、榜单闸门等） |
+
+前端只读代理（`dbOp`）另有白名单，只放行其中 16 个集合，`app_secret`、`session`、
+`medical`、`vaccine` 等一律拒绝——这是刻意设计的，改白名单请先看 `functionsCloud/unionOp/dbOp.js`
+顶部的安全约束。
+
+### 7.2 app_secret 文档
+
+`app_secret` 集合只放**一条**文档，字段如下：
+
+| 字段 | 必需 | 说明 |
+|---|---|---|
+| `MP_APPID` | 是 | 微信小程序 AppID |
+| `MP_SECRET` | 是 | 微信小程序 AppSecret，用于 `jscode2session` |
+| `OSS_ENDPOINT` | 否 | COS 地域域名，如 `cos.ap-guangzhou.myqcloud.com` |
+| `OSS_BUCKET` | 否 | 存储桶名，如 `maopu-1251740905` |
+| `OSS_SECRET_ID` | 否 | 腾讯云子账号 SecretId |
+| `OSS_SECRET_KEY` | 否 | 腾讯云子账号 SecretKey |
+
+不配 OSS 四项，小程序可以跑，但照片上传/展示会失败。`cache` 字段由云函数自己维护
+（COS 临时凭证缓存 1 小时），不要手写。
+
+### 7.3 索引
+
+如果原 EMAS 环境给集合建过索引，迁移后要在支付宝云**重建一遍**（控制台集合详情 → 索引）。
+索引不随数据导出迁移，漏建会在大数据量下变慢，而不是报错。
+
+---
+
+## 8. 部署云函数
+
+两个函数的代码分别在 `functionsCloud/unionOp` 和 `functionsCloud/timeTrigger`。
+依赖 `@alipay/faas-server-sdk` 已经写进各自的 `package.json`。
+
+### 8.1 unionOp
+
+| 配置 | 建议值 |
+|---|---|
+| 运行时 | Node.js 18 |
+| 内存 | 512 MB（带图片/PDF 操作的模块多时可给 1024 MB） |
+| 超时 | 60 s |
+| 依赖 | 控制台安装依赖，或本地 `npm install` 后连 `node_modules` 一起打包上传 |
+
+上传后在控制台「试运行」填：
+
+```json
+{ "deploy_test": true }
+```
+
+返回 **`v1.12`** 说明代码生效。这个版本号是和前端对账用的，改代码请同步改
+`functionsCloud/unionOp/index.js` 的 `FUNCTION_VERSION` 与
+`miniprogram/pages/debug/deployTip/deployConfig.js`。
+
+> 云函数里不需要配 AK/SK：`@alipay/faas-server-sdk` 运行时从平台环境变量取凭证，
+> `init()` 无参即可。
+
+### 8.2 timeTrigger
+
+| 配置 | 值 | 原因 |
+|---|---|---|
+| 运行时 | Node.js 18 | |
+| 内存 | **1024 MB** | jimp + 双字体 + COS SDK 同时加载，512 MB 会 OOM |
+| 超时 | **60 s** | `photoProcess` 内部预算就是 60 s |
+| 定时触发器 | 每 5 分钟 | 与批量上限、60 s 超时配套 |
+
+试运行 `{ "deploy_test": true }` 应返回 **`v1.8`**。
+
+`timeTrigger` 目录里有 `fonts/`（约 9 MB 字体），上传时别漏。
+
+---
+
+## 9. 定时触发器
+
+- 频率：**每 5 分钟**一次，参数留空 `{}`。
+- **表达式别照抄 EMAS 的 7 段 ant 写法**（`0 */5 * * * * *`）。两个平台的 cron 方言不同，
+  请在控制台触发器页面按其提示填写，以保存时的校验结果为准。
+- 榜单（徽章榜、拍照月榜）不是每次触发都算：函数在 `setting` 集合用 `_id: rankDailyGate`
+  记录上次运行日期，每天 0 点（北京时间）后第一次触发才执行。想手动刷榜，试运行传
+  `{ "force_rank": true }`。
+
+---
+
+## 10. 上线前验证
+
+| 检查项 | 方法 | 预期 |
+|---|---|---|
+| 云函数已生效 | 试运行 `{"deploy_test": true}` | 返回版本号 `v1.12` / `v1.8` |
+| 密钥与网关 | 开发者工具里跑首页 | 控制台无 401/403，首页有数据 |
+| 登录态 | 首次进入小程序 | `session` 集合出现新文档，`expire_at` 约 7 天后 |
+| 数据库读 | 首页、详情页、榜单页 | 正常出数据；云函数日志里有 `dbOp` 记录 |
+| 数据库写 | 发一条留言 / 点一次赞 | `comment` / `inter` 有新文档，且 `openid` 是你的 |
+| 照片链路 | 上传一张照片 | COS 有文件；等 ≤5 分钟，`photo_compressed` 字段被回填 |
+| 域名白名单 | **真机**打开小程序 | 无 `url not in domain list` |
+| 自检页 | 小程序内打开 `pages/debug/deployTip` | 各项通过 |
+
+自检页会校验函数版本号，是最快的整体体检入口。
+
+---
+
+## 11. 从 EMAS 迁移数据
+
+代码切换和数迁移建议分两步，先把环境跑通再动数据。
+
+1. **停写**：发一条维护公告（`news` 集合），并在那段时间里让前端只读，避免导出后又产生增量。
+2. **导出**：EMAS 控制台 → 数据库 → 逐集合导出（JSON）。记录每个集合的条数。
+3. **建集合与索引**：按第 7 节建好，索引先建后灌数据会更快。
+4. **导入**：支付宝云控制台 → 数据管理 → 导入。导入格式以控制台支持的类型为准；
+   如果控制台不接受你的 JSON 结构，可以临时写一个一次性云函数，读 JSON 后 `insertMany` 分批写入。
+5. **注意几类字段**：
+   - `_id` 要保留，否则 `cat` 与 `photo`、`comment` 之间的引用关系会断。
+   - 日期字段：导出成字符串的话，导入后要转回 Date，否则按时间排序和比较会失效
+     （`session.expire_at`、`photo.create_at` 这类尤其敏感）。
+   - `app_secret.cache` 不要迁移，让它重新生成。
+   - `session` 不要迁移，用户重新登录即可（旧 token 本来就不认）。
+6. **核对**：逐集合比对条数，再抽查几条 `cat` 的关联照片、留言是否能正常展示。
+7. **切流量**：`config.cloud_provider` 已经是 `"alipay"`，此时发布新版本即可。
+
+---
+
+## 12. 回滚到 EMAS
+
+旧后端完整保留在 `functionsEMAS/`，回滚只需要三步：
+
+1. `miniprogram/config.js` 里 `cloud_provider` 改回 `"emas"`；
+2. `miniprogram/appSecret.js` 补上 `space_secret`；
+3. 重新构建 npm，发布。
+
+前端会走 `app.js` 里的 `initEmas()`。注意 EMAS 环境的数据是迁移前的快照，
+迁移后新写入的数据不在里面，回滚等于丢掉迁移期间的数据——**回滚前先确认能接受这个代价**。
+
+---
+
+## 13. 已知限制
+
+| 限制 | 说明 | 影响 |
+|---|---|---|
+| 前端无数据库直连 | Web SDK 只支持 `callFunction` 和文件存储 | 新增前端查询要经 `dbOp` 白名单，或加 action |
+| `dbOp` 只读 | 刻意不提供写操作 | 前端新增写需求必须走后端 action，不能直连 |
+| 一批最多 20 个查询 | `db.js` 合批上限 | 一屏超过 20 个查询会拆成多批 |
+| 单次查询最多 1000 条 | 适配层 `MAX_LIMIT` | 与 EMAS 默认 100 条行为对齐 |
+| 默认超时 5 秒 | 与 EMAS SDK 一致 | 长任务（如识猫推理）要用 `mpServerless.transport.setTimeout(30000)` 临时调大 |
+| `update` 无 upsert | 支付宝云 `update` 不支持 upsert | 适配层在 `findOneAndUpdate` 里手工兜底；其它 upsert 场景要自己先查后写 |
+| 更新操作符有限 | `$set/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
+| 识猫函数不在本仓库 | 依赖独立的图像识别函数 | 不部署则识猫页不可用 |
+
+---
+
+## 14. 常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 页面一直空白/报错，控制台提示进入 Demo 模式 | `appSecret.js` 缺失或 `alipay_cloud` 为空 | 按第 4 节补齐，四个必填项为 `envId`/`secretId`/`secretKey`（`endpoint` 可省） |
+| `url not in domain list` | 域名白名单没配全 | request / uploadFile / downloadFile 三处都要加 |
+| `module '.../@alipay/faas-web-sdk.js' is not defined` | 没构建 npm | 开发者工具 → 工具 → 构建 npm |
+| 调用报「函数不存在或者没有生效的版本」 | 函数没部署，或代码没生效 | 检查函数名、部署状态，试运行 `deploy_test` |
+| 请求报鉴权失败 / 401 / 403 | AK/SK 错误、AK/SK 被轮换、或 `appId` 不被接受 | 核对 AK/SK；`appId` 填微信小程序 AppID，若仍失败可尝试去掉该字段 |
+| 所有需要登录的接口都返回 `needLogin` | `app_secret` 没配，或 AppSecret 不对 | 补齐 `MP_APPID`/`MP_SECRET`，看云函数日志里 `jscode2session` 的 `errcode` |
+| 首页首屏偶发空白 | 首屏查询早于登录完成 | 设计如此（`dbOp` 放行匿名只读），若持续空白查 `dbOp` 日志 |
+| 照片一直不出现 | 定时触发器没配，或 `photoProcess` 报错 | 看 `timeTrigger` 日志的 `processed`/`ok` 字段，内存不足会 OOM |
+| 写入报「集合不存在」 | 集合没建 | 按第 7 节建集合 |
+| 榜单不更新 | 当天已算过 | 试运行 `{"force_rank": true}` 强制刷新 |
