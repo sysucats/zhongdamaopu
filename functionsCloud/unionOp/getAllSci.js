@@ -1,26 +1,24 @@
 const MAX_LIMIT = 100
 
+// 取全部科普问答。前端把这个返回值直接当数组用（qnas[index]），
+// 所以必须返回扁平数组，不能包成 { data: [...] }。
 module.exports = async (ctx) => {
-  // 先取出集合记录总数
   const {
     result: total
   } = await ctx.mpserverless.db.collection('science').count({});
-  // 计算需分几次取
-  const batchTimes = Math.ceil(total / MAX_LIMIT);
-  // 承载所有读操作的 promise 的数组
-  const tasks = [];
+
+  const batchTimes = Math.ceil((total || 0) / MAX_LIMIT);
+  const all = [];
+
   for (let i = 0; i < batchTimes; i++) {
     const {
-      result: promise
+      result
     } = await ctx.mpserverless.db.collection('science').find({}, {
       skip: i * MAX_LIMIT,
       limit: MAX_LIMIT
     });
-    tasks.push(promise);
+    if (Array.isArray(result)) all.push(...result);
   }
-  // 等待所有
-  return (await Promise.all(tasks)).reduce((acc, cur) => ({
-    data: acc.data.concat(cur.data),
-    errMsg: acc.errMsg,
-  }));
+
+  return all;
 }

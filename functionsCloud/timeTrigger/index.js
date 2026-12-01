@@ -50,7 +50,8 @@ async function markRankRan(ctx, today) {
 exports.main = async (event) => {
     const args = (event && typeof event === 'object') ? event : {}
 
-    if (args.deploy_test === true) {
+    // 控制台试运行传 JSON 布尔，CLI 的 -p deploy_test=true 传的是字符串，两种都认
+    if (args.deploy_test === true || args.deploy_test === 'true') {
         return FUNCTION_VERSION
     }
 
