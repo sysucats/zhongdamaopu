@@ -210,19 +210,17 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 从 EMAS 的导出包里核对过：**全库只有 `photo` 有索引**，其余 20 个集合只有默认的 `_id`。
 所以这项工作量只有三条。迁移后原样重建：
 
-| 索引名 | 字段（顺序不能换） | 字段类型 | 对应查询 |
+| 索引名 | 字段（顺序不能换） | 下拉里选 | 对应查询 |
 |---|---|---|---|
-| `photo_mdate` | `mdate: 1` | date | 时间流排序（`sort: {mdate: -1}`） |
-| `photo_cat_verified_mdate` | `cat_id: 1, verified: -1, mdate: 1` | varchar / bool / date | 猫详情与关注流：`{cat_id, verified: true}` + 按 `mdate` 倒序 |
-| `photo_verified_checktime` | `verified: 1, check_time: -1` | bool / date | 审核列表 |
+| `photo_mdate` | `mdate: 1` | long | 时间流排序（`sort: {mdate: -1}`） |
+| `photo_cat_verified_mdate` | `cat_id: 1, verified: -1, mdate: 1` | varchar / bool / long | 猫详情与关注流：`{cat_id, verified: true}` + 按 `mdate` 倒序 |
+| `photo_verified_checktime` | `verified: 1, check_time: -1` | bool / long | 审核列表 |
 
-三条都是**不唯一、不稀疏**。
+三条都是**不唯一、不稀疏**（表单默认选中「唯一」，必须手动改）。
 
-控制台的索引表单要选「字段类型」，那是 BSON 类型不是业务类型，别选错：
-
-- `mdate` / `check_time` → `date`（**别选 `long`**，数据里是真正的 Date 类型，选错建不成或用不上）
-- `cat_id` → `varchar`
-- `verified` → `bool`
+表单第三列「类型」的下拉只有 `varchar` / `int` / `bool` / `long` / `float` / `double` /
+`array` 七个，**没有 `date`**。日期字段选 `long`：Date 在 BSON 里就是 64 位整数毫秒
+时间戳，而且这一列只是控制台的字段声明，真正的索引定义只有「字段名 + 升降序」。
 
 复合索引的字段顺序按上表逐行录入，顺序颠倒这条索引就白建。
 索引名称代码里没有任何引用，可以随便起。
