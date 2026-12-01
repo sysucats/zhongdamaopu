@@ -13,6 +13,7 @@
 //   v1.5 移除守门，photoProcess 始终跑
 //   v1.6 徽章榜/拍照榜改为每日 0 点（北京时间）更新
 //   v1.8 迁移到支付宝云
+//   v1.9 photoProcess 时间预算 60s → 45s（云函数硬超时就是 60s，原来贴着上限会被砍）
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
@@ -26,7 +27,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.8'
+const FUNCTION_VERSION = 'v1.9'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -54,6 +55,7 @@ exports.main = async (event) => {
     if (args.deploy_test === true || args.deploy_test === 'true') {
         return FUNCTION_VERSION
     }
+
 
     // 定时触发没有用户身份，openid 恒为 null，子 handler 依赖这一点（见 Readme）
     const ctx = {

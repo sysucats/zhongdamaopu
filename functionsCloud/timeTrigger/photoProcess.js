@@ -31,8 +31,9 @@ const MAX_PROCESS_RETRY = 3;        // 单张照片最多处理 3 次；超过�
 const HTTP_TIMEOUT_MS = 30000;      // 下载/上传超时
 const SIGN_EXPIRES_SECONDS = 2 * 60 * 60; // 与前端 sign_expires_tencent_cos 一致
 
-// 整个云函数 60s 超时限制下，剩余时间不足 10s 时不再启动新相片
-const TOTAL_BUDGET_MS = 60000;
+// 云函数硬超时 60s；预算留 15s 余量，避免最后一张照片被平台直接砍断
+// （砍断时 retry 计数不会累加，等于白跑一轮）
+const TOTAL_BUDGET_MS = 45000;
 const REMAINING_THRESHOLD_MS = 10000;
 
 // 字体
