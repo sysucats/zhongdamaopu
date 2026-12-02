@@ -4,7 +4,7 @@
 
 ## 高优先级
 
-- [ ] **`cat._no` 并发重复**：`functionsEMAS/unionOp/updateCat.js:131` 先 count 查重再 insert，非原子；两个管理员同时新建猫会拿到同一编号。`_no` 用于猫编号搜索（genealogy.js:192）和小程序码 scene（mpcode.js:15），重复会串。修法：`_no` 加唯一索引 + 捕获 duplicate key 重试，而非给 `while(true)` 加次数上限。
+- [ ] **`cat._no` 并发重复**：`functionsCloud/unionOp/updateCat.js:131` 先 count 查重再 insert，非原子；两个管理员同时新建猫会拿到同一编号。`_no` 用于猫编号搜索（genealogy.js:192）和小程序码 scene（mpcode.js:15），重复会串。修法：`_no` 加唯一索引 + 捕获 duplicate key 重试，而非给 `while(true)` 加次数上限。
 
 ## 中优先级
 
@@ -16,7 +16,7 @@
 
 ## 低优先级
 
-- [ ] **云函数运行时依赖漏洞（dependabot，评估后暂缓）**：均为传递依赖引入，自身声明的 `form-data ^4.0.6` 无问题。① unionOp：form-data 3.0.4（high，tencentcloud-sdk 嵌套，修复版 3.0.5 兼容可升）、qs 6.16.0（medium，`npm update qs` 即可）、stream-json 1.9.1（medium，minio 锁定 ^1.8.0 升不动）、uuid 9.0.1（medium，tencentcloud-sdk 嵌套，修复版 11.1.1 跨大版本）；② timeTrigger：zod 3.25.76（high，jimp 全家桶引入，修复版 4.6.6 为 zod 4 大改版，override 会破坏 jimp，需先评估 CVE 实际攻击面）。另：temp/updateEMAS 的 uuid alert 未部署可忽略。
+- [ ] **云函数运行时依赖漏洞（dependabot，评估后暂缓）**：均为传递依赖引入，自身声明的 `form-data ^4.0.6` 无问题。① unionOp：form-data 3.0.4（high，tencentcloud-sdk 嵌套，修复版 3.0.5 兼容可升）、qs 6.16.0（medium，`npm update qs` 即可）、stream-json 1.9.1（medium，minio 锁定 ^1.8.0 升不动）、uuid 9.0.1（medium，tencentcloud-sdk 嵌套，修复版 11.1.1 跨大版本）；② timeTrigger：zod 3.25.76（high，jimp 全家桶引入，修复版 4.6.6 为 zod 4 大改版，override 会破坏 jimp，需先评估 CVE 实际攻击面）。
 
 - [ ] **开发链依赖漏洞约 25 条（dependabot，暂缓）**：lodash、minimatch、tmp、protobufjs、@babel、json5、tough-cookie、phin、fast-xml-parser、request、flatted 等，全在 devDependencies / 构建链，不进小程序包与云函数运行时，实际风险低。批量合并 dependabot PR 即可清掉大部分。
 
@@ -28,7 +28,6 @@
 
 - [ ] **热度公式在 poster.js 写死 10**：`poster.js:217` `const photoPopWeight = 10`（注释还留着「photoPopWeight如何获取？」），而分类列表、详情页都从 `setting.photoPopWeight` 读。改后台配置后海报上的热度会与其他页面不一致。修法：海报数据传入时一并带上该权重。
 
-- [ ] `functionsEMAS/temp/` 保留 4 个一次性迁移脚本（migrateToMedical、tempRenameCatNo、transferFromLaf、updateEMAS），暂按需求保留，上线稳定后再清理。
 
 - [ ] 根目录 `themeChanging.py` 游离，按规范应归入 `wb_code/`，暂保留。
 

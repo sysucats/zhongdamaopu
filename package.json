@@ -1,6 +1,6 @@
 {
   "name": "zhongdamaopu",
-  "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsEMAS 云函数 + wb_code 工具脚本）",
+  "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsCloud 云函数）",
   "private": true,
   "scripts": {
     "build:npm": "node wb_code/buildNpm.mjs",

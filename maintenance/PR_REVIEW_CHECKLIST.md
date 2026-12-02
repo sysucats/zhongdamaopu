@@ -95,10 +95,10 @@ ls miniprogram/components
 
 ```bash
 # 6.1 本 PR 是否新增了数据集合引用（替换为实际 collection 名逐一判断）
-git diff master...HEAD -- 'functionsEMAS/**' | grep -E '^\+' | grep -oE "collection\(['\"][^'\"]+['\"]\)" | sort -u
+git diff master...HEAD -- 'functionsCloud/**' | grep -E '^\+' | grep -oE "collection\(['\"][^'\"]+['\"]\)" | sort -u
 
 # 6.2 云函数侧新增写入的字段（判断哪些是"原始数据"、哪些是可计算字段）
-git diff master...HEAD -- 'functionsEMAS/**' | grep -E '^\+' | grep -iE 'add|update|\$set'
+git diff master...HEAD -- 'functionsCloud/**' | grep -E '^\+' | grep -iE 'add|update|\$set'
 
 # 6.3 小程序侧本地存储新增 key
 git diff master...HEAD -- 'miniprogram/**' | grep -E '^\+' | grep -oE "(setStorageSync|getStorageSync)\(['\"][^'\"]+['\"]" | sort -u
@@ -114,10 +114,10 @@ git diff master...HEAD -- 'miniprogram/**' | grep -E '^\+' | grep -oE "(setStora
 
 ```bash
 # 7.1 云函数改动范围与规模
-git diff master...HEAD --stat -- 'functionsEMAS/**'
+git diff master...HEAD --stat -- 'functionsCloud/**'
 
 # 7.2 是否有循环内逐条 await 查询（N+1，数据量大时的性能隐患）
-git diff master...HEAD -- 'functionsEMAS/**' | grep -nE '^\+.*(for|while).*' 
+git diff master...HEAD -- 'functionsCloud/**' | grep -nE '^\+.*(for|while).*' 
 ```
 
 **判定标准**：
@@ -202,6 +202,6 @@ Node API 关键参数（脚本里就是传这些）：
 
 - [ ] 交叉核对：涉及数据计算/统计的改动，结果抽样验证
 - [ ] 改配置文件前有备份习惯：合并前 `git tag` 或记录 commit hash
-- [ ] wxs/云函数两侧字段名同步（EMAS 云函数侧对应改动的兼容性）
+- [ ] wxs/云函数两侧字段名同步（云函数侧对应改动的兼容性）
 - [ ] PR 说明覆盖代码改动：逐条对照 diff 中的功能点，PR 描述未提及的功能改动必须补充说明（含动机、影响范围、验证方式）；"PR 说改了 A，代码还顺手动了 B"视为不合规
 - [ ] 无新增无用文件：diff 中新增的每个文件都被引用（工具/测试/文档类需说明保留原因）；顺手删除已无引用的死代码文件，不留孤儿文件

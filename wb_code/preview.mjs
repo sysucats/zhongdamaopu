@@ -27,7 +27,6 @@ const project = new ci.Project({
   privateKeyPath,
   ignores: [
     'node_modules/**/*',
-    'functionsEMAS/**/*',
     'functionsCloud/**/*',
     'wb_code/**/*',
     'initDatabase/**/*',
