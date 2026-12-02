@@ -1,13 +1,12 @@
 // ============================================================
 // 前端数据库只读代理
 //
-// 背景：EMAS 的小程序 SDK 允许前端直连数据库（权限规则在控制台配置）。
-//       支付宝云的 Web SDK 在小程序端只有 callFunction 和文件存储，
-//       没有数据库能力，所以前端那 145 处 db 查询必须经云函数中转。
+// 背景：支付宝云的 Web SDK 在小程序端只有 callFunction 和文件存储，
+//       没有数据库能力，所以前端的 db 查询必须经云函数中转。
 //
 // 安全约束（重要）：这个入口等于把数据库读权限交给任何能调云函数的人，
 //       必须白名单 + 只读 + 限制条数，绝不能变成任意查询通道。
-//       刻意不提供任何写操作——前端现有 145 处调用全都是读。
+//       刻意不提供任何写操作——前端调用全部是读。
 // ============================================================
 
 const { DEFAULT_LIMIT, MAX_LIMIT } = require('./_adapter.js')
@@ -70,7 +69,7 @@ async function runOne(ctx, task) {
   }
 
   try {
-    const col = ctx.mpserverless.db.collection(collection)
+    const col = ctx.cloud.db.collection(collection)
 
     if (op === 'find') {
       assertSafe(task.query, 0)

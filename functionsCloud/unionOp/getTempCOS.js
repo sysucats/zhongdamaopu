@@ -6,7 +6,7 @@ module.exports = async (ctx) => {
   // 注意：app_secret 只保留这一个文档，缓存写进同一文档的 cache 字段。缓存 1 小时即刷新，无需迁移旧数据。
   const {
     result: app_secret
-  } = await ctx.mpserverless.db.collection('app_secret').findOne()
+  } = await ctx.cloud.db.collection('app_secret').findOne()
   if (!app_secret) {
     return null;
   }
@@ -67,7 +67,7 @@ module.exports = async (ctx) => {
       tempCOSToken,
       expiredAt: Math.floor(Date.now() / 1000) + 3600
     };
-    await ctx.mpserverless.db.collection('app_secret').findOneAndUpdate({
+    await ctx.cloud.db.collection('app_secret').findOneAndUpdate({
       _id: app_secret._id
     }, {
       $set: {

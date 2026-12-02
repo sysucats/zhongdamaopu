@@ -1,7 +1,7 @@
 module.exports = async (ctx) => {
   let rank = await getRank();
   // 写入数据库
-  await ctx.mpserverless.db.collection("badge_rank").insertOne({
+  await ctx.cloud.db.collection("badge_rank").insertOne({
     mdate: new Date(),
     rankV2: rank,
   });
@@ -12,7 +12,7 @@ module.exports = async (ctx) => {
   async function getAllRecords(coll, cond, projection = {}) {
     let {
       result
-    } = await ctx.mpserverless.db.collection(coll).find(cond, {
+    } = await ctx.cloud.db.collection(coll).find(cond, {
       projection
     });
     if (result.length < 100) {
@@ -20,11 +20,11 @@ module.exports = async (ctx) => {
     }
     const {
       result: count
-    } = (await ctx.mpserverless.db.collection(coll).count(cond));
+    } = (await ctx.cloud.db.collection(coll).count(cond));
     while (result.length < count) {
       const {
         result: tmp
-      } = await ctx.mpserverless.db.collection(coll).find(cond, {
+      } = await ctx.cloud.db.collection(coll).find(cond, {
         skip: result.length,
         projection
       })
@@ -78,7 +78,7 @@ module.exports = async (ctx) => {
         }
       };
 
-    const data = (await ctx.mpserverless.db.collection('badge').aggregate([{
+    const data = (await ctx.cloud.db.collection('badge').aggregate([{
         $match: matchCondition
       },
       // 优化：只投影必要字段
@@ -141,7 +141,7 @@ module.exports = async (ctx) => {
         }
       };
 
-    const data = (await ctx.mpserverless.db.collection('badge').aggregate([{
+    const data = (await ctx.cloud.db.collection('badge').aggregate([{
         $match: matchCondition
       },
       // 优化：只投影必要字段
@@ -216,7 +216,7 @@ module.exports = async (ctx) => {
 
   // 工具函数保持不变
   async function removeOld() {
-    await ctx.mpserverless.db.collection('badge_rank').deleteMany({
+    await ctx.cloud.db.collection('badge_rank').deleteMany({
       mdate: {
         $lt: getNDaysAgo(1)
       }

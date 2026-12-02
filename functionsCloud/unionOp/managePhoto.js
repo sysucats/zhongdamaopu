@@ -32,8 +32,8 @@ module.exports = async (ctx) => {
     const filter = { verified: true };
 
     try {
-      const { result: total } = await ctx.mpserverless.db.collection('photo').count(filter);
-      const { result: rawList } = await ctx.mpserverless.db.collection('photo').find(filter, {
+      const { result: total } = await ctx.cloud.db.collection('photo').count(filter);
+      const { result: rawList } = await ctx.cloud.db.collection('photo').find(filter, {
         sort: { check_time: -1 },
         skip: skip,
         limit: limit,
@@ -70,14 +70,14 @@ module.exports = async (ctx) => {
   async function recountBestPhotos(cat_id) {
     try {
       // 计算该猫的精选照片数量
-      const { result: count } = await ctx.mpserverless.db.collection('photo').count({
+      const { result: count } = await ctx.cloud.db.collection('photo').count({
         cat_id: cat_id,
         verified: true,
         best: true
       });
       
       // 更新猫的数据
-      await ctx.mpserverless.db.collection('cat').updateOne({
+      await ctx.cloud.db.collection('cat').updateOne({
         _id: cat_id
       }, {
         $set: {
@@ -94,7 +94,7 @@ module.exports = async (ctx) => {
   // 更新猫的最新照片时间
   async function updateMphoto(cat_id) {
     const today = new Date();
-    return await ctx.mpserverless.db.collection('cat').updateOne({
+    return await ctx.cloud.db.collection('cat').updateOne({
       _id: cat_id
     }, {
       $set: {
@@ -105,7 +105,7 @@ module.exports = async (ctx) => {
 
   if (opType == "check") {
     const best = ctx.args.best;
-    await ctx.mpserverless.db.collection('photo').updateOne({
+    await ctx.cloud.db.collection('photo').updateOne({
       _id: photo._id
     }, {
       $set: {
@@ -123,8 +123,8 @@ module.exports = async (ctx) => {
     await recountBestPhotos(photo.cat_id);
 
     // 上传者的照片类成就随之检查（按照片上传时间判断时间窗口）
-    const { result: checked } = await ctx.mpserverless.db.collection('photo').findOne({ _id: photo._id });
-    await awardMetric(ctx.mpserverless.db, checked?._openid, 'photo');
+    const { result: checked } = await ctx.cloud.db.collection('photo').findOne({ _id: photo._id });
+    await awardMetric(ctx.cloud.db, checked?._openid, 'photo');
   } else if (opType == "delete") {
     // 记录照片是否是精选
     const wasBest = photo.best;
@@ -148,7 +148,7 @@ module.exports = async (ctx) => {
         photoUrls: photoUrls
       }));
     }
-    await ctx.mpserverless.db.collection('photo').deleteOne({
+    await ctx.cloud.db.collection('photo').deleteOne({
       _id: photo._id
     });
 
@@ -160,13 +160,13 @@ module.exports = async (ctx) => {
     const best = ctx.args.best;
     
     // 获取照片当前状态
-    const { result: currentPhoto } = await ctx.mpserverless.db.collection('photo').findOne({
+    const { result: currentPhoto } = await ctx.cloud.db.collection('photo').findOne({
       _id: photo._id
     });
     
     // 只有状态发生变化时才更新
     if (currentPhoto.best !== best) {
-      await ctx.mpserverless.db.collection('photo').updateOne({
+      await ctx.cloud.db.collection('photo').updateOne({
         _id: photo._id
       }, {
         $set: {
@@ -198,7 +198,7 @@ module.exports = async (ctx) => {
       }
     }
     // 把水印和压缩图的链接去掉
-    await ctx.mpserverless.db.collection('photo').updateOne({
+    await ctx.cloud.db.collection('photo').updateOne({
       _id: photo._id
     }, {
       $set: {
@@ -218,7 +218,7 @@ module.exports = async (ctx) => {
     }
 
     // 校验目标猫存在
-    const { result: targetCat } = await ctx.mpserverless.db.collection('cat').findOne({
+    const { result: targetCat } = await ctx.cloud.db.collection('cat').findOne({
       _id: target_cat_id
     });
     if (!targetCat || targetCat.deleted === 1) {
@@ -226,7 +226,7 @@ module.exports = async (ctx) => {
     }
 
     const source_cat_id = photo.cat_id;
-    await ctx.mpserverless.db.collection('photo').updateOne({
+    await ctx.cloud.db.collection('photo').updateOne({
       _id: photo._id
     }, {
       $set: {
@@ -247,7 +247,7 @@ module.exports = async (ctx) => {
     const compressedId = ctx.args.compressedId;
     const watermark = ctx.args.watermark;
     const watermarkId = ctx.args.watermarkId;
-    const res = await ctx.mpserverless.db.collection('photo').updateOne({
+    const res = await ctx.cloud.db.collection('photo').updateOne({
       _id: photo._id
     }, {
       $set: {

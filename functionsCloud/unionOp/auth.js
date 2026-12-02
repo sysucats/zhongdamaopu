@@ -1,10 +1,8 @@
 // ============================================================
 // 登录态 / 身份解析
 //
-// 为什么要自己做：EMAS 那套是平台帮我们完成微信登录，
-// 云函数里 ctx.mpserverless.user.getInfo() 直接拿到 openid。
-// 支付宝云这边微信小程序只能通过 Web SDK（AK/SK 签名）调用云函数，
-// 平台侧完全没有微信用户身份，必须自己用 wx.login 的 code 换 openid。
+// 为什么要自己做：微信小程序只能通过 Web SDK（AK/SK 签名）调用云函数，
+// 平台侧没有微信用户身份，必须自己用 wx.login 的 code 换 openid。
 //
 // 流程：小程序 wx.login → code → 本函数 → jscode2session → openid
 //       → 生成 session token → 存 session 集合 → 返回给小程序
@@ -43,7 +41,7 @@ async function login(ctx) {
     return { success: false, errMsg: 'missing code' }
   }
 
-  const { appid, secret } = await getMpCredential(ctx.mpserverless)
+  const { appid, secret } = await getMpCredential(ctx.cloud)
   const url = 'https://api.weixin.qq.com/sns/jscode2session'
     + `?appid=${encodeURIComponent(appid)}`
     + `&secret=${encodeURIComponent(secret)}`
@@ -59,7 +57,7 @@ async function login(ctx) {
 
   const token = issueToken()
   const now = Date.now()
-  await ctx.mpserverless.db.collection(SESSION_COLLECTION).insertOne({
+  await ctx.cloud.db.collection(SESSION_COLLECTION).insertOne({
     _id: token,
     openid: data.openid,
     create_at: new Date(now),
@@ -81,7 +79,7 @@ async function login(ctx) {
 }
 
 async function cleanupExpired(ctx) {
-  await ctx.mpserverless.db.collection(SESSION_COLLECTION)
+  await ctx.cloud.db.collection(SESSION_COLLECTION)
     .deleteMany({ expire_at: { $lt: new Date() } })
 }
 
@@ -98,7 +96,7 @@ async function resolveOpenid(ctx, token) {
   }
 
   try {
-    const { result } = await ctx.mpserverless.db.collection(SESSION_COLLECTION).findOne({ _id: token })
+    const { result } = await ctx.cloud.db.collection(SESSION_COLLECTION).findOne({ _id: token })
     if (!result) return null
 
     const expireAt = new Date(result.expire_at).getTime()

@@ -19,7 +19,7 @@ module.exports = async (ctx) => {
   var cat = ctx.args.cat;
   const cat_id = ctx.args.cat_id;
   const currentTime = new Date().toISOString();
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   
   // 新建猫时必须传 name，更新时 name 可选
   const isNewCat = !cat_id;
@@ -131,7 +131,7 @@ module.exports = async (ctx) => {
     while (true) {
       var {
         result: existNum
-      } = await ctx.mpserverless.db.collection('cat').count({
+      } = await ctx.cloud.db.collection('cat').count({
         _no: _no
       });
       if (!(existNum > 0)) {

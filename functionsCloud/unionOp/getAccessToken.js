@@ -1,5 +1,5 @@
 module.exports = async (ctx) => {
-  const { result: app_secret } = await ctx.mpserverless.db.collection('app_secret').findOne();
+  const { result: app_secret } = await ctx.cloud.db.collection('app_secret').findOne();
   
   if (!app_secret?.MP_APPID || !app_secret?.MP_SECRET) {
     throw new Error('缺少 AppID 或 AppSecret 配置');
@@ -52,7 +52,7 @@ module.exports = async (ctx) => {
       lastUpdate: new Date()
     };
 
-    await ctx.mpserverless.db.collection('app_secret').findOneAndUpdate({
+    await ctx.cloud.db.collection('app_secret').findOneAndUpdate({
       _id: app_secret._id
     }, {
       $set: {

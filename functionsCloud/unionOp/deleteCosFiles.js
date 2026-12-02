@@ -7,7 +7,7 @@ module.exports = async (ctx) => {
 
     const {
       result: app_secret
-    } = await ctx.mpserverless.db.collection('app_secret').findOne();
+    } = await ctx.cloud.db.collection('app_secret').findOne();
     const {
       OSS_ENDPOINT,
       OSS_BUCKET,

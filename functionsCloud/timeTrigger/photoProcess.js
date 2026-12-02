@@ -1,5 +1,5 @@
 // 照片处理定时任务（v1.3 升级版）
-// 在 EMAS Linux 环境下批量处理 photo_compressed 为空的已审核照片：
+// 批量处理 photo_compressed 为空的已审核照片：
 //   1) 下载原图（COS 私有桶走 signCosUrlIfNeeded 拿 2h 签名）
 //   2) jimp 生成压缩图 + 水印图（opentype.js + svg2png-wasm 双字体路由）
 //   3) unionOp.getURL 走 minio presignedPost 上传到 /compressed + /watermark/<uuid>.jpg
@@ -191,7 +191,7 @@ module.exports = async (ctx) => {
   //    按 _id 升序（先来的先处理）。失败的照片会累加 photo_process_retry，
   //    超过 MAX_PROCESS_RETRY 后不再入选，否则坏图会永久占满 BATCH_SIZE，
   //    让新上传的照片一直轮不到（表现为「压缩图/水印图永远不出现」且无告警）。
-  const { result: photos } = await ctx.mpserverless.db.collection('photo').find(pendingQuery(), {
+  const { result: photos } = await ctx.cloud.db.collection('photo').find(pendingQuery(), {
     projection: {
       _id: 1,
       _openid: 1,
@@ -282,7 +282,7 @@ module.exports = async (ctx) => {
 // 读取 setting/pages 里的 app_name
 async function loadAppName(ctx) {
   try {
-    const { result } = await ctx.mpserverless.db.collection('setting').findOne({
+    const { result } = await ctx.cloud.db.collection('setting').findOne({
       _id: 'pages'
     });
     return (result && result.app_name) || '笃行猫谱';
@@ -302,7 +302,7 @@ async function fillUserInfo(ctx, photos) {
   }
   if (openids.length === 0) return;
 
-  const { result: users } = await ctx.mpserverless.db.collection('user').find({
+  const { result: users } = await ctx.cloud.db.collection('user').find({
     openid: { $in: openids }
   }, {
     projection: { openid: 1, userInfo: 1 }
@@ -392,7 +392,7 @@ async function processOne(ctx, photo, appName) {
   const watermarkUpload = await uploadBuffer(ctx, watermarkBuffer, watermarkName);
 
   // 5) 回写数据库
-  await ctx.mpserverless.db.collection('photo').updateOne({
+  await ctx.cloud.db.collection('photo').updateOne({
     _id: photo._id
   }, {
     $set: {
@@ -437,7 +437,7 @@ async function signCosUrlIfNeeded(ctx, url) {
 
   if (!_cos) {
     loadHeavyDeps(); // ensure cos SDK is loaded
-    const { result: app_secret } = await ctx.mpserverless.db.collection('app_secret').findOne();
+    const { result: app_secret } = await ctx.cloud.db.collection('app_secret').findOne();
     if (!app_secret || !app_secret.OSS_SECRET_ID || !app_secret.OSS_SECRET_KEY) {
       throw new Error('app_secret 缺少 OSS_SECRET_ID / OSS_SECRET_KEY');
     }
@@ -475,7 +475,7 @@ function parseCosUrl(url) {
 // 走 unionOp 的 getURL 拿 minio 预签名 post 凭证，再上传 buffer
 async function uploadBuffer(ctx, buffer, cloudPath) {
   loadHeavyDeps(); // ensure axios/form-data loaded
-  const presign = await ctx.mpserverless.function.invoke('unionOp', {
+  const presign = await ctx.cloud.function.invoke('unionOp', {
     fileName: cloudPath,
     unionAction: 'getURL'
   });
@@ -532,7 +532,7 @@ function pendingQuery() {
 async function markFailed(ctx, photoId, error) {
   const message = String((error && error.message) || error || '').slice(0, 300);
   try {
-    await ctx.mpserverless.db.collection('photo').updateOne({
+    await ctx.cloud.db.collection('photo').updateOne({
       _id: photoId
     }, {
       $inc: { photo_process_retry: 1 },

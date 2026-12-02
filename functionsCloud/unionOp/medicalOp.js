@@ -64,7 +64,7 @@ async function syncSterilization(db, catId) {
 module.exports = async (ctx) => {
   const openid = ctx.args.openid
   const operation = ctx.args.operation
-  const db = ctx.mpserverless.db
+  const db = ctx.cloud.db
 
   // 查询操作：所有用户可看（猫咪详情页展示时间线）
   if (operation === 'list') {

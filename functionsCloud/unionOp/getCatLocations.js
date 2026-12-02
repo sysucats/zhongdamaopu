@@ -4,7 +4,7 @@ module.exports = async (ctx) => {
     return { success: false, errMsg: 'not logged in' };
   }
   // 1. 每只猫最新带定位的过审照片（未删除：deleted !== 1）
-  const { result: latestList } = await ctx.mpserverless.db.collection('photo')
+  const { result: latestList } = await ctx.cloud.db.collection('photo')
     .aggregate([
       { $match: {
         verified: true,
@@ -28,8 +28,8 @@ module.exports = async (ctx) => {
 
   // 2. 每只猫的去重后轨迹点数
   //    去重规则：同一坐标点（5 位小数 ≈ 1 米精度）+ 同一日期（YYYY-MM-DD）视为同一个轨迹点
-  //    不在聚合管道里用 $trunc（EMAS mpserverless 不支持），改为取出原始数据后在 JS 里去重计数
-  const { result: allPhotos } = await ctx.mpserverless.db.collection('photo')
+  //    不在聚合管道里用 $trunc（不支持），改为取出原始数据后在 JS 里去重计数
+  const { result: allPhotos } = await ctx.cloud.db.collection('photo')
     .aggregate([
       { $match: {
         verified: true,
@@ -62,7 +62,7 @@ module.exports = async (ctx) => {
 
   // 3. 查猫基本信息
   const catIds = latestList.map(r => r._id);
-  const { result: cats } = await ctx.mpserverless.db.collection('cat').find(
+  const { result: cats } = await ctx.cloud.db.collection('cat').find(
     { _id: { $in: catIds } },
     { projection: {
       name: 1, avatar: 1, mapMarker: 1, campus: 1,
@@ -96,7 +96,7 @@ module.exports = async (ctx) => {
 
   // 5. 补充「有常出没地点、但没有定位照片」的猫，让它们也能显示在地图上
   try {
-    const { result: hauntCats } = await ctx.mpserverless.db.collection('cat').find(
+    const { result: hauntCats } = await ctx.cloud.db.collection('cat').find(
       { deleted: { $ne: 1 }, haunts: { $exists: true, $ne: [] } },
       { projection: {
         name: 1, avatar: 1, campus: 1, area: 1, gender: 1,

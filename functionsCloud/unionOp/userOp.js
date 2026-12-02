@@ -11,7 +11,7 @@ module.exports = async (ctx) => {
       // 获取用户，如果没有就新建一个
       const {
         result: user
-      } = await ctx.mpserverless.db.collection('user').findOne({
+      } = await ctx.cloud.db.collection('user').findOne({
         openid: openid
       });
       if (user) {
@@ -19,7 +19,7 @@ module.exports = async (ctx) => {
       }
       const {
         result: count
-      } = await ctx.mpserverless.db.collection('user').count({});
+      } = await ctx.cloud.db.collection('user').count({});
       let newUser = {
         'openid': openid
       };
@@ -28,14 +28,14 @@ module.exports = async (ctx) => {
       }
       // 同一微信身份使用固定主键，依赖已有 _id 唯一约束原子创建。
       // 旧用户沿用上方已查到的原记录，不改变历史主键。
-      await ctx.mpserverless.db.collection('user').updateOne(
+      await ctx.cloud.db.collection('user').updateOne(
         { _id: `wx_${openid}` },
         { $setOnInsert: newUser },
         { upsert: true }
       );
       const {
         result
-      } = await ctx.mpserverless.db.collection('user').findOne({
+      } = await ctx.cloud.db.collection('user').findOne({
         openid: openid
       });
       return result;
@@ -43,7 +43,7 @@ module.exports = async (ctx) => {
     case 'update': {
       const {
         result: targetUser
-      } = await ctx.mpserverless.db.collection('user').findOne({
+      } = await ctx.cloud.db.collection('user').findOne({
         openid: openid
       });
       if (!targetUser || (ctx.args.user?._id && ctx.args.user._id !== targetUser._id)) {
@@ -52,7 +52,7 @@ module.exports = async (ctx) => {
       await updateUser(ctx, ctx.args.user || {}, targetUser._id, true);
       const {
         result
-      } = await ctx.mpserverless.db.collection('user').findOne({
+      } = await ctx.cloud.db.collection('user').findOne({
         openid: openid
       });
       return result;
@@ -65,7 +65,7 @@ module.exports = async (ctx) => {
       }
       const {
         result: me
-      } = await ctx.mpserverless.db.collection('user').findOne({
+      } = await ctx.cloud.db.collection('user').findOne({
         openid: openid
       });
       const myLevel = (me && me.manager) ? me.manager : 0;
@@ -80,7 +80,7 @@ module.exports = async (ctx) => {
       }
       const {
         result
-      } = await ctx.mpserverless.db.collection('user').updateOne({
+      } = await ctx.cloud.db.collection('user').updateOne({
         openid: targetOpenid
       }, {
         $set: user
@@ -90,7 +90,7 @@ module.exports = async (ctx) => {
     }
     case 'list': {
       // 管理员在医疗记录里选「主导人」用：按昵称搜索用户（只返回昵称/头像，供勾选）
-      const { result: me } = await ctx.mpserverless.db.collection('user').findOne({ openid });
+      const { result: me } = await ctx.cloud.db.collection('user').findOne({ openid });
       const myLevel = (me && me.manager) ? me.manager : 0;
       if (myLevel < 1) {
         return { ok: false, errMsg: 'not a manager', result: [] };
@@ -105,12 +105,12 @@ module.exports = async (ctx) => {
           const safe = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           query['userInfo.nickName'] = { $regex: safe, $options: 'i' };
         }
-        const { result } = await ctx.mpserverless.db.collection('user').find(query, { limit });
+        const { result } = await ctx.cloud.db.collection('user').find(query, { limit });
         users = result || [];
       } catch (error) {
         // 个别环境不支持 $regex：退回「取一批再本地过滤」
         console.warn('[userOp] list 模糊查询失败，改用本地过滤:', error && error.message);
-        const { result } = await ctx.mpserverless.db.collection('user').find({}, { limit: 200 });
+        const { result } = await ctx.cloud.db.collection('user').find({}, { limit: 200 });
         const all = result || [];
         users = keyword
           ? all.filter(u => String((u.userInfo && u.userInfo.nickName) || '').includes(keyword))
@@ -135,7 +135,7 @@ function pick(input, fields) {
 
 // 资料只写展示字段；权限由最高管理员维护，统计字段不接受客户端更新。
 async function updateUser(ctx, input, targetId, profileOnly = false) {
-  const db = ctx.mpserverless.db, openid = ctx.args.openid;
+  const db = ctx.cloud.db, openid = ctx.args.openid;
   const { result: caller } = await db.collection('user').findOne({ openid });
   if (!caller) return { ok: false, errMsg: 'user not found' };
   const own = targetId === caller._id;

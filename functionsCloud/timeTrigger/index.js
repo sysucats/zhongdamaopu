@@ -3,11 +3,8 @@
 //   - countPhoto + getTempCOS + photoProcess：保持原频率（定时触发，约 5 分钟一次）
 //   - getBadgeRank（徽章收集榜）+ getPhotoRank（拍照月榜）：每日 0 点更新（北京时间）
 //     通过 setting 集合 rankDailyGate 记录上次运行日期，每天 0 点后第一次触发时执行
-// 手动强制刷新榜单：支付宝云控制台试运行，参数 {"force_rank": true}
+// 手动强制刷新榜单：控制台试运行，参数 {"force_rank": true}
 //
-// 迁移说明：EMAS 用 module.exports = async (ctx) => {}，ctx 由平台注入；
-//          支付宝云是 exports.main = async (event, context) => {}，
-//          这里用 _adapter.js 把 event 包装成 EMAS 风格的 ctx，子 handler 零改动。
 // 历史版本：
 //   v1.4 守门模式（runPhotoProcess 显式触发，前端测试用）— 已废弃
 //   v1.5 移除守门，photoProcess 始终跑
@@ -36,12 +33,12 @@ function beijingToday() {
 }
 
 async function rankAlreadyRanToday(ctx, today) {
-    const { result: gate } = await ctx.mpserverless.db.collection('setting').findOne({ _id: RANK_GATE_ID })
+    const { result: gate } = await ctx.cloud.db.collection('setting').findOne({ _id: RANK_GATE_ID })
     return !!(gate && gate.lastRunDate === today)
 }
 
 async function markRankRan(ctx, today) {
-    await ctx.mpserverless.db.collection('setting').findOneAndUpdate(
+    await ctx.cloud.db.collection('setting').findOneAndUpdate(
         { _id: RANK_GATE_ID },
         { $set: { lastRunDate: today, lastRunAt: new Date() } },
         { upsert: true }
@@ -61,7 +58,7 @@ exports.main = async (event) => {
     const ctx = {
         args,
         openid: null,
-        mpserverless: {
+        cloud: {
             db: createDb(),
             function: createFunctionAdapter(),
             file: createFileAdapter(),

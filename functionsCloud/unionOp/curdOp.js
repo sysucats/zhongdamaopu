@@ -170,16 +170,16 @@ module.exports = async (ctx) => {
         data.mdate = data.mdate || new Date();
         // 旧版解锁入口同步分配编号，保留 insertedId 返回格式。
         if (collection === 'achievement') {
-            return await serials.allocate(ctx.mpserverless.db, data.key, serialNo =>
-                ctx.mpserverless.db.collection('achievement').insertOne({ ...data, serialNo })
+            return await serials.allocate(ctx.cloud.db, data.key, serialNo =>
+                ctx.cloud.db.collection('achievement').insertOne({ ...data, serialNo })
             );
         }
-        return await ctx.mpserverless.db.collection(collection).insertOne(data);
+        return await ctx.cloud.db.collection(collection).insertOne(data);
     }
     else if (operation == "update") {  // 更新记录
         let approvedComment = null;
         if (collection === 'comment') {
-            const { result: current } = await ctx.mpserverless.db.collection('comment').findOne({ _id: item_id });
+            const { result: current } = await ctx.cloud.db.collection('comment').findOne({ _id: item_id });
             if (wasApproved(current) || data.review_action === 'pass'
                 || (data.needVerify === false && data.deleted !== true && data.review_action !== 'delete')) {
                 data.approvedOnce = true;
@@ -188,29 +188,29 @@ module.exports = async (ctx) => {
             } else delete data.approvedOnce;
         }
         data.mdate = new Date();
-        const updated = await ctx.mpserverless.db.collection(collection).updateOne({ _id: item_id }, { $set: data });
-        if (approvedComment) await awardMetric(ctx.mpserverless.db, approvedComment._openid || approvedComment.user_openid, 'comment');
+        const updated = await ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $set: data });
+        if (approvedComment) await awardMetric(ctx.cloud.db, approvedComment._openid || approvedComment.user_openid, 'comment');
         return updated;
     }
     else if (operation == "remove") {  // 移除记录
         if (collection === 'comment') {
-            const { result: current } = await ctx.mpserverless.db.collection('comment').findOne({ _id: item_id });
-            return await ctx.mpserverless.db.collection('comment').updateOne(
+            const { result: current } = await ctx.cloud.db.collection('comment').findOne({ _id: item_id });
+            return await ctx.cloud.db.collection('comment').updateOne(
                 { _id: item_id }, { $set: { deleted: true, ...(wasApproved(current) ? { approvedOnce: true } : {}), mdate: new Date() } }
             );
         }
         if (collection == "news") {  // 删除公告关联的图片和封面
             await delete_photo_for_news(item_id);
         }
-        return await ctx.mpserverless.db.collection(collection).deleteOne({ _id: item_id });
+        return await ctx.cloud.db.collection(collection).deleteOne({ _id: item_id });
     }
     else if (operation == "set") {  // 创建记录
-        return await ctx.mpserverless.db.collection(collection).findOneAndUpdate({ _id: item_id }, { $set: data })
+        return await ctx.cloud.db.collection(collection).findOneAndUpdate({ _id: item_id }, { $set: data })
     }
     else if (operation == "inc") {  // +1 操作
         const type = ctx.args.type;
         if (type == "pop") {
-            return await ctx.mpserverless.db.collection(collection).updateOne({ _id: item_id }, { $inc: { popularity: 1 } })
+            return await ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $inc: { popularity: 1 } })
         }
         else if (type == "like") {
             return { ok: false, errMsg: 'like count is maintained by add inter' };
@@ -221,7 +221,7 @@ module.exports = async (ctx) => {
     }
     else if (operation == "read") {
         const { skip, limit, projection } = ctx.args;
-        const { result } = await ctx.mpserverless.db.collection(collection).find({}, { skip, sort: { genTime: -1 }, limit, projection })
+        const { result } = await ctx.cloud.db.collection(collection).find({}, { skip, sort: { genTime: -1 }, limit, projection })
         return result;
     }
     else {
@@ -238,7 +238,7 @@ module.exports = async (ctx) => {
         // 是否允许创建者修改
         var res = false;
         if (allowAuthor) {
-            const { result: item } = await ctx.mpserverless.db.collection(collection).findOne({ _id: item_id });
+            const { result: item } = await ctx.cloud.db.collection(collection).findOne({ _id: item_id });
             // user 集合用 openid 字段，其他集合用 _openid 字段
             const ownerField = collection === 'user' ? item?.openid : item?._openid;
             return ownerField === openid;
@@ -248,7 +248,7 @@ module.exports = async (ctx) => {
 
     // 删除图片
     async function delete_photo_for_news(item_id) {
-        let { result: item } = await ctx.mpserverless.db.collection('news').findOne({ _id: item_id });
+        let { result: item } = await ctx.cloud.db.collection('news').findOne({ _id: item_id });
         if (item.coverPathId) {
             var photoIDs = [item.coverPathId];
             if (item.photosPathId.length > 0) {
@@ -270,7 +270,7 @@ function pick(input, fields) {
 }
 
 async function addLike(ctx, input) {
-    const db = ctx.mpserverless.db, openid = ctx.args.openid;
+    const db = ctx.cloud.db, openid = ctx.args.openid;
     if (input.type !== 10000 || typeof input.item_id !== 'string' || !input.item_id) {
         return { ok: false, errMsg: 'invalid like' };
     }

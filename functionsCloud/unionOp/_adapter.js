@@ -1,18 +1,15 @@
-// ============================================================
-// 支付宝云函数 ↔ EMAS 接口适配层
+// 云函数运行时适配层
 //
-// 目的：业务 handler 全部沿用 EMAS 的写法（ctx.mpserverless / ctx.httpclient），
-//       迁移只在这一层做翻译，38 个 handler 的业务代码一行都不用改。
+// 业务 handler 只依赖 ctx.cloud（db / function / file）和 ctx.httpclient，
+// 这一层负责把它们翻译成 @alipay/faas-server-sdk 的调用。
 //
-// 差异清单（EMAS → 支付宝云）：
-//   1. 数据库是"链式构建器"，没有 find(cond, opts) 这种一次性写法
-//   2. 更新语句不接受 {$set:{...}} 这种 Mongo 操作符对象，要换成 command.inc() 之类
-//   3. 返回结构不同：EMAS 统一 { result: ... }，支付宝云各自返回裸值
-//   4. find/get() 不传 limit 时默认 100 条（与 EMAS 一致，但必须显式保证）
-//   5. 云函数入口是 exports.main(event, context)，不是 module.exports = (ctx) => {}
-// ============================================================
+// 翻译要点：
+//   1. 数据库是链式构建器：find(cond, opts) → where().orderBy().skip().limit()
+//   2. 更新语句不接受 {$set:{...}}，要翻译成 command.inc() 之类的构造器
+//   3. 查询结果统一包成 { result }，find 恒为数组，count 恒为数字
+//   4. find/get 不传 limit 时补默认 100 条，单次最多 1000 条
+//   5. 入口是 exports.main(event, context)，event 即 ctx.args 的来源
 
-// find 未指定 limit 时的默认条数。EMAS 默认 100，保持一致以免改变现有行为。
 const DEFAULT_LIMIT = 100
 // 单次查询上限，避免一次性拉爆内存/超时
 const MAX_LIMIT = 1000
@@ -156,7 +153,7 @@ function wrapCollection(db, name) {
 
     async count(condition) {
       const res = await db.collection(name).where(condition || {}).count()
-      // 支付宝云返回 { total }，EMAS 返回裸数字
+      // 平台返回 { total }，这里统一成数字
       return { result: res && typeof res.total === 'number' ? res.total : 0 }
     },
 
@@ -213,7 +210,7 @@ function wrapCollection(db, name) {
       }
 
       const after = await col.where(condition || {}).updateAndReturn(buildUpdateData(update, cmd))
-      // EMAS 默认返回更新前的文档；调用方要新文档时自己解构更新后的即可
+      // 返回更新前的文档；需要新文档时由调用方自行解构
       return { result: before, updated: (after && after.doc) || null }
     },
 
@@ -248,7 +245,7 @@ function createDb() {
 
 // ---------------- 文件存储 ----------------
 
-// EMAS 传的是本地临时路径，支付宝云需要 Buffer/Stream
+// 入参是本地临时路径，这里读成 Buffer 上传
 function createFileAdapter() {
   const fs = require('fs')
   const cloudSdk = getCloud()
@@ -258,7 +255,7 @@ function createFileAdapter() {
       const fileContent = fs.readFileSync(options.filePath)
       const res = await cloudSdk.uploadFile({ cloudPath: options.cloudPath, fileContent })
       const fileID = res && res.fileID
-      // EMAS 返回 { fileUrl, fileID }；这里补一个可访问链接
+      // 统一成 { fileUrl, fileID }，并补一个可访问链接
       let fileUrl = ''
       if (fileID) {
         try {
@@ -273,7 +270,7 @@ function createFileAdapter() {
     },
 
     async deleteFile(fileID) {
-      // EMAS 单个删除，支付宝云批量接口
+      // 平台只有批量删除接口
       return await cloudSdk.deleteFile({ fileList: [].concat(fileID) })
     },
 
@@ -294,13 +291,13 @@ function createFunctionAdapter() {
   return {
     async invoke(name, data) {
       const res = await cloudSdk.callFunction({ name, data })
-      // 支付宝云返回 { result, requestID, headers }，与 EMAS 的 { result } 兼容
+      // 平台返回 { result, requestID, headers }，这里只保留 result
       return { result: res && res.result }
     },
   }
 }
 
-// ---------------- HTTP 客户端（EMAS ctx.httpclient 等价物）----------------
+// ---------------- HTTP 客户端（ctx.httpclient）----------------
 
 function createHttpClient() {
   // 延迟加载：timeTrigger 对冷启动体积敏感（见 photoProcess 的 loadHeavyDeps）
@@ -324,7 +321,7 @@ function createHttpClient() {
         validateStatus: () => true,
       })
       let data = res.data
-      // responseType=text 时若内容其实是 JSON，解析一次，保持和 EMAS 一致
+      // responseType=text 但内容其实是 JSON 时解析一次
       if (opts.dataType === 'json' && typeof data === 'string') {
         try { data = JSON.parse(data) } catch (e) { /* 保持原始字符串 */ }
       }

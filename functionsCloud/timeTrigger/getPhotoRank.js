@@ -5,7 +5,7 @@ module.exports = async (ctx) => {
 
   const {
     result: countResult
-  } = await ctx.mpserverless.db.collection('photo').count({
+  } = await ctx.cloud.db.collection('photo').count({
     mdate: {
       $gt: firstDay
     },
@@ -25,7 +25,7 @@ module.exports = async (ctx) => {
 
   for (let i = 0; i < batchTimes; i++) {
     photosPromises.push(
-      ctx.mpserverless.db.collection('photo').find({
+      ctx.cloud.db.collection('photo').find({
         mdate: {
           $gt: firstDay
         },
@@ -50,7 +50,7 @@ module.exports = async (ctx) => {
   const all_photos = all_promise.flat();
   const stat = getStat(all_photos);
 
-  await ctx.mpserverless.db.collection('photo_rank').insertOne({
+  await ctx.cloud.db.collection('photo_rank').insertOne({
     stat,
     mdate: today
   });
@@ -80,7 +80,7 @@ module.exports = async (ctx) => {
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);
 
-    await ctx.mpserverless.db.collection('photo_rank').deleteMany({
+    await ctx.cloud.db.collection('photo_rank').deleteMany({
       mdate: {
         $lt: weekAgo
       }

@@ -52,7 +52,7 @@ function renderBack(frontBytes, materialBytes) {
 
 // 读取 COS 配置并建好客户端；徽章素材、材质图都存在当前 COS 的 achievement 目录
 async function openCos(ctx) {
-  const { result: secret } = await ctx.mpserverless.db.collection('app_secret').findOne();
+  const { result: secret } = await ctx.cloud.db.collection('app_secret').findOne();
   if (!secret?.OSS_BUCKET || !secret?.OSS_ENDPOINT || !secret?.OSS_SECRET_ID || !secret?.OSS_SECRET_KEY) {
     throw new Error('COS 配置不完整');
   }

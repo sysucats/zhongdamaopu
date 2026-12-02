@@ -1,5 +1,5 @@
 module.exports = async (ctx) => {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const openid = ctx.args?.openid;
   const op = ctx.args?.op; // 'add' | 'remove'
   const sourceIdArg = ctx.args?.source_id; // 重命名，避免混淆

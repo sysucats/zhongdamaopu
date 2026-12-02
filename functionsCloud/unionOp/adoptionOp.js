@@ -15,7 +15,7 @@ module.exports = async (ctx) => {
     return { msg: '未登录', result: false }
   }
   const operation = ctx.args.operation
-  const db = ctx.mpserverless.db
+  const db = ctx.cloud.db
 
   // 提交领养申请（普通用户）
   if (operation === 'apply') {

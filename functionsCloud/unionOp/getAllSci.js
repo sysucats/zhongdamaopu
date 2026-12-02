@@ -5,7 +5,7 @@ const MAX_LIMIT = 100
 module.exports = async (ctx) => {
   const {
     result: total
-  } = await ctx.mpserverless.db.collection('science').count({});
+  } = await ctx.cloud.db.collection('science').count({});
 
   const batchTimes = Math.ceil((total || 0) / MAX_LIMIT);
   const all = [];
@@ -13,7 +13,7 @@ module.exports = async (ctx) => {
   for (let i = 0; i < batchTimes; i++) {
     const {
       result
-    } = await ctx.mpserverless.db.collection('science').find({}, {
+    } = await ctx.cloud.db.collection('science').find({}, {
       skip: i * MAX_LIMIT,
       limit: MAX_LIMIT
     });

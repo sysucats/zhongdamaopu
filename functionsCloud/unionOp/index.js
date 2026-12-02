@@ -99,12 +99,9 @@ const PUBLIC_ACTIONS = {
     getURL: true,
 }
 
-/**
- * 支付宝云函数入口。
- * EMAS 的约定是 module.exports = async (ctx) => {}，ctx 由平台注入；
- * 支付宝云是 exports.main = async (event, context) => {}，
- * 这里把 event 包装成 EMAS 风格的 ctx，让 38 个 handler 保持零改动。
- */
+// 云函数入口：把 event 组装成 handler 统一使用的 ctx
+// （ctx.args / ctx.cloud / ctx.httpclient / ctx.openid）。
+
 exports.main = async (event, context) => {
     const args = (event && typeof event === 'object') ? event : {}
 
@@ -115,7 +112,7 @@ exports.main = async (event, context) => {
 
     const ctx = {
         args,
-        mpserverless: {
+        cloud: {
             db: createDb(),
             function: createFunctionAdapter(),
             file: createFileAdapter(),

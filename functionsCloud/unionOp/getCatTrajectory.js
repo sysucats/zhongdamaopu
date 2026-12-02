@@ -9,9 +9,9 @@ module.exports = async (ctx) => {
   }
 
   // 从 photo 表读取该猫所有带定位的过审照片（未删除：deleted !== 1）
-  // 不在聚合管道里做坐标取整（$trunc 在 EMAS mpserverless 不支持），
+  // 不在聚合管道里做坐标取整（$trunc 不支持），
   // 改为取出原始数据后在 JS 里按「日期(YYYY-MM-DD) + 坐标四舍五入到 5 位小数」去重
-  const { result: rawPoints } = await ctx.mpserverless.db.collection('photo')
+  const { result: rawPoints } = await ctx.cloud.db.collection('photo')
     .aggregate([
       { $match: {
         cat_id,

@@ -1,5 +1,5 @@
 module.exports = async function (ctx) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
 
   // 获取setting
   let campuses = [], colours = [], areas = [];

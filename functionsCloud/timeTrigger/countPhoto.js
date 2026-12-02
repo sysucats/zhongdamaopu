@@ -14,7 +14,7 @@ const IDS_PER_AGG = 200;       // 单次聚合的 cat_id 数量
 const WRITE_CONCURRENCY = 10;  // 并发回写数
 
 module.exports = async (ctx) => {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const since = new Date(Date.now() - LOOKBACK_MS);
   const query = {
     $or: [

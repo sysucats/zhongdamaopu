@@ -3,7 +3,7 @@ module.exports = async (ctx) => {
 
   try {
     // 1. 获取用户照片数量
-    const countResult = await ctx.mpserverless.db.collection('photo').count({
+    const countResult = await ctx.cloud.db.collection('photo').count({
       _openid: openid,
       verified: true
     });
@@ -12,7 +12,7 @@ module.exports = async (ctx) => {
     const numUserPhotos = countResult.result !== undefined ? countResult.result : 0;
 
     // 2. 获取用户评论数量
-    const commentCount = await ctx.mpserverless.db.collection('comment').count({
+    const commentCount = await ctx.cloud.db.collection('comment').count({
       _openid: openid,
       deleted: { $ne: true },
       needVerify: { $ne: true }
@@ -21,12 +21,12 @@ module.exports = async (ctx) => {
     const numUserComments = commentCount.result !== undefined ? commentCount.result : 0;
 
     // 3. 获取用户照片数据 - 使用调试确认的有效方法
-    const findResult = await ctx.mpserverless.db.collection('photo').find({
+    const findResult = await ctx.cloud.db.collection('photo').find({
       _openid: openid,
       verified: true
     });
     
-    // 根据调试结果(method=1)，EMAS返回 {result: [...]} 结构
+    // 返回结构是 { result: [...] }
     let userPhotos = [];
     if (findResult && Array.isArray(findResult.result)) {
       userPhotos = findResult.result;

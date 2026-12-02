@@ -16,12 +16,12 @@ module.exports = async (ctx) => {
   // 检查是否已存在疫苗类型
   const {
     result: settingExists
-  } = await ctx.mpserverless.db.collection('setting').findOne({
+  } = await ctx.cloud.db.collection('setting').findOne({
     _id: 'vaccine_type'
   });
 
   if (!settingExists) {
-    await ctx.mpserverless.db.collection('setting').insertOne({
+    await ctx.cloud.db.collection('setting').insertOne({
       _id: 'vaccine_type',
       types: ["猫三联", "狂犬疫苗", "猫白血病", "猫传腹", "体内驱虫", "体外驱虫"]
     });
@@ -32,7 +32,7 @@ module.exports = async (ctx) => {
   } else {
     const {
       result: vaccineTypes
-    } = await ctx.mpserverless.db.collection('setting').findOne({
+    } = await ctx.cloud.db.collection('setting').findOne({
       _id: 'vaccine_type'
     });
     return {

@@ -33,7 +33,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result
-      } = await ctx.mpserverless.db.collection('vaccine').insertOne(vaccineData);
+      } = await ctx.cloud.db.collection('vaccine').insertOne(vaccineData);
       return {
         msg: '添加成功',
         result: true,
@@ -59,7 +59,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result: vaccine
-      } = await ctx.mpserverless.db.collection('vaccine').findOne({
+      } = await ctx.cloud.db.collection('vaccine').findOne({
         _id: vaccine_id
       });
       return {
@@ -86,7 +86,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result: vaccines
-      } = await ctx.mpserverless.db.collection('vaccine').find({
+      } = await ctx.cloud.db.collection('vaccine').find({
         cat_id: cat_id
       }, {
         sort: {
@@ -122,7 +122,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result
-      } = await ctx.mpserverless.db.collection('vaccine').updateOne({
+      } = await ctx.cloud.db.collection('vaccine').updateOne({
         _id: vaccine_id
       }, {
         $set: vaccineData
@@ -152,7 +152,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result
-      } = await ctx.mpserverless.db.collection('vaccine').deleteOne({
+      } = await ctx.cloud.db.collection('vaccine').deleteOne({
         _id: vaccine_id
       });
       return {
@@ -172,7 +172,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result: types
-      } = await ctx.mpserverless.db.collection('setting').findOne({
+      } = await ctx.cloud.db.collection('setting').findOne({
         _id: 'vaccine_type'
       });
       return {
@@ -199,7 +199,7 @@ module.exports = async (ctx) => {
     try {
       const {
         result: types
-      } = await ctx.mpserverless.db.collection('setting').findOne({
+      } = await ctx.cloud.db.collection('setting').findOne({
         _id: 'vaccine_type'
       });
       const typeList = types.types || [];
@@ -212,7 +212,7 @@ module.exports = async (ctx) => {
       }
       // 添加
       typeList.push(newType);
-      await ctx.mpserverless.db.collection('setting').updateOne({
+      await ctx.cloud.db.collection('setting').updateOne({
         _id: 'vaccine_type'
       }, {
         $set: {
@@ -244,7 +244,7 @@ module.exports = async (ctx) => {
       // 获取现有
       const {
         result: types
-      } = await ctx.mpserverless.db.collection('setting').findOne({
+      } = await ctx.cloud.db.collection('setting').findOne({
         _id: 'vaccine_type'
       });
       const typeList = types.types || [];
@@ -260,7 +260,7 @@ module.exports = async (ctx) => {
       // 检查是否在使用中
       const {
         result: inUseCount
-      } = await ctx.mpserverless.db.collection('vaccine').count({
+      } = await ctx.cloud.db.collection('vaccine').count({
         vaccine_type: typeToRemove
       });
 
@@ -282,7 +282,7 @@ module.exports = async (ctx) => {
         };
       }
 
-      await ctx.mpserverless.db.collection('setting').updateOne({
+      await ctx.cloud.db.collection('setting').updateOne({
         _id: 'vaccine_type'
       }, {
         $set: {
@@ -313,7 +313,7 @@ module.exports = async (ctx) => {
       // 获取所有符合条件的疫苗记录
       const {
         result: vaccines
-      } = await ctx.mpserverless.db.collection('vaccine').find(query, {
+      } = await ctx.cloud.db.collection('vaccine').find(query, {
         sort: {
           vaccine_date: -1
         }
@@ -333,7 +333,7 @@ module.exports = async (ctx) => {
       // 获取所有猫咪信息（排除已删除的猫咪）
       const {
         result: cats
-      } = await ctx.mpserverless.db.collection('cat').find({
+      } = await ctx.cloud.db.collection('cat').find({
         _id: {
           $in: catIds
         },

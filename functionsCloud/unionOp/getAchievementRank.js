@@ -5,7 +5,7 @@ const RANK_LIMIT = 200;
 
 module.exports = async (ctx) => {
   // 1. 按获得记录统计数量，同分按 openid 稳定排序。
-  const { result: grouped } = await ctx.mpserverless.db.collection('achievement')
+  const { result: grouped } = await ctx.cloud.db.collection('achievement')
     .aggregate([
       { $group: { _id: '$openid', count: { $sum: 1 } } },
       { $sort: { count: -1, _id: 1 } },
@@ -18,7 +18,7 @@ module.exports = async (ctx) => {
 
   // 2. 查用户信息
   const openids = grouped.map(g => g._id);
-  const { result: users } = await ctx.mpserverless.db.collection('user').find(
+  const { result: users } = await ctx.cloud.db.collection('user').find(
     { openid: { $in: openids } },
     { projection: { openid: 1, userInfo: 1 } }
   );

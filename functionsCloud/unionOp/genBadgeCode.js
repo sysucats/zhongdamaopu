@@ -54,7 +54,7 @@ module.exports = async (ctx) => {
     });
   }
   if (genOpenid) {
-    await ctx.mpserverless.db.collection('badge_code').insertMany(genCodes);
+    await ctx.cloud.db.collection('badge_code').insertMany(genCodes);
   }
   return {
     ok: true,

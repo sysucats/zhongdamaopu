@@ -1,5 +1,5 @@
 module.exports = async (ctx) => {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const { openid, op, rule, oldName, isMigration } = ctx.args; // op: 'create' | 'update' | 'delete'
 
   if (!openid) {

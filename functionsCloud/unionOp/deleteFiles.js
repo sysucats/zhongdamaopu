@@ -5,7 +5,7 @@ module.exports = async (ctx) => {
       if (!fileIDs[idx].includes('cdn.bspapp.com')) {
         continue;
       }
-      await ctx.mpserverless.file.deleteFile(fileIDs[idx])
+      await ctx.cloud.file.deleteFile(fileIDs[idx])
     }
     return {
       success: true,

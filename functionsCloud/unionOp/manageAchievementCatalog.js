@@ -69,7 +69,7 @@ const serialReady = (sequences, missingSerials, key) =>
 // 重新生成后删掉该徽章不再使用的旧背面和轮廓，保留数据库当前指向的和本次生成的
 async function pruneOldAssets(ctx, key, assets) {
   try {
-    const { result: badge } = await ctx.mpserverless.db.collection('achievement_def').findOne({ key });
+    const { result: badge } = await ctx.cloud.db.collection('achievement_def').findOne({ key });
     await pruneGenerated(ctx, key, [assets.backImage, assets.model3dUrl, badge?.backImage, badge?.model3dUrl], { stale: true });
   } catch (error) {
     console.warn('[achievement catalog] prune assets failed', key, error?.message || error);
@@ -80,7 +80,7 @@ async function pruneOldAssets(ctx, key, assets) {
 async function deleteUnusedFront(ctx, url) {
   if (!url) return;
   try {
-    const { result: users } = await ctx.mpserverless.db.collection('achievement_def').count({ frontImage: url });
+    const { result: users } = await ctx.cloud.db.collection('achievement_def').count({ frontImage: url });
     if (!users) await deleteFront(ctx, url);
   } catch (error) {
     console.warn('[achievement catalog] delete front failed', url, error?.message || error);
@@ -88,7 +88,7 @@ async function deleteUnusedFront(ctx, url) {
 }
 
 async function generateTrackedAssets(ctx, front, material, key, generationId = randomUUID(), batchReport, applyAssets) {
-  const report = await beginProgress(ctx.mpserverless.db, key, generationId);
+  const report = await beginProgress(ctx.cloud.db, key, generationId);
   try {
     const assets = await generateAssets(ctx, front, material, key, async (step, label) => {
       await report(step, label);
@@ -128,7 +128,7 @@ const LEGACY_COLORS = { gold: '#e6a823', silver: '#9aa5b1', bronze: '#c88a4b' };
 
 // 旧材质缺颜色字段：打开后台时补一次（材质很少，只在缺字段时取色）
 async function backfillMaterialColors(ctx, materials) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   await Promise.all(materials.filter(item => item.autoColor === undefined && isCosUrl(item.image)).map(async item => {
     // 已有颜色（含之前补的金银铜手选色）保持不变，只补自动色
     const manual = item.color === undefined ? LEGACY_COLORS[item.key] : (item.colorAuto === false ? item.color : '');
@@ -140,7 +140,7 @@ async function backfillMaterialColors(ctx, materials) {
 }
 
 async function list(ctx) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const [materials, badges, counts, sequences, progress, displaySettings, missingSerials] = await Promise.all([
     findAll(db.collection('achievement_material')),
     findAll(db.collection('achievement_def')),
@@ -170,7 +170,7 @@ async function pendingBacks(db, material) {
 }
 
 async function regenerateBacks(ctx, material, generationId) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const { skipped, ready, pending } = await pendingBacks(db, material);
   const total = ready.length;
   const batch = pending.slice(0, REGEN_BATCH);
@@ -209,7 +209,7 @@ async function regenerateBacks(ctx, material, generationId) {
 }
 
 async function saveMaterial(ctx, input) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const key = clean(input.key, 40);
   const name = clean(input.name, 20);
   const image = clean(input.image, 500);
@@ -233,7 +233,7 @@ async function saveMaterial(ctx, input) {
 
 async function continueRegenerateBacks(ctx, input) {
   const key = clean(input.key, 40);
-  const material = (await ctx.mpserverless.db.collection('achievement_material').findOne({ key })).result;
+  const material = (await ctx.cloud.db.collection('achievement_material').findOne({ key })).result;
   if (!material) return { ok: false, error: '材质不存在' };
   return { ok: true, ...(await regenerateBacks(ctx, material, input.generationId)) };
 }
@@ -247,7 +247,7 @@ function statusChangeError(from, to, holders) {
 }
 
 async function saveBadge(ctx, input) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const key = clean(input.key, 40);
   if (!KEY_PATTERN.test(key)) return { ok: false, error: '标识只能使用小写字母、数字、短横线和下划线' };
   const collection = db.collection('achievement_def');
@@ -317,7 +317,7 @@ async function saveBadge(ctx, input) {
 }
 
 async function prepareBadge(ctx, input) {
-  const db = ctx.mpserverless.db, key = clean(input.key, 40);
+  const db = ctx.cloud.db, key = clean(input.key, 40);
   const badge = (await db.collection('achievement_def').findOne({ key })).result;
   if (!badge) return { ok: false, error: '徽章不存在' };
   const material = (await db.collection('achievement_material').findOne({ key: badge.materialKey })).result;
@@ -333,7 +333,7 @@ async function prepareBadge(ctx, input) {
 
 // 批量上线：逐枚校验素材与编号，只放行齐备的草稿徽章；测试中的徽章需单独上线
 async function activateAll(ctx) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const [badges, materials, sequences, missingSerials] = await Promise.all([
     findAll(db.collection('achievement_def')),
     findAll(db.collection('achievement_material')),
@@ -364,7 +364,7 @@ async function activateAll(ctx) {
 }
 
 async function deleteBadge(ctx, input) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const key = clean(input.key, 40);
   const current = (await db.collection('achievement_def').findOne({ key })).result;
   if (!current) return { ok: false, error: '徽章不存在' };
@@ -390,7 +390,7 @@ async function deleteBadge(ctx, input) {
 
 // 孤儿素材：没有任何徽章引用、且 1 天前的正面图、背面图、轮廓。先扫描给管理员确认，再按确认的清单删除
 async function findOrphans(ctx) {
-  const badges = await findAll(ctx.mpserverless.db.collection('achievement_def'), {}, { projection: { frontImage: 1, backImage: 1, model3dUrl: 1 } });
+  const badges = await findAll(ctx.cloud.db.collection('achievement_def'), {}, { projection: { frontImage: 1, backImage: 1, model3dUrl: 1 } });
   return scanOrphans(ctx, badges.flatMap(badge => [badge.frontImage, badge.backImage, badge.model3dUrl]).filter(Boolean));
 }
 
@@ -419,11 +419,11 @@ module.exports = async (ctx) => {
     if (action === 'saveDisplaySettings') {
       const thicknessMm = Number(input.thicknessMm);
       if (!Number.isFinite(thicknessMm) || thicknessMm < 0 || thicknessMm > 2) return { ok: false, error: '厚度需在 0～2 mm 之间' };
-      await ctx.mpserverless.db.collection('setting').updateOne({ _id: 'achievement_display' }, { $set: { thicknessMm, updated_at: new Date() } }, { upsert: true });
+      await ctx.cloud.db.collection('setting').updateOne({ _id: 'achievement_display' }, { $set: { thicknessMm, updated_at: new Date() } }, { upsert: true });
       return { ok: true, displaySettings: { thicknessMm } };
     }
     if (action === 'generationStatus') {
-      return { ok: true, progress: (await jobs(ctx.mpserverless.db))[clean(input.key, 60)] || null };
+      return { ok: true, progress: (await jobs(ctx.cloud.db))[clean(input.key, 60)] || null };
     }
     if (action === 'saveMaterial') return await saveMaterial(ctx, input);
     if (action === 'regenerateMaterialBacks') return await continueRegenerateBacks(ctx, input);

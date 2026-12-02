@@ -200,7 +200,7 @@ async function recordView(db, openid, user, args) {
 }
 
 async function handler(ctx) {
-  const db = ctx.mpserverless.db;
+  const db = ctx.cloud.db;
   const op = ctx.args?.op;
   try {
     const openid = ctx.args?.openid;

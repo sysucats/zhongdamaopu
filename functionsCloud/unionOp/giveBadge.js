@@ -6,7 +6,7 @@ module.exports = async (ctx) => {
   } = ctx.args
   const {
     result: badge
-  } = await ctx.mpserverless.db.collection('badge').findOne({
+  } = await ctx.cloud.db.collection('badge').findOne({
     badgeDef: badgeDef,
     _openid: openid,
     catId: null
@@ -16,7 +16,7 @@ module.exports = async (ctx) => {
       ok: false
     };
   }
-  await ctx.mpserverless.db.collection('badge').updateOne({
+  await ctx.cloud.db.collection('badge').updateOne({
     _id: badge._id
   }, {
     $set: {

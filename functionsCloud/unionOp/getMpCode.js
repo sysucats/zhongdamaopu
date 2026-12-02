@@ -68,7 +68,7 @@ module.exports = async (ctx) => {
       const cleanKey = data.formData.key.startsWith("/") ? data.formData.key.slice(1) : data.formData.key;
       const fileUrl = data.postURL + cleanKey;
       fs.unlinkSync(tmpFile.name);
-      await ctx.mpserverless.db.collection('cat').updateOne({
+      await ctx.cloud.db.collection('cat').updateOne({
         _id: cat_id
       }, {
         $set: {
@@ -77,12 +77,12 @@ module.exports = async (ctx) => {
       });
       return fileUrl;
     } else {
-      const uploadResult = await ctx.mpserverless.file.uploadFile({
+      const uploadResult = await ctx.cloud.file.uploadFile({
         filePath: tmpFile.name,
         cloudPath: `/mpcode/${cat_id}.jpg`,
       });
       fs.unlinkSync(tmpFile.name);
-      await ctx.mpserverless.db.collection('cat').updateOne({
+      await ctx.cloud.db.collection('cat').updateOne({
         _id: cat_id
       }, {
         $set: {

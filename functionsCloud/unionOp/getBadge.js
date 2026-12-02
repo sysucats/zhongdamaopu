@@ -14,7 +14,7 @@ module.exports = async (ctx) => {
   if (badgeCode != undefined) {
     const {
       result: codeItem
-    } = await ctx.mpserverless.db.collection('badge_code').findOne({
+    } = await ctx.cloud.db.collection('badge_code').findOne({
       code: badgeCode
     });
     if (!codeItem) {
@@ -36,12 +36,12 @@ module.exports = async (ctx) => {
   // 获取徽章配置
   const {
     result: badgeDefCount
-  } = await ctx.mpserverless.db.collection('badge_def').count({});
+  } = await ctx.cloud.db.collection('badge_def').count({});
   let badgeDef = [];
   while (badgeDef.length < badgeDefCount) {
     const {
       result: tmp
-    } = await ctx.mpserverless.db.collection('badge_def').find({}, {
+    } = await ctx.cloud.db.collection('badge_def').find({}, {
       skip: badgeDef.length
     });
     badgeDef = badgeDef.concat(tmp);
@@ -80,7 +80,7 @@ module.exports = async (ctx) => {
     }
     // 写入数据库
     if (openid) {
-      await ctx.mpserverless.db.collection('badge').insertOne(badge);
+      await ctx.cloud.db.collection('badge').insertOne(badge);
     }
 
     badges.push(badge);
@@ -88,7 +88,7 @@ module.exports = async (ctx) => {
 
   // 修改兑换码
   if (badgeCode != undefined) {
-    await ctx.mpserverless.db.collection('badge_code').updateOne({
+    await ctx.cloud.db.collection('badge_code').updateOne({
       code: badgeCode
     }, {
       $set: {

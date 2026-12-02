@@ -6,13 +6,13 @@ module.exports = async (ctx) => {
   // 统计数量
   let {
     result: count
-  } = await ctx.mpserverless.db.collection('rating').count({
+  } = await ctx.cloud.db.collection('rating').count({
     cat_id: cat_id
   })
 
   const {
     result: data
-  } = await ctx.mpserverless.db.collection('rating')
+  } = await ctx.cloud.db.collection('rating')
     .aggregate([{
         $match: {
           cat_id: cat_id
@@ -54,7 +54,7 @@ module.exports = async (ctx) => {
     avgScoreDisp: avgScore.toFixed(1),
   }
 
-  await ctx.mpserverless.db.collection('cat').updateOne({
+  await ctx.cloud.db.collection('cat').updateOne({
     _id: cat_id
   }, {
     $set: {
