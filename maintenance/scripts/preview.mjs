@@ -56,6 +56,13 @@ const res = await ci.preview({
   },
 });
 
+// miniprogram-ci 会在项目根目录建一个 32 位 hex 的空临时目录且不清理，预览完成后顺手删掉
+for (const name of fs.readdirSync(ROOT)) {
+  if (!/^[0-9a-f]{32}$/.test(name)) continue;
+  const dir = path.join(ROOT, name);
+  if (fs.statSync(dir).isDirectory() && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+}
+
 console.log(`\n编译通过，耗时 ${((Date.now() - start) / 1000).toFixed(1)}s`);
 console.log(`二维码: ${dest}`);
 for (const p of res?.subPackageInfo || []) {
