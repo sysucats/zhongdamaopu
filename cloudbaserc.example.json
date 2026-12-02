@@ -1,0 +1,33 @@
+{
+	"version": "1.0",
+	"env": "你的环境名称",
+	"functionRoot": "./functionsCloud",
+	"functions": [
+		{
+			"name": "unionOp",
+			"path": "./unionOp",
+			"main": "index.main",
+			"memory": 1024,
+			"timeout": 60,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			]
+		},
+		{
+			"name": "timeTrigger",
+			"path": "./timeTrigger",
+			"main": "index.main",
+			"memory": 1024,
+			"timeout": 60,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			]
+		}
+	]
+}

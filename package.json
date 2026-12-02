@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "build:npm": "node maintenance/scripts/buildNpm.mjs",
-    "preview": "node maintenance/scripts/preview.mjs"
+    "preview": "node maintenance/scripts/preview.mjs",
+    "deploy": "node maintenance/scripts/deploy.mjs",
+    "login": "node maintenance/scripts/login.mjs"
   },
   "devDependencies": {
     "miniprogram-ci": "^2.1.48"

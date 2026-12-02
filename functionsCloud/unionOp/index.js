@@ -35,6 +35,7 @@ const achievementHandler = require('./achievement.js')
 // ===== 支付宝云迁移新增 =====
 const authHandler = require('./auth.js')
 const dbOpHandler = require('./dbOp.js')
+const initDataHandler = require('./initData.js')
 const {
     createDb,
     createFileAdapter,
@@ -42,7 +43,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.13'
+const FUNCTION_VERSION = 'v1.15'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -131,6 +132,11 @@ exports.main = async (event, context) => {
     // ===== 登录：唯一不需要 token 的动作 =====
     if (args.unionAction === 'login') {
         return await authHandler.login(ctx)
+    }
+
+    // ===== 初始化数据：部署时由命令行调用，口令是 MP_SECRET =====
+    if (args.unionAction === 'initData') {
+        return await initDataHandler(ctx)
     }
 
     // ===== 身份解析：token → openid =====

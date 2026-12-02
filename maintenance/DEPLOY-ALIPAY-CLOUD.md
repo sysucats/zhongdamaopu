@@ -48,8 +48,16 @@ functionsCloud/
 │   ├── config.js           # 读环境变量（MP_* / OSS_*）
 │   ├── cache.js            # 跨实例缓存（access_token、COS 临时凭证）
 │   ├── auth.js             # 登录态签发与解析
-│   └── dbOp.js             # 前端只读代理
+│   ├── dbOp.js             # 前端只读代理
+│   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
+│   └── seedData.js         # 由 deploy.mjs 生成，勿手改
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
+
+maintenance/scripts/
+├── deploy.mjs              # npm run deploy：部署两个函数 + 灌初始数据
+├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
+├── buildNpm.mjs            # npm run build:npm
+└── preview.mjs             # npm run preview
 ```
 
 ---
@@ -59,6 +67,8 @@ functionsCloud/
 - 微信小程序 AppID + AppSecret（小程序后台可见）
 - 支付宝云环境一个，能拿到 **环境 ID、网关地址、AK、SK**
 - Node.js 18+、微信开发者工具
+- CloudPiloT（cpt）可执行文件放在项目根目录，用于命令行部署
+- CPT 密钥（小程序云开发控制台「全局设置 → CPT 密钥管理」生成）
 - 腾讯云 COS 存储桶（可选，不配则照片上传相关功能不可用）
 
 ---
@@ -161,7 +171,8 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 ### 7.1 集合
 
 **集合不需要手工创建**：往一个不存在的集合写入时，支付宝云会自动建集合（实测通过）。
-所以部署完云函数、配好环境变量就能跑起来，不用先去控制台点二十几个集合。
+初始数据也不用手工导，`npm run deploy` 会顺手灌进 `science`（11 条科普问答）和
+`setting`（5 条后台配置），见 8.2。
 
 下表是会用到的集合，供排查数据去向时对照：
 
@@ -206,12 +217,11 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 
 ---
 
-## 8. 部署云函数
+## 8. 部署云函数与初始数据
 
-两个函数的代码分别在 `functionsCloud/unionOp` 和 `functionsCloud/timeTrigger`。
-依赖 `@alipay/faas-server-sdk` 已经写进各自的 `package.json`。
+两个云函数和初始数据由 **`npm run deploy` 一条命令**完成，不需要打开控制台。
 
-### 8.1 环境变量（两个函数都要配）
+### 8.1 环境变量（只能用控制台配）
 
 密钥不进数据库，全部走环境变量。控制台路径：云函数详情 → 环境变量（可配全局或单个函数）。
 
@@ -227,106 +237,76 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 
 少配一项，对应能力会直接抛「缺少环境变量 XXX」，不会静默降级。
 推荐配成**全局环境变量**（环境维度，两个函数共用一份），省得重复填。
-CPT 命令行没有环境变量相关参数，只能在控制台配。
+CPT 命令行没有环境变量相关能力，只能在控制台配——这是整个流程里唯一必须开控制台的地方。
 
 > 平台自己的 AK/SK 不用配：`@alipay/faas-server-sdk` 运行时从平台取凭证，`init()` 无参即可。
 
-### 8.2 unionOp
+### 8.2 一条命令部署
 
-| 配置 | 建议值 |
-|---|---|
-| 运行时 | NODE JS 18 |
-| 内存 | 1 GB（控制台档位是 500 MB / 1 GB / 2 GB，选 1 GB 更稳） |
-| 超时 | 60 s |
-| 依赖 | 云端安装依赖，或本地 `npm install` 后连 `node_modules` 一起打包上传 |
+**前置**
 
-上传后在控制台「试运行」填：
-
-```json
-{ "deploy_test": true }
-```
-
-返回一串以 `v` 开头的版本号（即 `functionsCloud/unionOp/index.js` 里的 `FUNCTION_VERSION`）
-就说明代码生效；报错或空值说明没传上去。升级代码时 `FUNCTION_VERSION`、
-`miniprogram/pages/debug/deployTip/deployConfig.js` 里的期望值要一起改。
-
-### 8.3 timeTrigger
-
-| 配置 | 值 | 原因 |
-|---|---|---|
-| 运行时 | NODE JS 18 | |
-| 内存 | **1 GB** | jimp + 双字体 + COS SDK 同时加载，500 MB 会 OOM |
-| 超时 | **60 s** | 平台上限就是 60 s，创建时默认即为此值，无需改 |
-| 定时触发器 | 见第 9 节 | `0 */5 8-23 * * ?`，与批量上限、60 s 超时配套 |
-
-`photoProcess` 的内部时间预算（`TOTAL_BUDGET_MS`）是 **45 s**，故意比超时低 15 s。
-贴着 60 s 写的话，最后一张照片会正好撞上平台硬超时被砍断，而且被砍断时 retry 计数不累加，
-下一轮还会重试同一张——看起来像卡住。
-
-试运行 `{ "deploy_test": true }` 应返回 `functionsCloud/timeTrigger/index.js` 里的
-`FUNCTION_VERSION`，不是报错就说明部署成功。
-
-`timeTrigger` 目录里有 `fonts/`（约 9 MB 字体），上传时别漏。
-
-### 8.4 用 CPT 命令行部署（可选）
-
-支付宝云官方 CLI（CloudPiloT，可执行文件 `cpt`）支持部署函数，适合想脚本化或不想开控制台的人。
-它要求的是**支付宝小程序 AppID + CPT 密钥**（控制台生成，专供 CLI），**不是 AK/SK**。
+1. `cpt`（CloudPiloT）可执行文件放在项目根目录（Windows 是 `cpt.exe`，macOS/Linux 是 `cpt`）。
+   脚本优先用它，找不到再退回 `PATH` 里的 `cpt`。
+2. CPT 密钥：小程序云开发控制台「全局设置 → CPT 密钥管理」生成，得到 APPID + 私钥。
+   私钥存成项目根目录的 `cpt.key`（已在 .gitignore）。
+3. 复制部署配置并改成自己的环境名：
 
 ```bash
-# 1. 登录（凭据存在 ~/.cpt/credential.yaml，不进仓库）
-./cpt login -a <支付宝小程序AppID> -k <CPT密钥>
-
-# 2. 环境名，注意是"名称"不是环境 ID
-./cpt cloudbase env list
-
-# 3. 首次创建（会交互式询问运行环境、内存、网络访问）
-./cpt cloudbase fn deploy unionOp --create
-./cpt cloudbase fn deploy timeTrigger --create
-
-# 4. 之后改代码只更新，不再交互
-./cpt cloudbase fn deploy unionOp
-./cpt cloudbase fn deploy timeTrigger
-
-# 5. 远端调用，验证版本号
-./cpt cloudbase fn invoke unionOp -e <环境名> -p deploy_test=true
+cp cloudbaserc.example.json cloudbaserc.json
+# 把 env 改成控制台里的环境名称（不是环境 ID）
 ```
 
-几个实测踩到的点：
+**执行**
 
-- `-e` 参数要填**环境名称**（如 `maopu`），填环境 ID 会报「环境不存在」。
-- `--create` 是**交互式**的，会让你选运行环境 / 内存 / 网络访问方式 / 函数描述。
-  非 TTY 环境（CI、管道）会直接报「获取输入信息失败：Incorrect function.」，
-  所以首次创建最好在带终端的机器或控制台做一次，后续更新就可以纯命令行了。
-- 创建时**没有「超时」这一项**。实测两个函数创建后默认就是 **60 s**（平台上限）：
-  跑一个 50 s 的空转能正常返回，65 s 的在 60.2 s 被网关硬杀并报 `Function Run Timeout Error`。
-  所以这一项**不用去控制台动**。
+```bash
+npm run login -- <CPT的APPID> cpt.key
+npm run deploy
+```
 
-**CLI 的能力边界**（查的是 `cpt` 二进制里全部 7 个 faas 接口，不是猜的）：
+`npm run login` 把 APPID 和私钥拼成 cpt 要的配置文件登录，凭证由 cpt 存在 `~/.cpt`，
+脚本用完立刻删掉临时文件。若 `cpt.key` 里写成 `appId=` / `privateKey=` 两行，APPID 参数可省略。
 
-| 能不能用 CLI 做 | 事项 |
-|---|---|
-| 能 | 创建 / 更新代码 / 调用 / 列函数 / 删除 / 下载代码 |
-| 不能 | 改函数配置（内存、超时、环境变量） |
-| 不能 | 定时触发器 |
-| 不能 | 数据库的任何操作（建集合、建索引、导数据）—— `cpt migrate` 是给云托管用的，只有只读的库查询 |
+`npm run deploy` 做三件事：
 
-后三项都只能在控制台点。
-- `cloudbaserc.json`（放仓库根目录，含个人环境名，别提交）用来告诉 CLI 函数目录：
+1. 从 `maintenance/initDatabase` 生成 `functionsCloud/unionOp/seedData.js`。
+   **cpt 只打包 `.js`**，所以种子数据不能直接放 json 目录（实测放目录上传后云端读不到）。
+2. 依次部署 `unionOp`、`timeTrigger`；远端不存在时自动加 `--create`。
+3. 调用 `unionOp` 的 `initData` 动作灌初始数据。
 
-  ```json
-  {
-    "version": "1.0",
-    "env": "<环境名称>",
-    "functionRoot": "./functionsCloud",
-    "functions": [
-      { "name": "unionOp", "path": "./unionOp", "main": "index.main", "timeout": 60 },
-      { "name": "timeTrigger", "path": "./timeTrigger", "main": "index.main", "timeout": 60 }
-    ]
-  }
-  ```
+关于 `--create`：它是**交互式**的，会让你选运行环境（选 NODE JS 18），两个函数各一次。
+非 TTY 环境（CI、管道）会报 `获取输入信息失败：Incorrect function.`，脚本检测不到终端时
+会打印出手动执行的那一条命令。后续更新不会再问。
 
----
+`initData` 是幂等的：集合里已有数据就跳过，重复部署不会写重。
+
+### 8.3 函数配置
+
+| 项 | unionOp | timeTrigger |
+|---|---|---|
+| 运行时 | NODE JS 18 | NODE JS 18 |
+| 内存 | 1024 MB | 1024 MB |
+| 超时 | 60 s | 60 s |
+
+配置写在 `cloudbaserc.json` 的 `functions[]` 里（该文件含个人环境名，已 gitignore，
+模板是 `cloudbaserc.example.json`）。`timeTrigger` 内存不能降到 500 MB：jimp + 双字体 + COS SDK
+同时加载会 OOM。
+
+`photoProcess` 的内部时间预算（`TOTAL_BUDGET_MS`）是 **45 s**，故意比 60 s 超时低 15 s。
+贴着超时写的话，最后一张照片会正好撞上平台硬超时被砍断，且被砍断时 retry 计数不累加，
+下一轮还会重试同一张——看起来像卡住。
+
+### 8.4 验证与日常更新
+
+```bash
+# 改完代码重新部署（初始数据不会重复写）
+npm run deploy
+
+# 只想确认某个函数活着
+./cpt cloudbase fn invoke unionOp -e <环境名称> -p deploy_test=true
+```
+
+`deploy_test` 返回的是 `FUNCTION_VERSION`。它在 `functionsCloud/*/index.js` 里，
+升级时记得同步 `miniprogram/pages/debug/deployTip/deployConfig.js` 的期望值，否则自检页会报版本不匹配。
 
 ## 9. 定时触发器
 
@@ -367,7 +347,7 @@ CPT 命令行没有环境变量相关参数，只能在控制台配。
 
 | 检查项 | 方法 | 预期 |
 |---|---|---|
-| 云函数已生效 | 试运行 `{"deploy_test": true}` | 返回各自的 `FUNCTION_VERSION`，不是报错 |
+| 云函数已生效 | `npm run deploy` 输出两行 SUCCESS | 最后一段 JSON `ok` 为 `true` |
 | 密钥与网关 | 开发者工具里跑首页 | 控制台无 401/403，首页有数据 |
 | 登录态 | 首次进入小程序 | `session` 集合出现新文档，`expire_at` 约 7 天后 |
 | 数据库读 | 首页、详情页、榜单页 | 正常出数据；云函数日志里有 `dbOp` 记录 |

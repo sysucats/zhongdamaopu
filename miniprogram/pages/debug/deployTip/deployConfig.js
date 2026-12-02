@@ -162,7 +162,7 @@ module.exports = {
   // 云函数的名称
   functions: {
     "timeTrigger": "v1.10",
-    "unionOp": "v1.13",
+    "unionOp": "v1.15",
   },
   collections: {
     "badge": default_init_data,

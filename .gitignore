@@ -24,6 +24,7 @@ miniprogram/appSecret.js
 *.bak
 docs/
 private.*.key
+.cpt-login.json
 preview-qrcode.png
 badgeAssets/*
 functionsCloud/*.zip
