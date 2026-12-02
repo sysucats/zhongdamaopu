@@ -49,7 +49,7 @@
 ## 资料整理
 |资料名|类型|链接|
 |:----:|:----:|:----:|
-|猫谱-部署文档|文档|https://docs.qq.com/doc/DSE1vd0p3RERvWXJS|
+|猫谱-部署文档|文档|[本仓库 maintenance/DEPLOY-ALIPAY-CLOUD.md](./maintenance/DEPLOY-ALIPAY-CLOUD.md)|
 |猫谱-管理员手册|文档|https://docs.qq.com/doc/DSEl0aENOSEx5cmtE|
 
 # :scroll:部署
@@ -59,6 +59,20 @@
 完整步骤见 [支付宝云部署指南](./maintenance/DEPLOY-ALIPAY-CLOUD.md)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。
 
 费用量级：后端每月 5 元左右，COS 存照片 5 元左右。
+
+# :file_folder:目录结构
+
+| 目录 | 说明 |
+|---|---|
+| `miniprogram/` | 小程序前端，在微信开发者工具里打开的就是它 |
+| `functionsCloud/` | 云函数源码，业务接口与定时任务 |
+| `maintenance/` | 部署指南、建库初始数据、云端构建脚本 |
+| `badgeAssets/` | 徽章素材源文件 |
+| `readme/` | README 里用到的图片 |
+| `wb_code/` | 开发与迁移用的本地脚本，不入库 |
+| `data-migration/` | 数据迁移的临时目录，不入库 |
+
+`node_modules/` 是依赖目录，按部署文档执行 `npm install` 生成，不入库。
 
 # :dancers:开发团队
 

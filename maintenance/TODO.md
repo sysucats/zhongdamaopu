@@ -29,7 +29,6 @@
 - [ ] **热度公式在 poster.js 写死 10**：`poster.js:217` `const photoPopWeight = 10`（注释还留着「photoPopWeight如何获取？」），而分类列表、详情页都从 `setting.photoPopWeight` 读。改后台配置后海报上的热度会与其他页面不一致。修法：海报数据传入时一并带上该权重。
 
 
-- [ ] 根目录 `themeChanging.py` 游离，按规范应归入 `wb_code/`，暂保留。
 
 ## 已处理（留档备查）
 

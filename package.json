@@ -3,8 +3,8 @@
   "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsCloud 云函数）",
   "private": true,
   "scripts": {
-    "build:npm": "node wb_code/buildNpm.mjs",
-    "preview": "node wb_code/preview.mjs"
+    "build:npm": "node maintenance/scripts/buildNpm.mjs",
+    "preview": "node maintenance/scripts/preview.mjs"
   },
   "devDependencies": {
     "miniprogram-ci": "^2.1.48"

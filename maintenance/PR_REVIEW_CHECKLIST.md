@@ -157,9 +157,9 @@ git status --short | grep miniprogram_npm
 
 ```bash
 # 9.1 推荐：走仓库脚本（自动读 project.config.json 的 appid、产出 preview-qrcode.png）
-node wb_code/preview.mjs                          # 默认首页
-node wb_code/preview.mjs pages/catDetail/catDetail            # 指定页面
-node wb_code/preview.mjs pages/catDetail/catDetail "id=123"   # 页面 + 启动参数
+npm run preview                                   # 默认首页
+npm run preview -- pages/catDetail/catDetail            # 指定页面
+npm run preview -- pages/catDetail/catDetail "id=123"   # 页面 + 启动参数
 
 # 9.2 兜底：纯命令行（脚本不可用时）
 miniprogram-ci preview \

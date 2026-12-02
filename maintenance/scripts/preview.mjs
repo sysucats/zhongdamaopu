@@ -1,12 +1,12 @@
 // 命令行预览小程序（等价开发者工具「预览」），云端编译后落地二维码 PNG 供扫码
-// 用法: node wb_code/preview.mjs [pagePath] [searchQuery]
+// 用法: npm run preview -- [pagePath] [searchQuery]
 // 私钥: 环境变量 MP_PRIVATE_KEY_PATH，缺省用仓库根目录 private.<appid>.key
 import ci from 'miniprogram-ci';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { appid } = JSON.parse(fs.readFileSync(path.join(ROOT, 'project.config.json'), 'utf8'));
 const privateKeyPath = process.env.MP_PRIVATE_KEY_PATH || path.join(ROOT, `private.${appid}.key`);
 const dest = path.join(ROOT, 'preview-qrcode.png');
@@ -29,8 +29,6 @@ const project = new ci.Project({
     'node_modules/**/*',
     'functionsCloud/**/*',
     'wb_code/**/*',
-    'initDatabase/**/*',
-    'initStorage/**/*',
     'data-migration/**/*',
     'readme/**/*',
     'maintenance/**/*',
