@@ -1,8 +1,8 @@
-const Minio = require('minio')
 const { getOss } = require('./config.js')
 
 // 生成 COS 直传用的 presigned POST 表单（前端上传照片走这个）
 module.exports = async (ctx) => {
+  const Minio = require('minio')
   const { fileName } = ctx.args
   const { endpoint, port, bucket, secretId, secretKey } = getOss()
 

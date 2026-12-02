@@ -56,10 +56,9 @@
 
 :smirk_cat:*无需从零开始，只要一些耐心。*
 
-* **支付宝云（当前版本）**：后端已迁移到支付宝云（小程序云），完整步骤见 [支付宝云部署指南](./DEPLOY-ALIPAY-CLOUD.md)。
-* **阿里云 EMAS（旧版，保留）**：部署流程见[猫谱EMAS版文档](https://docs.qq.com/doc/DSE1vd0p3RERvWXJS)，对应代码保留在 `functionsEMAS/`，可用于回滚。
+完整步骤见 [支付宝云部署指南](./DEPLOY-ALIPAY-CLOUD.md)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。
 
-注：考虑到Laf平台不再维护，本项目先后迁移到阿里云 EMAS Serverless 与支付宝云。费用量级：后端每月5元左右，腾讯云COS存照片约5元左右（照片仍存COS，未随本次迁移搬到云存储）。
+费用量级：后端每月 5 元左右，COS 存照片 5 元左右。
 
 # :dancers:开发团队
 

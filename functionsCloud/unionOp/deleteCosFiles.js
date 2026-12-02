@@ -1,8 +1,8 @@
-const COS = require('cos-nodejs-sdk-v5')
 const { getOss } = require('./config.js')
 
 // 删除照片对应的 COS 对象（只处理当前桶的 URL）
 module.exports = async (ctx) => {
+  const COS = require('cos-nodejs-sdk-v5')
   const photoUrls = ctx.args.photoUrls || []
   const { endpoint, bucket, region, secretId, secretKey } = getOss()
 

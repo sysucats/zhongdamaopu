@@ -2,17 +2,15 @@
 
 定时触发的统一入口，并行跑 5 个子 handler：
 
-| handler | 作用 | 来源 |
-|---|---|---|
-| `countPhoto.js` | 统计每只猫的精选/总照片数 | 历史 |
-| `getBadgeRank.js` | 徽章排行榜（每日 0 点更新，北京时间） | 历史 |
-| `getPhotoRank.js` | 照片排行榜（每日 0 点更新，北京时间） | 历史 |
-| `getTempCOS.js` | 临时 COS 缓存 | 历史 |
-| `photoProcess.js` | **照片自动处理**（jimp 压缩+水印+上传+写库） | 历史 |
+| handler | 作用 |
+|---|---|
+| `countPhoto.js` | 统计每只猫的精选/总照片数 |
+| `getBadgeRank.js` | 徽章排行榜（每日 0 点更新，北京时间） |
+| `getPhotoRank.js` | 照片排行榜（每日 0 点更新，北京时间） |
+| `getTempCOS.js` | 临时 COS 缓存 |
+| `photoProcess.js` | **照片自动处理**（jimp 压缩+水印+上传+写库） |
 
-> 迁移自 EMAS 版本的 `functionsEMAS/timeTrigger`。业务 handler 未改动，
-> 只把入口从 `module.exports = (ctx) => {}` 换成 `exports.main = (event) => {}`，
-> 并用 `_adapter.js` 把支付宝云 SDK 包装成 EMAS 的 `ctx.mpserverless` 形状。
+入口是 `exports.main(event)`，db / functions / httpclient 统一由 `_adapter.js` 包装成 `ctx.cloud`。
 
 ## 部署要求
 
@@ -21,12 +19,12 @@
 | 配置项 | 值 | 原因 |
 |---|---|---|
 | 内存 | **1024 MB** | jimp + 双字体（opentype.js + svg2png-wasm）+ cos-sdk 同时加载，512MB 会 OOM |
-| 超时 | **60 s** | photoProcess 内部 `TOTAL_BUDGET_MS=60000`，预留 1-2s 给其他 4 个 handler |
+| 超时 | **60 s** | photoProcess 内部 `TOTAL_BUDGET_MS=45000`，留 15s 给收尾和其他 4 个 handler |
+| 环境变量 | `OSS_SECRET_ID` / `OSS_SECRET_KEY` | COS 签名与上传；配全局环境变量即可 |
 | 定时触发器 | 每 5 分钟一次 | 与 photoProcess 60s 超时 + 100 张批量上限配套，避免扎堆 |
 
 **定时触发器的具体表达式请在控制台「函数服务 → 触发器」里按页面提示填写。**
-EMAS 用的是 7 段 ant 表达式 `0 */5 * * * * *`，支付宝云控制台的写法在迁移时未实际验证过，
-不要直接照抄，以控制台校验结果为准。
+控制台要的是 7 段表达式，具体写法以保存时的校验结果为准，别照抄别处的 cron。
 
 **不要在客户端 invoke 触发**——客户端走的是"试运行"按钮（前端 jimp），与本函数无关。
 
@@ -35,7 +33,7 @@ EMAS 用的是 7 段 ant 表达式 `0 */5 * * * * *`，支付宝云控制台的�
 1. 在支付宝云控制台「函数服务」新建函数 `timeTrigger`（或在已有函数上更新代码）
 2. 上传本目录代码；`node_modules` 建议用控制台的"远程安装依赖"，`package.json` 已含 `@alipay/faas-server-sdk`
 3. 配内存 1024MB、超时 60s、每 5 分钟定时触发器
-4. 试运行参数 `{"deploy_test": true}`，应返回 `v1.8`
+4. 试运行参数 `{"deploy_test": true}`，应返回 `v1.10`
 5. 等下一次定时触发（最长 5 分钟）看日志里的 `processed` / `ok` 字段
 
 ## 关键设计
@@ -53,7 +51,7 @@ EMAS 用的是 7 段 ant 表达式 `0 */5 * * * * *`，支付宝云控制台的�
 ```
 timeTrigger/
 ├── index.js              # 5 个 handler 并行入口（exports.main）
-├── _adapter.js           # 支付宝云 SDK → EMAS ctx 适配层
+├── _adapter.js           # 平台 SDK → ctx.cloud 适配层
 ├── countPhoto.js         # 历史
 ├── getBadgeRank.js       # 历史
 ├── getPhotoRank.js       # 历史
@@ -83,3 +81,5 @@ timeTrigger/
 | v1.6 | 徽章榜/拍照榜改为每日 0 点（北京时间）更新 |
 | v1.7 | **适配 jimp 1.6.1**：require('jimp') 改取命名导出 `.Jimp`/`.JimpMime`、resize 传对象、quality 走 getBuffer 选项、crop 传对象；原图改用 axios 下载 Buffer；字体族改按名字匹配 |
 | v1.8 | **迁移到支付宝云**：入口改 `exports.main(event)`，db/functions/httpclient 统一走 `_adapter.js` |
+| v1.9 | photoProcess 时间预算 60s → 45s |
+| v1.10 | 配置改读环境变量（`OSS_SECRET_ID` / `OSS_SECRET_KEY`） |

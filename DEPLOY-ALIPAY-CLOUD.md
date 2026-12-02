@@ -1,29 +1,28 @@
 # 支付宝云部署指南
 
-> 适用：从本仓库全新部署一份猫谱，或把已有的 EMAS 版迁移到支付宝云。
-> 本文对应代码版本：`unionOp` v1.12 / `timeTrigger` v1.8 / 小程序 v1.20.6。
+> 适用：从本仓库部署一份猫谱。
+> 本文对应代码版本：`unionOp` v1.13 / `timeTrigger` v1.10 / 小程序 v1.20.6。
 
-猫谱的云能力已经从阿里云 **EMAS Serverless** 迁移到 **支付宝云（小程序云）**。
-两个平台的能力差异不小，直接照 EMAS 的经验配置会踩坑，下面按顺序走一遍即可。
+云能力跑在**支付宝云（小程序云）**，照片存腾讯云 COS。按下面的顺序走一遍即可。
 
 ---
 
-## 1. 架构与迁移要点
+## 1. 架构
 
 | 层 | 实现 | 说明 |
 |---|---|---|
 | 小程序端 | `@alipay/faas-web-sdk`，`runtime: 'WEICHAT_MINI'` | 微信小程序只能用 Web SDK（AK/SK 签名）访问支付宝云 |
 | 前端 → 数据库 | 云函数 `unionOp` 的 `dbOp` 动作 | **Web SDK 没有数据库能力**，前端所有 db 查询走云函数中转 |
-| 前端 → 业务 | 云函数 `unionOp` 的各个 action | 与原 EMAS 版一致，共 30+ 个 action |
-| 云函数底层 | `@alipay/faas-server-sdk` | 由 `functionsCloud/*/_adapter.js` 包装成 EMAS 的 `ctx.mpserverless` |
+| 前端 → 业务 | 云函数 `unionOp` 的各个 action | 30+ 个业务 action |
+| 云函数底层 | `@alipay/faas-server-sdk` | 由 `functionsCloud/*/_adapter.js` 包装成统一的 `ctx.cloud` |
 | 用户身份 | 自建登录态 | `wx.login` → `jscode2session` → 自签 token 存 `session` 集合（7 天） |
-| 照片存储 | 腾讯云 COS（未迁移） | 云函数签发 STS 临时凭证给前端 |
+| 照片存储 | 腾讯云 COS | 云函数签发 STS 临时凭证给前端 |
 
 三个必须知道的事实：
 
-1. **前端不能直连数据库**。EMAS 时代前端有 145 处 `db.collection(...).find()` 直调；
-   支付宝云 Web SDK 只提供 `callFunction` 和文件存储。这些查询现在统一由
-   `miniprogram/utils/cloud/db.js` 合并成一批，发给云函数 `dbOp`。
+1. **前端不能直连数据库**。Web SDK 只提供 `callFunction` 和文件存储，
+   前端 145 处 `db.collection(...).find()` 由 `miniprogram/utils/cloud/db.js`
+   合并成一批发给云函数 `dbOp`。
 2. **`dbOp` 是只读代理**，有集合白名单、条数上限（单次 100，最多 1000，一批最多 20 个查询），
    并禁用 `$out/$merge/$where/$function` 等阶段。它不是通用数据库通道。
 3. **身份是自己签发的**，不是平台给的。所以第一次进小程序会多一次 `wx.login` + 换 token 的
@@ -33,23 +32,23 @@
 
 ```
 miniprogram/
-├── appSecret.js            # 密钥文件（.gitignore，需自己创建）
+├── appSecret.js            # 环境参数（.gitignore，需自己创建）
 ├── appSecret.demo.js       # 上面那个文件的模板
-├── config.js               # cloud_provider 开关、支付宝云参数引用
+├── config.js               # 业务配置 + 引用 appSecret
 └── utils/cloud/
-    ├── index.js            # 造出与 EMAS 语义一致的 mpServerless 对象
+    ├── index.js            # 造出 app.cloud（function / db / file / user）
     ├── auth.js             # 登录态：wx.login → token → storage 缓存
     └── db.js               # db 只读代理，合批后调云函数 dbOp
 
 functionsCloud/
 ├── unionOp/                # 业务函数（含 login、dbOp、38 个业务 handler）
 │   ├── index.js            # exports.main 入口 + 鉴权闸门
-│   ├── _adapter.js         # 支付宝云 SDK → EMAS ctx 适配层
+│   ├── _adapter.js         # 平台 SDK → ctx.cloud 适配层
+│   ├── config.js           # 读环境变量（MP_* / OSS_*）
+│   ├── cache.js            # 跨实例缓存（access_token、COS 临时凭证）
 │   ├── auth.js             # 登录态签发与解析
 │   └── dbOp.js             # 前端只读代理
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
-
-functionsEMAS/              # 迁移前的旧后端，保留用于回滚
 ```
 
 ---
@@ -94,9 +93,6 @@ cp miniprogram/appSecret.demo.js miniprogram/appSecret.js
 
 ```js
 module.exports = {
-  // 仅当 cloud_provider 回退成 "emas" 时才需要
-  space_secret: "",
-
   alipay_cloud: {
     envId: "env-xxxxxxxxxxxx",
     endpoint: "https://env-xxxxxxxxxxxx.api-hz.cloudbasefunction.cn",
@@ -115,8 +111,7 @@ module.exports = {
 | 字段 | 改为 |
 |---|---|
 | `app_id` | 你的微信小程序 AppID |
-| `cloud_provider` | 保持 `"alipay"` |
-| `space_id` / `space_endpoint` | 不用改，只有回滚到 EMAS 时才生效 |
+| `map_center` | 你所在区域的默认中心点 |
 
 `map_center` 建议一并改成本地坐标，这是地图页的默认中心点。
 
@@ -165,14 +160,14 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 ### 7.1 集合
 
 **集合不需要手工创建**：往一个不存在的集合写入时，支付宝云会自动建集合（实测通过）。
-所以部署完云函数、配好 `app_secret` 就能跑起来，不用先去控制台点二十几个集合。
+所以部署完云函数、配好环境变量就能跑起来，不用先去控制台点二十几个集合。
 
 下表是会用到的集合，供排查数据去向时对照：
 
 | 集合 | 用途 |
 |---|---|
-| `app_secret` | 微信 AppID/AppSecret、COS 密钥（**必需**） |
 | `session` | 登录态 token（**必需**，由云函数写入） |
+| `cache` | 短期缓存（access_token、COS 临时凭证，**必需**，由云函数写入） |
 | `cat` | 猫猫档案 |
 | `photo` / `photo_rank` | 照片 / 拍照榜 |
 | `user` / `rating` / `comment` / `inter` | 用户、评分、留言、互动 |
@@ -182,33 +177,16 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 | `news` / `science` / `feedback` / `reward` | 公告、科普、反馈、赞赏 |
 | `setting` | 业务配置（关联规则、疫苗类型、榜单闸门等） |
 
-前端只读代理（`dbOp`）另有白名单，只放行其中 16 个集合，`app_secret`、`session`、
+前端只读代理（`dbOp`）另有白名单，只放行其中 16 个集合，`session`、`cache`、
 `medical`、`vaccine` 等一律拒绝——这是刻意设计的，改白名单请先看 `functionsCloud/unionOp/dbOp.js`
 顶部的安全约束。
 
-### 7.2 app_secret 文档
-
-`app_secret` 集合只放**一条**文档，字段如下：
-
-| 字段 | 必需 | 说明 |
-|---|---|---|
-| `MP_APPID` | 是 | 微信小程序 AppID |
-| `MP_SECRET` | 是 | 微信小程序 AppSecret，用于 `jscode2session` |
-| `OSS_ENDPOINT` | 否 | COS 地域域名，如 `cos.ap-guangzhou.myqcloud.com` |
-| `OSS_BUCKET` | 否 | 存储桶名，如 `maopu-1251740905` |
-| `OSS_SECRET_ID` | 否 | 腾讯云子账号 SecretId |
-| `OSS_SECRET_KEY` | 否 | 腾讯云子账号 SecretKey |
-
-不配 OSS 四项，小程序可以跑，但照片上传/展示会失败。`cache` 字段由云函数自己维护
-（COS 临时凭证缓存 1 小时），不要手写。
-
-### 7.3 索引
+### 7.2 索引
 
 索引**不会**随数据一起迁移，也不会自动生成（SDK 里没有建索引的 API），只能在
 控制台集合详情 → 索引里手工建。漏建不会报错，只会在数据量上来后明显变慢。
 
-从 EMAS 的导出包里核对过：**全库只有 `photo` 有索引**，其余 20 个集合只有默认的 `_id`。
-所以这项工作量只有三条。迁移后原样重建：
+**全库只有 `photo` 有索引**，其余集合只有默认的 `_id`，所以这项工作量只有三条：
 
 | 索引名 | 字段（顺序不能换） | 下拉里选 | 对应查询 |
 |---|---|---|---|
@@ -232,7 +210,27 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 两个函数的代码分别在 `functionsCloud/unionOp` 和 `functionsCloud/timeTrigger`。
 依赖 `@alipay/faas-server-sdk` 已经写进各自的 `package.json`。
 
-### 8.1 unionOp
+### 8.1 环境变量（两个函数都要配）
+
+密钥不进数据库，全部走环境变量。控制台路径：云函数详情 → 环境变量（可配全局或单个函数）。
+
+| 变量 | 必需 | 说明 |
+|---|---|---|
+| `MP_APPID` | 是 | 微信小程序 AppID |
+| `MP_SECRET` | 是 | 微信小程序 AppSecret，用于 `jscode2session` 与订阅消息 |
+| `OSS_ENDPOINT` | 是 | COS 地域域名，如 `cos.ap-guangzhou.myqcloud.com` |
+| `OSS_BUCKET` | 是 | 存储桶名，如 `maopu-1251740905` |
+| `OSS_SECRET_ID` | 是 | 腾讯云子账号 SecretId |
+| `OSS_SECRET_KEY` | 是 | 腾讯云子账号 SecretKey |
+| `OSS_PORT` | 否 | COS 端口，默认 443 |
+
+少配一项，对应能力会直接抛「缺少环境变量 XXX」，不会静默降级。
+推荐配成**全局环境变量**（环境维度，两个函数共用一份），省得重复填。
+CPT 命令行没有环境变量相关参数，只能在控制台配。
+
+> 平台自己的 AK/SK 不用配：`@alipay/faas-server-sdk` 运行时从平台取凭证，`init()` 无参即可。
+
+### 8.2 unionOp
 
 | 配置 | 建议值 |
 |---|---|
@@ -247,14 +245,11 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 { "deploy_test": true }
 ```
 
-返回 **`v1.12`** 说明代码生效。这个版本号是和前端对账用的，改代码请同步改
+返回 **`v1.13`** 说明代码生效。这个版本号是和前端对账用的，改代码请同步改
 `functionsCloud/unionOp/index.js` 的 `FUNCTION_VERSION` 与
 `miniprogram/pages/debug/deployTip/deployConfig.js`。
 
-> 云函数里不需要配 AK/SK：`@alipay/faas-server-sdk` 运行时从平台环境变量取凭证，
-> `init()` 无参即可。
-
-### 8.2 timeTrigger
+### 8.3 timeTrigger
 
 | 配置 | 值 | 原因 |
 |---|---|---|
@@ -267,11 +262,11 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 贴着 60 s 写的话，最后一张照片会正好撞上平台硬超时被砍断，而且被砍断时 retry 计数不累加，
 下一轮还会重试同一张——看起来像卡住。
 
-试运行 `{ "deploy_test": true }` 应返回 **`v1.9`**。
+试运行 `{ "deploy_test": true }` 应返回 **`v1.10`**。
 
 `timeTrigger` 目录里有 `fonts/`（约 9 MB 字体），上传时别漏。
 
-### 8.3 用 CPT 命令行部署（可选）
+### 8.4 用 CPT 命令行部署（可选）
 
 支付宝云官方 CLI（CloudPiloT，可执行文件 `cpt`）支持部署函数，适合想脚本化或不想开控制台的人。
 它要求的是**支付宝小程序 AppID + CPT 密钥**（控制台生成，专供 CLI），**不是 AK/SK**。
@@ -335,7 +330,7 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 
 - **只能用控制台配。** CPT 命令行没有触发器相关命令，`cloudbaserc.json` 也不支持声明触发器。
 - 频率：**每 5 分钟**一次，参数留空 `{}`。
-- **表达式别照抄 EMAS 的 7 段 ant 写法**（`0 */5 * * * * *`）。两个平台的 cron 方言不同，
+- **表达式别照抄 7 段 ant 写法**（`0 */5 * * * * *`）。两个平台的 cron 方言不同，
   请在控制台触发器页面按其提示填写，以保存时的校验结果为准。
 - 榜单（徽章榜、拍照月榜）不是每次触发都算：函数在 `setting` 集合用 `_id: rankDailyGate`
   记录上次运行日期，每天 0 点（北京时间）后第一次触发才执行。想手动刷榜，试运行传
@@ -347,7 +342,7 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 
 | 检查项 | 方法 | 预期 |
 |---|---|---|
-| 云函数已生效 | 试运行 `{"deploy_test": true}` | 返回版本号 `v1.12` / `v1.9` |
+| 云函数已生效 | 试运行 `{"deploy_test": true}` | 返回版本号 `v1.13` / `v1.10` |
 | 密钥与网关 | 开发者工具里跑首页 | 控制台无 401/403，首页有数据 |
 | 登录态 | 首次进入小程序 | `session` 集合出现新文档，`expire_at` 约 7 天后 |
 | 数据库读 | 首页、详情页、榜单页 | 正常出数据；云函数日志里有 `dbOp` 记录 |
@@ -360,118 +355,22 @@ devDependencies 里），不需要上传密钥，只做本地构建，效果等�
 
 ---
 
-## 11. 从 EMAS 迁移数据
-
-**全新部署不需要这一节。** 只有把老 EMAS 环境的存量数据搬过来时才要读。
-
-坑主要不在"怎么搬"，而在"类型对不对"——搬过去能读出文档，不代表关联查询还能用。
-
-### 11.1 五步流程
-
-1. **停写**：发维护公告，这段时间让小程序只读，否则导出之后的新写入会丢。
-2. **导出**：EMAS 控制台的数据导出给的是 **mongodump 格式**（一个 tar.gz，解压后每个集合一对
-   `<集合>.bson.gz` + `<集合>.metadata.json.gz`）。`metadata` 里有索引定义，留着对照。
-3. **本地转换**：BSON 不能直接进支付宝云控制台，要先转成 NDJSON（一行一条 JSON）。
-   转换时必须处理两类类型，见 11.2。
-4. **分批写入**：控制台的数据导入只吃 JSON/CSV 且对体积有限制，几十万条基本传不上去。
-   写一个一次性云函数按批 `insertMany`，本地脚本用 Web SDK 的 `callFunction` 往里灌。
-5. **核对**：逐集合 `count` 与导出条数比对，再抽查关联（某只猫的照片、留言能不能正常显示）。
-
-### 11.2 转换时两个必须处理的类型（实际踩过）
-
-**ObjectId → 字符串。** 老数据里 `_id` 是 ObjectId 与自定义字符串混用的，外键（`cat_id`、
-`user_id`、`photo_id` 等）也存成了 ObjectId。全部转成 24 位十六进制字符串，
-理由是新代码写入的是字符串，不统一就会出现"同一只猫两种 `cat_id`"：
-`where({cat_id: 'xxx'})` 查不到老数据，且不报错。
-
-**Date 要保持日期类型。** 转成 JSON 时很容易变成 `"2024-03-11T10:31:34.837Z"` 这样的字符串，
-写回去就成了字符串。按时间排序、按时间范围查询会全部失效。做法是转换时打标记
-（如 `{"$date":"..."}`），写入前在云函数里 `new Date()` 还原。
-
-其余类型（数组、嵌套对象、布尔、null、数字）直接透传即可。
-
-### 11.3 一次性导入函数（自包含最小版）
-
-放在任意能部署上去的目录，导完删掉。**必须带一个口令**，否则等于开了个谁都能写的接口：
-
-```js
-// index.js —— 临时函数，导完就删
-const SECRET = '换成一串随机字符'
-
-function revive(v) {
-  if (v === null || typeof v !== 'object') return v
-  if (Array.isArray(v)) return v.map(revive)
-  if (Object.keys(v).length === 1 && v.$date) return new Date(v.$date)
-  const out = {}
-  for (const k of Object.keys(v)) out[k] = revive(v[k])
-  return out
-}
-
-exports.main = async (event) => {
-  if (!event || event.secret !== SECRET) return { ok: false, errMsg: 'forbidden' }
-  const db = require('@alipay/faas-server-sdk').init().database()
-  if (event.op === 'count') {
-    return { ok: true, total: await db.collection(event.collection).count() }
-  }
-  const res = await db.collection(event.collection).add({ data: event.docs.map(revive) })
-  return { ok: true, inserted: (res && res._ids && res._ids.length) || event.docs.length }
-}
-```
-
-本地灌数据（Node 18+，AK/SK 见第 3 节）：
-
-```js
-// 每批 1000~1500 条、1.5MB 以内；网关实测能吃 8MB，但小批重试更省心
-for (const batch of batches) {
-  await cloud.callFunction({ name: 'dataImport', data: { secret: SECRET, collection, docs: batch } })
-}
-```
-
-实测参考：约 20 万条、78MB（解压后），单线程 1500 条/批，三分钟出头灌完。
-
-### 11.4 几条实测结论
-
-- **集合会自动创建**，导入时不用先建。
-- **重复 `_id` 会被静默跳过**，不报错也不覆盖。所以导入是可重跑的，但"插入条数"不能当
-  成功依据，**只能信 `count`**。
-- 刚灌完数据立刻 `count` **偶发返回 0**（写入压力大时明显），等一会儿再查就正常。
-  核对数量这一步建议在写入全部结束后单独跑一遍，别把它放进导入循环里。
-- 索引不会跟着数据走，控制台手工建（见 7.3）。
-- `app_secret` 可以整条导入，但 `cache` 字段建议清空让它重新取。
-- `session` 不要导，旧 token 支付宝云本来就不认，用户重新登录即可。
-- `badge_code` 这类空集合导了等于没导，忽略即可。
-
----
-
-## 12. 回滚到 EMAS
-
-旧后端完整保留在 `functionsEMAS/`，回滚只需要三步：
-
-1. `miniprogram/config.js` 里 `cloud_provider` 改回 `"emas"`；
-2. `miniprogram/appSecret.js` 补上 `space_secret`；
-3. 重新构建 npm，发布。
-
-前端会走 `app.js` 里的 `initEmas()`。注意 EMAS 环境的数据是迁移前的快照，
-迁移后新写入的数据不在里面，回滚等于丢掉迁移期间的数据——**回滚前先确认能接受这个代价**。
-
----
-
-## 13. 已知限制
+## 11. 已知限制
 
 | 限制 | 说明 | 影响 |
 |---|---|---|
 | 前端无数据库直连 | Web SDK 只支持 `callFunction` 和文件存储 | 新增前端查询要经 `dbOp` 白名单，或加 action |
 | `dbOp` 只读 | 刻意不提供写操作 | 前端新增写需求必须走后端 action，不能直连 |
 | 一批最多 20 个查询 | `db.js` 合批上限 | 一屏超过 20 个查询会拆成多批 |
-| 单次查询最多 1000 条 | 适配层 `MAX_LIMIT` | 与 EMAS 默认 100 条行为对齐 |
-| 默认超时 5 秒 | 与 EMAS SDK 一致 | 长任务（如识猫推理）要用 `mpServerless.transport.setTimeout(30000)` 临时调大 |
+| 单次查询最多 1000 条 | 适配层 `MAX_LIMIT` | 超过要分页 |
+| 默认超时 5 秒 | `utils/cloud/index.js` 的 `DEFAULT_TIMEOUT` | 长任务（如识猫推理）要用 `app.cloud.transport.setTimeout(30000)` 临时调大 |
 | `update` 无 upsert | 支付宝云 `update` 不支持 upsert | 适配层在 `findOneAndUpdate` 里手工兜底；其它 upsert 场景要自己先查后写 |
 | 更新操作符有限 | `$set/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
 | 识猫函数不在本仓库 | 依赖独立的图像识别函数 | 不部署则识猫页不可用 |
 
 ---
 
-## 14. 常见问题
+## 12. 常见问题
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -480,10 +379,10 @@ for (const batch of batches) {
 | `module '.../@alipay/faas-web-sdk.js' is not defined` | 没构建 npm | 开发者工具 → 工具 → 构建 npm |
 | 调用报「函数不存在或者没有生效的版本」 | 函数没部署，或代码没生效 | 检查函数名、部署状态，试运行 `deploy_test` |
 | 请求报鉴权失败 / 401 / 403 | AK/SK 错误、AK/SK 被轮换、或 `appId` 不被接受 | 核对 AK/SK；`appId` 填微信小程序 AppID，若仍失败可尝试去掉该字段 |
-| 所有需要登录的接口都返回 `needLogin` | `app_secret` 没配，或 AppSecret 不对 | 补齐 `MP_APPID`/`MP_SECRET`，看云函数日志里 `jscode2session` 的 `errcode` |
+| 所有需要登录的接口都返回 `needLogin` | 环境变量没配，或 AppSecret 不对 | 补齐 `MP_APPID`/`MP_SECRET`（见 8.1），看云函数日志里 `jscode2session` 的 `errcode` |
 | 首页首屏偶发空白 | 首屏查询早于登录完成 | 设计如此（`dbOp` 放行匿名只读），若持续空白查 `dbOp` 日志 |
 | 照片一直不出现 | 定时触发器没配，或 `photoProcess` 报错 | 看 `timeTrigger` 日志的 `processed`/`ok` 字段，内存不足会 OOM |
-| 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否用了正确的环境、`app_secret` 是否有写权限；手动在控制台建一次也可绕过 |
+| 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否用了正确的环境；手动在控制台建一次也可绕过 |
 | 榜单不更新 | 当天已算过 | 试运行 `{"force_rank": true}` 强制刷新 |
 | `cpt` 报「获取输入信息失败：Incorrect function.」 | `fn deploy --create` 是交互式命令，当前环境没有终端 | 在带终端的机器上创建一次，或直接在控制台建函数 |
 | `cpt` 报「xxx 环境不存在」 | `-e` 传了环境 ID | 改传**环境名称**，用 `cpt cloudbase env list` 查 |
