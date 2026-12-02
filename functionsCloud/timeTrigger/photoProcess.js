@@ -436,15 +436,12 @@ async function signCosUrlIfNeeded(ctx, url) {
   if (!parsed) return url;
 
   if (!_cos) {
-    loadHeavyDeps(); // ensure cos SDK is loaded
-    const { result: app_secret } = await ctx.cloud.db.collection('app_secret').findOne();
-    if (!app_secret || !app_secret.OSS_SECRET_ID || !app_secret.OSS_SECRET_KEY) {
-      throw new Error('app_secret 缺少 OSS_SECRET_ID / OSS_SECRET_KEY');
+    loadHeavyDeps();
+    const { OSS_SECRET_ID, OSS_SECRET_KEY } = process.env;
+    if (!OSS_SECRET_ID || !OSS_SECRET_KEY) {
+      throw new Error('缺少环境变量 OSS_SECRET_ID / OSS_SECRET_KEY');
     }
-    _cos = new _COS({
-      SecretId: app_secret.OSS_SECRET_ID,
-      SecretKey: app_secret.OSS_SECRET_KEY,
-    });
+    _cos = new _COS({ SecretId: OSS_SECRET_ID, SecretKey: OSS_SECRET_KEY });
   }
 
   return new Promise((resolve, reject) => {

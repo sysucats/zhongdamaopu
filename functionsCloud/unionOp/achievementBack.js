@@ -2,13 +2,14 @@ const COS = require('cos-nodejs-sdk-v5');
 const { PNG } = require('pngjs');
 const { createHash } = require('crypto');
 const { createBadgeGeometry } = require('./achievementGeometry');
+const { getOss } = require('./config.js');
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 2048;
 
 function objectKey(url, secret) {
   const parsed = new URL(url);
-  const host = `${secret.OSS_BUCKET}.${secret.OSS_ENDPOINT}`;
+  const host = `${secret.bucket}.${secret.endpoint}`;
   if (parsed.protocol !== 'https:' || parsed.hostname !== host || !parsed.pathname.startsWith('/achievement/')) {
     throw new Error('徽章素材必须位于当前 COS 的 achievement 目录');
   }
@@ -51,15 +52,11 @@ function renderBack(frontBytes, materialBytes) {
 }
 
 // 读取 COS 配置并建好客户端；徽章素材、材质图都存在当前 COS 的 achievement 目录
-async function openCos(ctx) {
-  const { result: secret } = await ctx.cloud.db.collection('app_secret').findOne();
-  if (!secret?.OSS_BUCKET || !secret?.OSS_ENDPOINT || !secret?.OSS_SECRET_ID || !secret?.OSS_SECRET_KEY) {
-    throw new Error('COS 配置不完整');
-  }
-  const region = secret.OSS_ENDPOINT.match(/^cos\.([^.]+)\.myqcloud\.com$/)?.[1];
-  if (!region) throw new Error('COS 地域配置无效');
-  const cos = new COS({ SecretId: secret.OSS_SECRET_ID, SecretKey: secret.OSS_SECRET_KEY });
-  return { cos, secret, common: { Bucket: secret.OSS_BUCKET, Region: region } };
+function openCos() {
+  const secret = getOss();
+  if (!/^cos\.[^.]+\..+$/.test(secret.endpoint)) throw new Error('COS 地域配置无效');
+  const cos = new COS({ SecretId: secret.secretId, SecretKey: secret.secretKey });
+  return { cos, secret, common: { Bucket: secret.bucket, Region: secret.region } };
 }
 
 // 相对亮度与对白底的对比度（WCAG）
@@ -109,7 +106,7 @@ function fromHsl(h, s, l) {
 }
 
 async function materialTextColor(ctx, materialUrl) {
-  const { cos, secret, common } = await openCos(ctx);
+  const { cos, secret, common } = openCos();
   const material = await cosCall(cos, 'getObject', { ...common, Key: objectKey(materialUrl, secret) });
   if (material.Body.length > MAX_BYTES) throw new Error('素材不得超过 5 MB');
   return pickTextColor(PNG.sync.read(material.Body));
@@ -117,7 +114,7 @@ async function materialTextColor(ctx, materialUrl) {
 
 async function generateAssets(ctx, frontUrl, materialUrl, badgeKey, report = async () => {}) {
   await report(0, '读取素材');
-  const { cos, secret, common } = await openCos(ctx);
+  const { cos, secret, common } = openCos();
   const frontKey = objectKey(frontUrl, secret);
   const materialKey = objectKey(materialUrl, secret);
   const [front, material] = await Promise.all([
@@ -142,7 +139,7 @@ async function generateAssets(ctx, frontUrl, materialUrl, badgeKey, report = asy
   });
   await report(4, '上传 3D 素材');
   await cosCall(cos, 'putObject', { ...common, Key: modelKey, Body: model, ContentType: 'application/json' });
-  const origin = `https://${secret.OSS_BUCKET}.${secret.OSS_ENDPOINT}/`;
+  const origin = `https://${secret.bucket}.${secret.endpoint}/`;
   return { backImage: origin + backKey, model3dUrl: origin + modelKey };
 }
 
@@ -157,7 +154,7 @@ const STALE_AGE_MS = 10 * 60 * 1000;
 function assetKey(url, secret) {
   try {
     const parsed = new URL(url);
-    if (parsed.hostname !== `${secret.OSS_BUCKET}.${secret.OSS_ENDPOINT}`) return '';
+    if (parsed.hostname !== `${secret.bucket}.${secret.endpoint}`) return '';
     const key = decodeURIComponent(parsed.pathname.slice(1));
     return key.startsWith('achievement/') && !key.includes('..') ? key : '';
   } catch (error) {
@@ -194,7 +191,7 @@ async function deleteObjects(cos, common, keys) {
 
 // 删除徽章的生成文件。keepUrls 为仍在使用的素材；stale 为 true 时只删旧文件（重新生成后用）
 async function pruneGenerated(ctx, badgeKey, keepUrls = [], { stale = false } = {}) {
-  const { cos, secret, common } = await openCos(ctx);
+  const { cos, secret, common } = openCos();
   const objects = await listObjects(cos, common, `${GENERATED_PREFIX}${badgeKey}_`);
   const keys = staleGenerated(objects, badgeKey, keepUrls.map(url => assetKey(url, secret)).filter(Boolean),
     { minAgeMs: stale ? STALE_AGE_MS : 0 });
@@ -204,7 +201,7 @@ async function pruneGenerated(ctx, badgeKey, keepUrls = [], { stale = false } = 
 
 // 删除上传的正面图（只删 achievement/fronts 下的文件）
 async function deleteFront(ctx, url) {
-  const { cos, secret, common } = await openCos(ctx);
+  const { cos, secret, common } = openCos();
   const key = assetKey(url, secret);
   if (!key.startsWith('achievement/fronts/')) return false;
   await cosCall(cos, 'deleteObject', { ...common, Key: key });
@@ -227,14 +224,14 @@ function orphanAssets(objects, referencedKeys, { now = Date.now(), minAgeMs = OR
 
 // referencedUrls：所有徽章记录里的素材地址
 async function scanOrphans(ctx, referencedUrls) {
-  const { cos, secret, common } = await openCos(ctx);
+  const { cos, secret, common } = openCos();
   const lists = await Promise.all(ORPHAN_PREFIXES.map(prefix => listObjects(cos, common, prefix)));
   const referenced = referencedUrls.map(url => assetKey(url, secret)).filter(Boolean);
   return orphanAssets(lists.flat(), referenced);
 }
 
 async function deleteAssetKeys(ctx, keys) {
-  const { cos, common } = await openCos(ctx);
+  const { cos, common } = openCos();
   await deleteObjects(cos, common, keys);
 }
 

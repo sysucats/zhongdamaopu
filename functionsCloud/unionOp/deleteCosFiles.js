@@ -1,76 +1,32 @@
+const COS = require('cos-nodejs-sdk-v5')
+const { getOss } = require('./config.js')
+
+// 删除照片对应的 COS 对象（只处理当前桶的 URL）
 module.exports = async (ctx) => {
-  const photoUrls = ctx.args.photoUrls;
-  return await deleteFiles(photoUrls);
+  const photoUrls = ctx.args.photoUrls || []
+  const { endpoint, bucket, region, secretId, secretKey } = getOss()
 
-  async function deleteFiles(photoUrls) {
-    const COS = require('cos-nodejs-sdk-v5');
+  const cos = new COS({ SecretId: secretId, SecretKey: secretKey })
+  const results = []
 
-    const {
-      result: app_secret
-    } = await ctx.cloud.db.collection('app_secret').findOne();
-    const {
-      OSS_ENDPOINT,
-      OSS_BUCKET,
-      OSS_SECRET_ID,
-      OSS_SECRET_KEY
-    } = app_secret;
+  for (const url of photoUrls) {
+    if (!url.includes(endpoint)) continue
 
-    const region = OSS_ENDPOINT.split('.')[1];
-    const cos = new COS({
-      SecretId: OSS_SECRET_ID,
-      SecretKey: OSS_SECRET_KEY,
-    });
-
+    const fileName = decodeURIComponent(new URL(url).pathname.slice(1))
+    const result = { url, fileName, success: false, error: null }
     try {
-      for (const url of photoUrls) {
-        if (!url.includes(OSS_ENDPOINT)) {
-          continue;
-        }
-        const fileName = getFilePath(url, OSS_BUCKET, region);
-        const result = {
-          url,
-          fileName,
-          success: false,
-          error: null
-        };
-        try {
-          // 删除文件
-          await new Promise((resolve, reject) => {
-            cos.deleteObject({
-                Bucket: OSS_BUCKET,
-                Region: region,
-                Key: fileName,
-              },
-              (err, data) => {
-                if (err) {
-                  result.error = err.message;
-                  reject(err);
-                } else {
-                  result.success = true;
-                  result.response = data;
-                  resolve(data);
-                }
-              }
-            );
-          });
-        } catch (err) {
-          result.error = err.message || 'Unknown error';
-        }
-      }
-      return {
-        success: true
-      };
+      result.response = await new Promise((resolve, reject) => {
+        cos.deleteObject({ Bucket: bucket, Region: region, Key: fileName }, (err, data) => {
+          if (err) reject(err)
+          else resolve(data)
+        })
+      })
+      result.success = true
     } catch (err) {
-      return {
-        success: false,
-        error: err.message || 'Unknown error'
-      };
+      result.error = err.message || 'Unknown error'
     }
+    results.push(result)
   }
 
-  function getFilePath(fullPath) {
-    // 假设 URL 格式为 `https://<bucket-name>.cos.<region>.myqcloud.com/<file-path>`
-    const url = new URL(fullPath);
-    return decodeURIComponent(url.pathname.slice(1));
-  }
-};
+  return { success: true, results }
+}

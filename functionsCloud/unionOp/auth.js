@@ -12,6 +12,7 @@
 // ============================================================
 
 const crypto = require('crypto')
+const { getMp } = require('./config.js')
 
 const SESSION_COLLECTION = 'session'
 // token 有效期 7 天，小程序端到期会静默重登
@@ -24,14 +25,6 @@ function issueToken() {
   return crypto.randomBytes(24).toString('hex')
 }
 
-async function getMpCredential(mpserverless) {
-  const { result } = await mpserverless.db.collection('app_secret').findOne()
-  if (!result || !result.MP_APPID || !result.MP_SECRET) {
-    throw new Error('缺少 AppID 或 AppSecret 配置（app_secret 集合）')
-  }
-  return { appid: result.MP_APPID, secret: result.MP_SECRET }
-}
-
 /**
  * 用 wx.login 的 code 换 openid，并签发 session token
  */
@@ -41,7 +34,7 @@ async function login(ctx) {
     return { success: false, errMsg: 'missing code' }
   }
 
-  const { appid, secret } = await getMpCredential(ctx.cloud)
+  const { appid, secret } = getMp()
   const url = 'https://api.weixin.qq.com/sns/jscode2session'
     + `?appid=${encodeURIComponent(appid)}`
     + `&secret=${encodeURIComponent(secret)}`

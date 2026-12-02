@@ -161,11 +161,10 @@ const init_setting = [{
 module.exports = {
   // 云函数的名称
   functions: {
-    "timeTrigger": "v1.9",
-    "unionOp": "v1.12",
+    "timeTrigger": "v1.10",
+    "unionOp": "v1.13",
   },
   collections: {
-    // "app_secret": default_init_data,
     "badge": default_init_data,
     "badge_def": default_init_data,
     "achievement": default_init_data,

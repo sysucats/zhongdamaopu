@@ -42,7 +42,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.12'
+const FUNCTION_VERSION = 'v1.13'
 
 const actionMap = {
     curdOp: curdOpHandler,
