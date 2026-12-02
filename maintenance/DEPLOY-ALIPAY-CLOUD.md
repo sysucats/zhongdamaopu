@@ -1,7 +1,8 @@
 # 支付宝云部署指南
 
 > 适用：从本仓库部署一份猫谱。文中提到的路径都相对**仓库根目录**。
-> 本文对应代码版本：`unionOp` v1.13 / `timeTrigger` v1.10 / 小程序 v1.20.6。
+> 文中出现的版本号只是写作时的值，会随代码升级而过期。核对时以 `functionsCloud/*/index.js`
+> 里的 `FUNCTION_VERSION` 为准，不要拿本文的数字当验收标准。
 
 云能力跑在**支付宝云（小程序云）**，照片存腾讯云 COS。按下面的顺序走一遍即可。
 
@@ -245,9 +246,9 @@ CPT 命令行没有环境变量相关参数，只能在控制台配。
 { "deploy_test": true }
 ```
 
-返回 **`v1.13`** 说明代码生效。这个版本号是和前端对账用的，改代码请同步改
-`functionsCloud/unionOp/index.js` 的 `FUNCTION_VERSION` 与
-`miniprogram/pages/debug/deployTip/deployConfig.js`。
+返回一串以 `v` 开头的版本号（即 `functionsCloud/unionOp/index.js` 里的 `FUNCTION_VERSION`）
+就说明代码生效；报错或空值说明没传上去。升级代码时 `FUNCTION_VERSION`、
+`miniprogram/pages/debug/deployTip/deployConfig.js` 里的期望值要一起改。
 
 ### 8.3 timeTrigger
 
@@ -262,7 +263,8 @@ CPT 命令行没有环境变量相关参数，只能在控制台配。
 贴着 60 s 写的话，最后一张照片会正好撞上平台硬超时被砍断，而且被砍断时 retry 计数不累加，
 下一轮还会重试同一张——看起来像卡住。
 
-试运行 `{ "deploy_test": true }` 应返回 **`v1.10`**。
+试运行 `{ "deploy_test": true }` 应返回 `functionsCloud/timeTrigger/index.js` 里的
+`FUNCTION_VERSION`，不是报错就说明部署成功。
 
 `timeTrigger` 目录里有 `fonts/`（约 9 MB 字体），上传时别漏。
 
@@ -365,7 +367,7 @@ CPT 命令行没有环境变量相关参数，只能在控制台配。
 
 | 检查项 | 方法 | 预期 |
 |---|---|---|
-| 云函数已生效 | 试运行 `{"deploy_test": true}` | 返回版本号 `v1.13` / `v1.10` |
+| 云函数已生效 | 试运行 `{"deploy_test": true}` | 返回各自的 `FUNCTION_VERSION`，不是报错 |
 | 密钥与网关 | 开发者工具里跑首页 | 控制台无 401/403，首页有数据 |
 | 登录态 | 首次进入小程序 | `session` 集合出现新文档，`expire_at` 约 7 天后 |
 | 数据库读 | 首页、详情页、榜单页 | 正常出数据；云函数日志里有 `dbOp` 记录 |
