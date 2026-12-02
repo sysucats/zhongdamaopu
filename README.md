@@ -56,7 +56,7 @@
 
 :smirk_cat:*无需从零开始，只要一些耐心。*
 
-完整步骤见 [支付宝云部署指南](./DEPLOY-ALIPAY-CLOUD.md)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。
+完整步骤见 [支付宝云部署指南](./maintenance/DEPLOY-ALIPAY-CLOUD.md)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。
 
 费用量级：后端每月 5 元左右，COS 存照片 5 元左右。
 

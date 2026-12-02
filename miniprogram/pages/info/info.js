@@ -337,7 +337,7 @@ Page({
   guide(e) {
     wx.showModal({
       title: '操作文档请查看github仓库文档链接',
-      content: '见仓库根目录 DEPLOY-ALIPAY-CLOUD.md',
+      content: '见仓库 maintenance/DEPLOY-ALIPAY-CLOUD.md',
       showCancel: true,
     })
     // wx.openEmbeddedMiniProgram({
