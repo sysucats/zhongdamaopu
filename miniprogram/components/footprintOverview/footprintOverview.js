@@ -41,7 +41,7 @@ Component({
       const openid = this.data.openid;
       this.setData({ photosLoading: true, photosError: false });
       try {
-        const collection = app.mpServerless.db.collection('photo');
+        const collection = app.cloud.db.collection('photo');
         const [total, best, response] = await Promise.all([
           collection.count({ _openid: openid }),
           collection.count({ _openid: openid, verified: true, best: true }),
@@ -103,7 +103,7 @@ Component({
         let skip = 0;
         let batch;
         do {
-          const response = await app.mpServerless.db.collection('photo').find(
+          const response = await app.cloud.db.collection('photo').find(
             { _openid: openid },
             { sort: { _id: 1 }, skip, limit: batchSize }
           );

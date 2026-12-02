@@ -51,8 +51,8 @@ Page({
     if (!user || !user.openid) return;
 
     try {
-      const { result: photoCount } = await app.mpServerless.db.collection('photo').count({ _openid: user.openid });
-      const { result: commentCount } = await app.mpServerless.db.collection('comment').count({ user_openid: user.openid });
+      const { result: photoCount } = await app.cloud.db.collection('photo').count({ _openid: user.openid });
+      const { result: commentCount } = await app.cloud.db.collection('comment').count({ user_openid: user.openid });
       const totalCount = photoCount + commentCount;
       const autoPass = totalCount >= this.data.autoPassCount;
 

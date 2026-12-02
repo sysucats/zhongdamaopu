@@ -212,7 +212,7 @@ Page({
     const curCount = this.data.columns[0].length + this.data.columns[1].length;
     const timeRange = this.getTimeRange();
     const oneMonth = getDateWithDiffHours(-timeRange);
-    var { result: photos } = await app.mpServerless.db.collection('photo').find({
+    var { result: photos } = await app.cloud.db.collection('photo').find({
       $or: [
         { mdate: { $gte: oneMonth } },
         { mdate: { $gte: oneMonth.toISOString() } }

@@ -1,14 +1,10 @@
 // 复制本文件为 appSecret.js（已在 .gitignore 里，不会被提交）
 //
-// space_secret：EMAS Serverless 概览、空间接入信息上的 Secret。
-//               只有 cloud_provider 回退成 "emas" 时才需要。
-// alipay_cloud：支付宝云控制台 → 环境管理 → 环境概览里的参数。
-//               web 端 SDK 要靠 AK/SK 签名，所以这几个值会打进小程序包里，
-//               注意它不是"服务端密钥"级别的保密，泄露后主要靠云函数侧的权限校验兜底。
+// alipay_cloud：控制台 → 环境管理 → 环境概览里的参数。
+//               Web SDK 靠 AK/SK 签名，这几个值会打进小程序包，
+//               不属于"服务端密钥"级别，泄露后靠云函数侧的权限校验兜底。
 
 module.exports = {
-  space_secret: "ABCDABCDABCDABCD==",
-
   alipay_cloud: {
     // 网关地址，不填则用 https://{envId}.api-hz.cloudbasefunction.cn
     endpoint: "",

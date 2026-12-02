@@ -28,8 +28,8 @@ const LOCATED_FILTER = { latitude: { $ne: null }, longitude: { $ne: null } };
 const SIGN_BATCH = 10;      // 缩略图并发签名数：握手太多会被 COS 限流，太少又慢
 
 // 首屏只拉「有定位」的照片，缺定位那批点页签才拉（见 loadMissing）。
-// 坐标条件只用 $ne: null 这种最基本写法：EMAS 客户端对 null / 字段不存在 / $exists 的语义
-// 并不可靠（commentBoard、utils/comment.js 都因此改成拉回来自己过滤），所以两处都再过滤一遍兜底。
+// 坐标条件只用 $ne: null 这种最基本写法：null / 字段不存在 / $exists 的语义不可靠
+// （commentBoard、utils/comment.js 都因此改成拉回来自己过滤），所以两处都再过滤一遍兜底。
 const PHOTO_PROJECTION = {
   cat_id: 1,
   photo_id: 1,
@@ -214,7 +214,7 @@ Page({
     const qf = Object.assign({ verified: true, deleted: { $ne: 1 } }, extra || {});
     const all = [];
     for (let page = 0; page < MAX_PAGES; page++) {
-      const { result } = await app.mpServerless.db.collection("photo").find(qf, {
+      const { result } = await app.cloud.db.collection("photo").find(qf, {
         sort: { shooting_date: -1, _id: -1 },
         skip: page * PAGE_SIZE,
         limit: PAGE_SIZE,
@@ -233,7 +233,7 @@ Page({
     const map = this._catMap || {};
     for (let i = 0; i < ids.length; i += 20) {
       const chunk = ids.slice(i, i + 20);
-      const { result } = await app.mpServerless.db.collection("cat").find(
+      const { result } = await app.cloud.db.collection("cat").find(
         { _id: { $in: chunk } },
         { projection: { name: 1, campus: 1, area: 1 } }
       );

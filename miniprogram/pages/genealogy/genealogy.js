@@ -221,7 +221,7 @@ Page({
     const scene = this.jsData.pendingScene;
     if (scene.startsWith('toC=')) {
       const cat_No = scene.substr(4);
-      const { result: cat_res } = await app.mpServerless.db.collection('cat').find({ _no: cat_No, deleted: { $ne: 1 } }, { projection: { _id: 1 } });
+      const { result: cat_res } = await app.cloud.db.collection('cat').find({ _no: cat_No, deleted: { $ne: 1 } }, { projection: { _id: 1 } });
       
       if (!cat_res.length) {
         wx.showToast({
@@ -252,7 +252,7 @@ Page({
     const index = this.data.cats.findIndex(cat => cat._id === catId);
     if (index === -1) return;
     
-    const { result: [updatedCat] } = await app.mpServerless.db.collection('cat').find({ 
+    const { result: [updatedCat] } = await app.cloud.db.collection('cat').find({ 
       _id: catId, 
       deleted: { $ne: 1 } 
     });
@@ -444,7 +444,7 @@ Page({
     this.clearOrderCache();
     
     const query = await this.fGet();
-    const { result: cat_count } = await app.mpServerless.db.collection('cat').count(query);
+    const { result: cat_count } = await app.cloud.db.collection('cat').count(query);
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
     
@@ -492,7 +492,7 @@ Page({
       const order = await this.getPopOrder(query);
       new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
     } else {
-      let { result } = await app.mpServerless.db.collection('cat').find(query, {
+      let { result } = await app.cloud.db.collection('cat').find(query, {
         sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
         skip: cats.length,
         limit: step
@@ -538,7 +538,7 @@ Page({
   // 按给定的 id 顺序取回猫文档：$in 的返回顺序不保证，要按列表重排
   async fetchCatsByIds(ids) {
     if (!ids || !ids.length) return [];
-    const { result } = await app.mpServerless.db.collection('cat').find(
+    const { result } = await app.cloud.db.collection('cat').find(
       { _id: { $in: ids } },
       { limit: ids.length }
     );
@@ -561,7 +561,7 @@ Page({
     let skip = 0;
     // 上限 2000 是防御：猫量级远小于它，万一将来暴涨也不会把首页拖死
     while (skip <= 2000) {
-      const { result } = await app.mpServerless.db.collection('cat').find(query, {
+      const { result } = await app.cloud.db.collection('cat').find(query, {
         projection,
         skip,
         limit: PAGE
@@ -582,7 +582,7 @@ Page({
     const cats = await this.fetchAllCatsForOrder(query, { _id: 1, mphoto: 1 });
 
     // 2) 统计便利贴数。一批 40 只、单批上限 1000 条，足够覆盖单批留言量而不被截断
-    const db = app.mpServerless.db;
+    const db = app.cloud.db;
     const tally = new Map();
     const CHUNK = 40;
     for (let i = 0; i < cats.length; i += CHUNK) {
@@ -1137,7 +1137,6 @@ Page({
     
     // 添加软删除过滤条件
     conditions.push({ deleted: { $ne: 1 } });
-    // EMAS 兼容：find 对 $and 包装的查询会返回空结果（count 正常），
     // 单键条件直接拍平合并，尽量不产生 $and
     const merged = {};
     const rest = [];
@@ -1286,7 +1285,7 @@ Page({
   async countWaitingAdopt() {
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
-    const { result: adopt_count } = await app.mpServerless.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } });
+    const { result: adopt_count } = await app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } });
     this.setData({ adopt_count });
   },
 
@@ -1377,7 +1376,7 @@ Page({
   async loadNews() {
     if (!await checkCanShowNews()) return;
     
-    const { result: newsList } = await app.mpServerless.db.collection('news').find({ 
+    const { result: newsList } = await app.cloud.db.collection('news').find({ 
       setNewsModal: true 
     }, { sort: { date: -1 } });
     

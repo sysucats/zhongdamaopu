@@ -165,7 +165,7 @@ Page({
     }
 
     try {
-      const { result: res } = await app.mpServerless.function.invoke('unionOp', {
+      const { result: res } = await app.cloud.function.invoke('unionOp', {
         unionAction: 'getCatLocations'
       });
 
@@ -862,7 +862,7 @@ Page({
     if (!catId) return;
 
     try {
-      const { result: res } = await app.mpServerless.function.invoke('unionOp', {
+      const { result: res } = await app.cloud.function.invoke('unionOp', {
         unionAction: 'getCatTrajectory',
         cat_id: catId,
       });

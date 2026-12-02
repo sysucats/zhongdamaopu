@@ -8,7 +8,7 @@ import { getCacheItem, setCacheItem } from "./cache";
 async function getCurrentUserOpenid() {
   try {
     const app = getApp();
-    const res = await app.mpServerless.user.getInfo({
+    const res = await app.cloud.user.getInfo({
       authProvider: 'wechat_openapi'
     });
     if (res.success) {
@@ -49,13 +49,13 @@ async function uploadFile(options) {
   const filePath = options.filePath;
 
   if (!use_private_tencent_cos) {
-    return await app.mpServerless.file.uploadFile({
+    return await app.cloud.file.uploadFile({
       filePath: filePath, // 小程序临时文件路径
       cloudPath: fileName, // 上传至云端的路径
     })
   }
 
-  const data = (await app.mpServerless.function.invoke('unionOp', {
+  const data = (await app.cloud.function.invoke('unionOp', {
     fileName: fileName,
     unionAction: 'getURL'
   })).result
@@ -105,7 +105,7 @@ async function ensureCos() {
       const app = getApp();
       if (!cosTemp || (new Date() > new Date(cosTemp.Expiration))) {
         console.log("开始获取 cosTemp");
-        cosTemp = (await app.mpServerless.function.invoke('unionOp', { unionAction: 'getTempCOS' })).result
+        cosTemp = (await app.cloud.function.invoke('unionOp', { unionAction: 'getTempCOS' })).result
         wx.setStorageSync('cosTemp', cosTemp);
       }
       if (!cosTemp || !cosTemp.Credentials) {

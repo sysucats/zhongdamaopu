@@ -20,7 +20,7 @@ async function _checkFuncs() {
   const funcs = dp_cfg.functions
   for (const name in funcs) {
     try {
-      const {result: funcRes} = await await app.mpServerless.function.invoke(name, { deploy_test: true });
+      const {result: funcRes} = await await app.cloud.function.invoke(name, { deploy_test: true });
       console.log(name, funcs[name], funcRes);
       if (funcRes == funcs[name]) {
         res["ok"].push(name);
@@ -81,7 +81,7 @@ async function checkDatabase() {
     // const initData = collections[collName];
     // console.log(collName, initData);
     try {
-      const res = await app.mpServerless.db.collection(collName).count({});
+      const res = await app.cloud.db.collection(collName).count({});
       // console.log("checkDatabase", collName, res)
       if (res.result === 'undefined') {
         fail_list.push(collName);

@@ -365,7 +365,7 @@ Page({
   },
 
   async getCatInfo(cat) {
-    const { result: catInfo } = await app.mpServerless.db.collection('cat').findOne({ _id: cat.catID });
+    const { result: catInfo } = await app.cloud.db.collection('cat').findOne({ _id: cat.catID });
     catInfo.score = cat.score;
     return catInfo;
   },
@@ -379,7 +379,7 @@ Page({
     };
     var total = catInfo.photo_count_best;
     var index = randomInt(0, total);
-    var { result: photoURL } = await app.mpServerless.db.collection('photo').findOne(query, { skip: index });
+    var { result: photoURL } = await app.cloud.db.collection('photo').findOne(query, { skip: index });
     const signedPhotoURL = await signPhotoUrls(photoURL);
     return signedPhotoURL;
   },

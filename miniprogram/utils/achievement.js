@@ -24,7 +24,7 @@ let appliedRequestId = 0;
 const sentViews = new Set();
 
 async function invoke(op, args = {}) {
-  const response = await app.mpServerless.function.invoke('unionOp', { unionAction: 'achievement', op, ...args });
+  const response = await app.cloud.function.invoke('unionOp', { unionAction: 'achievement', op, ...args });
   const result = response?.result;
   if (!result?.ok) throw new Error(result?.error || '成就读取失败');
   return result;
@@ -348,7 +348,7 @@ function savedShowcase(user, badges) {
 async function getShowcase(openid) {
   try {
     const [{ result: user }, data] = await Promise.all([
-      app.mpServerless.db.collection('user').findOne({ openid }),
+      app.cloud.db.collection('user').findOne({ openid }),
       syncAchievements(),
     ]);
     return savedShowcase(user, buildLadders(data, data.unlocked, null, user?.userInfo?.nickName || '').flatMap(ladder => ladder.tiers));
@@ -361,13 +361,13 @@ async function getShowcase(openid) {
 // 其他用户的展示位（排行榜用）
 async function getUserShowcase(openid) {
   const [{ result: user }, catalog] = await Promise.all([
-    app.mpServerless.db.collection('user').findOne({ openid }),
+    app.cloud.db.collection('user').findOne({ openid }),
     getCatalog(),
   ]);
   const records = [];
   const pageSize = 100;
   for (let skip = 0; ; skip += pageSize) {
-    const { result: batch } = await app.mpServerless.db.collection('achievement').find(
+    const { result: batch } = await app.cloud.db.collection('achievement').find(
       { openid }, { sort: { _id: 1 }, skip, limit: pageSize }
     );
     records.push(...batch);

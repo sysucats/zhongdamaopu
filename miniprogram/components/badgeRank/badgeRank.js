@@ -53,7 +53,7 @@ Component({
       })
       // 获取榜单和标签定义
       let [rankRes, badgeDefMap] = await Promise.all([
-        app.mpServerless.db.collection('badge_rank').findOne({}, { sort: { mdate: -1 } }),
+        app.cloud.db.collection('badge_rank').findOne({}, { sort: { mdate: -1 } }),
         loadBadgeDefMap(),
       ]);
       rankRes = rankRes.result;

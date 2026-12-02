@@ -1,12 +1,9 @@
 // ============================================================
-// 支付宝云登录态
+// 登录态
 //
-// 为什么需要：EMAS 时平台帮我们做微信登录，云函数里 getInfo() 直接拿 openid。
-// 支付宝云这边微信小程序只能通过 Web SDK（AK/SK 签名）调云函数，
-// 平台侧没有微信用户身份，所以要用 wx.login 的 code 换一个自己签发的 session token。
-//
-// EMAS 的 getInfo() 一次网络请求就拿到 openid；这里第一次要 wx.login + 换 token，
-// 之后走 storage 缓存，过期前不重复登录。
+// 微信小程序只能通过 Web SDK（AK/SK 签名）调云函数，平台侧没有微信用户身份，
+// 所以要用 wx.login 的 code 换一个自己签发的 session token。
+// 第一次登录要 wx.login + 换 token，之后走 storage 缓存，过期前不重复登录。
 // ============================================================
 
 const TOKEN_STORAGE_KEY = 'alipay-cloud-session'

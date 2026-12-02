@@ -363,7 +363,7 @@ Page({
     if (mainF.cateKey) {
       qf[mainF.cateKey] = category.name;
     }
-    var { result: catCountRes } = await app.mpServerless.db.collection('cat').count(qf)
+    var { result: catCountRes } = await app.cloud.db.collection('cat').count(qf)
     console.log("[deleteOption] -", catCountRes);
     if (catCountRes) {
       wx.showToast({

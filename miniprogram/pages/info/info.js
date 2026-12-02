@@ -173,7 +173,7 @@ Page({
       "showCond.dev": sysInfo.platform === "devtools"
     });
 
-    const { result: friendLinkRes } = await app.mpServerless.db.collection('setting').findOne({ _id: 'friendLink' });
+    const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
     
     let { apps } = friendLinkRes;
     for (let i = 0; i < apps.length; i++) {
@@ -225,12 +225,12 @@ Page({
       deleted: { $ne: 1 }
     };
 
-    const { result: numAllCats } = await app.mpServerless.db.collection('cat').count(allCatQf);
-    const { result: numAllPhotos } = await app.mpServerless.db.collection('photo').count(allPhotoQf);
-    const { result: numAllComments } = await app.mpServerless.db.collection('comment').count(allCommentQf);
-    const { result: numSterilized } = await app.mpServerless.db.collection('cat').count(sterilizedQf);
-    const { result: numAdoptQf } = await app.mpServerless.db.collection('cat').count(adoptQf);
-    const { result: numCurrentCats } = await app.mpServerless.db.collection('cat').count(currentCatsQf);
+    const { result: numAllCats } = await app.cloud.db.collection('cat').count(allCatQf);
+    const { result: numAllPhotos } = await app.cloud.db.collection('photo').count(allPhotoQf);
+    const { result: numAllComments } = await app.cloud.db.collection('comment').count(allCommentQf);
+    const { result: numSterilized } = await app.cloud.db.collection('cat').count(sterilizedQf);
+    const { result: numAdoptQf } = await app.cloud.db.collection('cat').count(adoptQf);
+    const { result: numCurrentCats } = await app.cloud.db.collection('cat').count(currentCatsQf);
 
     // 计算绝育率
     const adoptRate = (numAdoptQf / numAllCats * 100).toFixed(1);
@@ -250,15 +250,15 @@ Page({
     }
     // 待处理照片
     const imProcessQf = { photo_compressed: { $in: [undefined, ''] }, verified: true };
-    const { result: numChkPhotos } = await app.mpServerless.db.collection('photo').count({ verified: false });
-    const { result: numChkComments } = await app.mpServerless.db.collection('comment').count({ needVerify: true });
-    const { result: numFeedbacks } = await app.mpServerless.db.collection('feedback').count({ dealed: false });
-    const { result: numImProcess } = await app.mpServerless.db.collection('photo').count(imProcessQf);
-    const { result: numMapAccessApps } = await app.mpServerless.db.collection('user').count({ 'mapAccess.status': 'pending' });
+    const { result: numChkPhotos } = await app.cloud.db.collection('photo').count({ verified: false });
+    const { result: numChkComments } = await app.cloud.db.collection('comment').count({ needVerify: true });
+    const { result: numFeedbacks } = await app.cloud.db.collection('feedback').count({ dealed: false });
+    const { result: numImProcess } = await app.cloud.db.collection('photo').count(imProcessQf);
+    const { result: numMapAccessApps } = await app.cloud.db.collection('user').count({ 'mapAccess.status': 'pending' });
     // 待审核领养申请（集合可能尚未创建，容错处理）
     let numChkAdoptions = 0;
     try {
-      const { result } = await app.mpServerless.db.collection('adoption').count({ status: 'pending' });
+      const { result } = await app.cloud.db.collection('adoption').count({ status: 'pending' });
       numChkAdoptions = result;
     } catch (err) {
       console.log('[onShow] - adoption集合尚未创建');
@@ -337,7 +337,7 @@ Page({
   guide(e) {
     wx.showModal({
       title: '操作文档请查看github仓库文档链接',
-      content: 'laf版文档链接也在仓库md文件中',
+      content: '见仓库根目录 DEPLOY-ALIPAY-CLOUD.md',
       showCancel: true,
     })
     // wx.openEmbeddedMiniProgram({

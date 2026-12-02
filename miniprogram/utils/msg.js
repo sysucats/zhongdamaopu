@@ -108,7 +108,7 @@ function sendVerifyNotice(notice_list) {
 // 发送回复消息
 async function sendReplyNotice(openid, fb_id) {
   const cfg = msgConfig.feedback;
-  const { result: feedback } = await app.mpServerless.db.collection('feedback').findOne({ _id: fb_id });
+  const { result: feedback } = await app.cloud.db.collection('feedback').findOne({ _id: fb_id });
   const content = feedback.feedbackInfo.length > 20 ? (feedback.feedbackInfo.substr(0, 18) + '..') : feedback.feedbackInfo;
 
   const data = {
@@ -136,20 +136,20 @@ async function sendReplyNotice(openid, fb_id) {
 // 发送提醒审核照片消息
 async function sendNotifyVertifyNotice(numUnchkPhotos) {
 
-  const { result: subMsgSettings } = await app.mpServerless.db.collection('setting').findOne({ _id: 'subscribeMsg' });
+  const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
 
   const maxReceiverNum = subMsgSettings.verifyPhoto.receiverNum; // 最多推送给几位管理员
   var receiverCounter = 0;
   const verifyPhotoLevel = 2; // 所需最小管理员等级
 
-  const { result: managerList } = await app.mpServerless.db.collection('user').find({
+  const { result: managerList } = await app.cloud.db.collection('user').find({
     manager: { $gte: verifyPhotoLevel }
   });
   var resortedML = await arrayResort(managerList);
   // console.log('resortML:', resortedML);
 
   //最早一条未审核照片的提交时间
-  const { result: uploadTimeList } = await app.mpServerless.db.collection('photo').find({ verified: false }, { sort: { mdate: 1 } });
+  const { result: uploadTimeList } = await app.cloud.db.collection('photo').find({ verified: false }, { sort: { mdate: 1 } });
   // console.log("earliestUnverifyTime:", uploadTimeList);
   var earliestTime = formatDate(uploadTimeList[0].mdate, 'MM月dd日 hh:mm:ss');
   const cfg = msgConfig.notifyVerify;
@@ -185,16 +185,16 @@ async function sendNotifyVertifyNotice(numUnchkPhotos) {
 // 发送提醒处理反馈的订阅消息
 async function sendNotifyChkFeeedback() {
   const dealFeedbackLevel = 1;
-  const { result: subMsgSettings } = await app.mpServerless.db.collection('setting').findOne({ _id: 'subscribeMsg' });
+  const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
   const maxReceiverNum = subMsgSettings.chkFeedback.receiverNum; // 最多推送给几位管理员
   var receiverCounter = 0;
-  const { result: managerList } = await app.mpServerless.db.collection('user').find({
+  const { result: managerList } = await app.cloud.db.collection('user').find({
     manager: { $gte: dealFeedbackLevel }
   });
   var resortedML = await arrayResort(managerList);
 
   // 最早一条未回复反馈的提交时间
-  const { result: uploadTimeList } = await app.mpServerless.db.collection('feedback').find({
+  const { result: uploadTimeList } = await app.cloud.db.collection('feedback').find({
     dealed: false,
     replyInfo: { $exists: false }
   }, { sort: { openDate: 1 } });
@@ -274,14 +274,14 @@ function sendVerifyCommentNotice(notice_list) {
 
 // 发送提醒审核便利贴留言消息
 async function sendNotifyVertifyCommentNotice(numUnchkComment) {
-  const { result: subMsgSettings } = await app.mpServerless.db.collection('setting').find({ _id:'subscribeMsg' });
+  const { result: subMsgSettings } = await app.cloud.db.collection('setting').find({ _id:'subscribeMsg' });
 
   // 借用一下照片的设置
   const maxReceiverNum = subMsgSettings.data.verifyPhoto.receiverNum; // 最多推送给几位管理员
   var receiverCounter = 0;
   const verifyPhotoLevel = 2; // 所需最小管理员等级
 
-  const { result: managerList } = await app.mpServerless.db.collection('user').find({
+  const { result: managerList } = await app.cloud.db.collection('user').find({
     manager: { $gte: verifyPhotoLevel }
   });
   var resortedML = await arrayResort(managerList);
@@ -289,7 +289,7 @@ async function sendNotifyVertifyCommentNotice(numUnchkComment) {
 
  
   //最早一条未审核照片的提交时间
-  const { result: uploadTimeList } = await app.mpServerless.db.collection('comment').find({ verified: false }, { sort: { create_date: 1 } });
+  const { result: uploadTimeList } = await app.cloud.db.collection('comment').find({ verified: false }, { sort: { create_date: 1 } });
   // console.log("earliestUnverifyTime:", uploadTimeList);
   var earliestTime = formatDate(uploadTimeList.data[0].create_date, 'MM月dd日 hh:mm:ss');
   const cfg = msgConfig.notifyVerify;

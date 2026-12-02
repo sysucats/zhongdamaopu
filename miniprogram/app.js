@@ -1,56 +1,21 @@
 import { checkUpdateVersion, getDateWithDiffHours } from './utils/utils';
-import {
-  app_version,
-  cloud_provider,
-  alipay_cloud,
-  app_id,
-  space_id,
-  space_secret,
-  space_endpoint,
-} from './config';
+import { app_version, alipay_cloud } from './config';
 import { ensureCos } from './utils/common';
 import eventBus from './utils/eventBus';
-import { createMockMpServerless } from './utils/demo';
-import { createAlipayServerless } from './utils/cloud/index';
+import { createMockCloud } from './utils/demo';
+import { createCloud } from './utils/cloud/index';
 
-let mpServerless;
+let cloud;
 let demoMode = false;
 
-// 支付宝云：微信小程序只能走 Web SDK（AK/SK 签名），
+// 微信小程序只能走 Web SDK（AK/SK 签名）访问云函数与文件存储，
 // 身份靠 wx.login 换 session token，数据访问全部经云函数中转。
-function initAlipayCloud() {
-  mpServerless = createAlipayServerless(alipay_cloud);
-  console.log('支付宝云初始化成功');
-}
-
-// EMAS：迁移前的旧后端，保留用于回滚。切回时把 config.cloud_provider 改成 "emas"。
-function initEmas() {
-  var MPServerless = require('@alicloud/mpserverless-sdk');
-  mpServerless = new MPServerless({
-    uploadFile: wx.uploadFile,
-    request: wx.request,
-    getAuthCode: wx.login,
-    getFileInfo: wx.getFileInfo,
-    getImageInfo: wx.getImageInfo,
-  }, {
-    appId: app_id,
-    spaceId: space_id,
-    clientSecret: space_secret,
-    endpoint: space_endpoint,
-  });
-  mpServerless.init();
-  console.log('EMAS 初始化成功');
-}
-
 try {
-  if (cloud_provider === 'emas') {
-    initEmas();
-  } else {
-    initAlipayCloud();
-  }
+  cloud = createCloud(alipay_cloud);
+  console.log('云服务初始化成功');
 } catch (e) {
-  console.warn(`云服务初始化失败（provider=${cloud_provider}），进入离线 Demo 模式:`, e.message);
-  mpServerless = createMockMpServerless();
+  console.warn('云服务初始化失败，进入离线 Demo 模式:', e.message);
+  cloud = createMockCloud();
   demoMode = true;
 }
 
@@ -100,6 +65,6 @@ App({
       console.log("缓存仍然有效，过期时间", new Date(clearDay));
     }
   },
-  mpServerless: mpServerless,
+  cloud: cloud,
   cos: null,
 });

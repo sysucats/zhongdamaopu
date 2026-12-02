@@ -1,12 +1,11 @@
 // ============================================================
 // 前端数据库兼容层（只读）
 //
-// 背景：EMAS 的小程序 SDK 能直连数据库，全项目有 145 处
-//       app.mpServerless.db.collection(...).find/findOne/count/aggregate 调用。
-//       支付宝云的 Web SDK 在小程序端只有 callFunction 和文件存储，没有数据库能力。
+// 背景：Web SDK 在小程序端只有 callFunction 和文件存储，没有数据库能力。
+//       业务代码里到处是 app.cloud.db.collection(...).find/findOne/count/aggregate。
 //
-// 做法：这里实现一个语义与 EMAS 完全一致的 db 对象，内部把查询转成云函数调用
-//       （unionOp.dbOp），业务代码一行都不用改。
+// 做法：这里实现一个语义与 MongoDB 驱动一致的 db 对象，内部把查询转成云函数调用
+//       （unionOp.dbOp），业务代码不用感知。
 //
 // 性能：同一轮事件循环里发出的多个查询会被合并成一次云函数调用。
 //       一屏十几个 Promise.all 查询原本要打十几次网络，合并后只打一次。
@@ -70,7 +69,7 @@ function createDb(callUnionOp) {
     })
   }
 
-  // EMAS 的形状是 { result: ... }，保持一致
+  // 统一返回 { result } 形状
   const unwrap = (promise, fallback) => promise.then(value => ({ result: value === undefined ? fallback : value }))
 
   function collection(name) {

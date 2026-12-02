@@ -58,7 +58,7 @@ Page({
     }
     this.jsData.loading = true;
     let {badges} = this.data;
-    let { result: tmp } = await app.mpServerless.db.collection('badge').find({
+    let { result: tmp } = await app.cloud.db.collection('badge').find({
       _openid: this.data.user.openid,
       catId: { $ne: null }
     }, { skip: badges.length, limit: 20 })

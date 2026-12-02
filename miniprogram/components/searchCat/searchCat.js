@@ -66,7 +66,6 @@ Component({
         for (const n of filters_input.trim().split(' ')) {
           search_str.push(`(.*${n}.*)`);
         }
-        // EMAS Serverless 查询方式
         filters.push({
           $or: [ // 使用 $or
             { name: { $regex: search_str.join("|") } },
@@ -77,7 +76,7 @@ Component({
 
       // 准备搜索
       var query = filters.length ? {"$and" : (filters)} : {};
-      const { result: cats } = await app.mpServerless.db.collection('cat').find({ ...query, deleted: { $ne: 1 } });
+      const { result: cats } = await app.cloud.db.collection('cat').find({ ...query, deleted: { $ne: 1 } });
       // 批量获取头像
       const ids = cats.map(cat => cat._id);
       const avatars = await getAvatar(ids);

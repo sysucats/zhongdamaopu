@@ -75,13 +75,13 @@ Page({
         title: '加载中...',
       });
       
-      const { result: total } = await app.mpServerless.db.collection('photo').count({
+      const { result: total } = await app.cloud.db.collection('photo').count({
         photo_compressed: { $in: [undefined, ''] },
         verified: true
       });
       
       // 获取所有需要处理的照片
-      const { result: photos } = await app.mpServerless.db.collection('photo').find({
+      const { result: photos } = await app.cloud.db.collection('photo').find({
         photo_compressed: { $in: [undefined, ''] },
         verified: true
       });
@@ -249,7 +249,7 @@ Page({
     
     try {
       const rawSrc = await signCosUrl(photoInfo.photo_id);
-      // EMAS 外链可能含中文目录，getImageInfo/downloadFile 要求 URL 先编码
+      // 外链可能含中文目录，getImageInfo/downloadFile 要求 URL 先编码
       let safeSrc = rawSrc;
       try { safeSrc = encodeURI(decodeURI(rawSrc)); } catch (e) { safeSrc = encodeURI(rawSrc); }
       var photoObj = await wx.getImageInfo({

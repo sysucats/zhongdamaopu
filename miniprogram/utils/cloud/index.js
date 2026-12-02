@@ -1,11 +1,8 @@
 // ============================================================
-// 支付宝云 SDK 适配层：对外提供一个与 EMAS MPServerless 语义一致的对象
+// 云能力统一入口：业务代码只用 app.cloud 这一个对象
 //
-// 业务代码里所有调用都是 app.mpServerless.xxx，所以只要这个对象
-// 的 function / db / file / user / transport 形状对得上，
-// 145 处 db 直调 + 39 处云函数调用都不用改。
+//   function / db / file / user / transport 五个面，映射关系：
 //
-// 能力对照（EMAS → 支付宝云）：
 //   function.invoke(name, data) → callFunction({ name, data })
 //   db.collection(x).find/...   → callFunction('unionOp', { unionAction: 'dbOp' })，见 db.js
 //   user.getInfo()              → 本地登录态，见 auth.js
@@ -16,7 +13,7 @@
 const { createAuth } = require('./auth')
 const { createDb } = require('./db')
 
-// EMAS SDK 默认超时 5s，保持一致；长耗时函数会临时调大（见 cloudApi.catFace）
+// 默认超时 5s；长耗时函数会临时调大（见 cloudApi.catFace）
 const DEFAULT_TIMEOUT = 5000
 // 支付宝云的微信小程序运行时标识，必须显式指定
 const RUNTIME_WEICHAT_MINI = 'WEICHAT_MINI'
@@ -101,10 +98,10 @@ function createWxFileUploader() {
 }
 
 /**
- * 创建 EMAS 兼容的 mpServerless 对象
+ * 创建 app.cloud 对象
  * @param {object} cfg config.js 里的 alipay_cloud
  */
-function createAlipayServerless(cfg) {
+function createCloud(cfg) {
   const conf = assertConfig(cfg)
   const sdkModule = require('@alipay/faas-web-sdk')
   const Cloud = sdkModule.Cloud || sdkModule.default || sdkModule
@@ -124,7 +121,7 @@ function createAlipayServerless(cfg) {
 
   const auth = createAuth(sdk)
 
-  // 与 EMAS 的 transport 接口对齐：cloudApi.catFace 会临时把它调到 30s
+  // cloudApi.catFace 会临时把超时调大
   const transport = {
     timeoutOption: DEFAULT_TIMEOUT,
     setTimeout(ms) {
@@ -196,4 +193,4 @@ function createAlipayServerless(cfg) {
   }
 }
 
-module.exports = { createAlipayServerless, DEFAULT_TIMEOUT }
+module.exports = { createCloud, DEFAULT_TIMEOUT }

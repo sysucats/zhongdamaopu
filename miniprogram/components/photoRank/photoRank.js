@@ -65,7 +65,7 @@ Component({
     },
 
     async getRank() {
-      var { result: rankRes } = await app.mpServerless.db.collection('photo_rank').find({}, { sort: { mdate: -1 }, limit: 1 })
+      var { result: rankRes } = await app.cloud.db.collection('photo_rank').find({}, { sort: { mdate: -1 }, limit: 1 })
 
       if (rankRes.length == 0) {
         this.setData({ ranks: [], rankTime: '' });

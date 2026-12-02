@@ -99,7 +99,7 @@ Page({
     try {
       const pageSize = PHOTO_PAGE_SIZE;
       const mostLiked = this.data.photoSort === 'likes';
-      const { result: photos } = await app.mpServerless.db.collection('photo').find(
+      const { result: photos } = await app.cloud.db.collection('photo').find(
         mostLiked
           ? { _openid: this.jsData.myOpenid, like_count: { $gt: 0 } }
           : { _openid: this.jsData.myOpenid },
@@ -162,8 +162,8 @@ Page({
     try {
       const qf = { _openid: this.jsData.myOpenid };
       const [total, best] = await Promise.all([
-        app.mpServerless.db.collection('photo').count(qf),
-        app.mpServerless.db.collection('photo').count({ ...qf, verified: true, best: true }),
+        app.cloud.db.collection('photo').count(qf),
+        app.cloud.db.collection('photo').count({ ...qf, verified: true, best: true }),
       ]);
       this.setData({ photoStats: { total: total.result, best: best.result } });
     } catch (err) {
@@ -179,7 +179,7 @@ Page({
       const batchSize = 500;
       let batch;
       do {
-        const response = await app.mpServerless.db.collection('photo').find(
+        const response = await app.cloud.db.collection('photo').find(
           { _openid: this.jsData.myOpenid },
           { sort: { _id: 1 }, skip: photos.length, limit: batchSize }
         );
