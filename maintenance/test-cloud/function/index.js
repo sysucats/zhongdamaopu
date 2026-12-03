@@ -101,7 +101,14 @@ exports.main = async (event) => {
   const e = (event && typeof event === 'object') ? event : {}
 
   if (e.action === 'ping') {
-    return JSON.stringify({ ok: true, version: VERSION, env: process.env.ENV_ID || null })
+    return JSON.stringify({
+      ok: true,
+      version: VERSION,
+      env: process.env.ENV_ID || null,
+      // 运行时信息：排查平台 Node 版本用（云函数不能直连终端，只能这样问）
+      node: process.version,
+      platform: process.platform + '/' + process.arch,
+    })
   }
 
   if (!checkKey(e)) {

@@ -26,14 +26,15 @@ skill 仓库里的 markdown 就是完整教程，直接在 GitHub / Gitee 网页
 
 https://docs.qq.com/doc/DSHhkTXdrTU5ZVVZD
 
-## 三个固定值
+## 固定值
 
-不管走哪条路，这三项都不要自创，照填：
+不管走哪条路，这几项都不要自创，照填：
 
 | 项 | 值 |
 |---|---|
 | 支付宝云环境名 | `maopu`（`cloudbaserc.json` 与 `appSecret.js` 两边必须一致） |
 | 腾讯云 COS 桶名前缀 | `maopu`（建桶时自动补上 APPID 后缀） |
+| 云函数 Node 运行时 | `18.18.2`。平台只提供 `NODE JS 18`，`cloudbaserc.json` 的 `runtime` 字段会被忽略，**升不了**（详见 [ARCHITECTURE.md](./ARCHITECTURE.md) 第 4 节） |
 | 函数版本号 | 以 `functionsCloud/*/index.js` 的 `FUNCTION_VERSION` 为准，不要拿文档里的数字当验收标准 |
 
 ## 遇到问题

@@ -100,6 +100,7 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 更新操作符有限 | `$set/$setOnInsert/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
 | 识猫函数不在本仓库 | 依赖独立的图像识别函数 | 不部署则识猫页不可用 |
 | 版本号会过期 | `functionsCloud/*/index.js` 的 `FUNCTION_VERSION` 才是准的 | 不要拿文档里的数字当验收标准 |
+| 运行时锁死 Node **18.18.2** | 支付宝云只提供 `NODE JS 18`；`cloudbaserc.json` 的 `runtime` 字段会被忽略（改成 `Nodejs20` 部署显示成功，实际仍是 18.18.2） | Node 18 已于 2025-04 EOL，不再有安全补丁；依赖不能选 `engines` 要求 ≥19 的版本（本地 Node 22 装得上，云端运行会炸） |
 
 ## 5. 开发时容易踩的坑
 
@@ -111,5 +112,7 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否连了正确的环境；手动在控制台建一次也可绕过 |
 | 改了 `dbOp` 白名单结果没生效 | 函数没重新部署 | `npm run deploy`，再用自检页确认版本号变了 |
 | 上传照片报 `ERR_REQUIRE_ESM`（`decode-uri-component/index.js` 是 ES Module） | `unionOp/package.json` 的 `overrides` 把它钉到了 0.4+（ESM only），而 `minio@8 → query-string@7` 是 CommonJS，只能吃 0.2.x | 覆盖版本改成 `0.2.2`（仍是修复了 ReDoS 的版本），重新 `npm run deploy` |
+| 本地 `npm install` 报 `EBADENGINE` | 各函数 `package.json` 声明了 `"engines": { "node": ">=18 <19" }`，本地是 22 | 刻意的：提醒你已经离开目标运行时。部署时依赖在云端装，不受影响 |
+| 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger / watermark 三份都要） |
 
 部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

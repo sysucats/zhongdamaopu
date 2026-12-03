@@ -1,4 +1,10 @@
 {
+  "name": "unionOp",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=18 <19"
+  },
   "dependencies": {
     "@alipay/faas-server-sdk": "^1.1.33",
     "minio": "^8.0.7",

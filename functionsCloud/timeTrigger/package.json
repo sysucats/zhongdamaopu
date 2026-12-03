@@ -1,4 +1,10 @@
 {
+  "name": "timeTrigger",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=18 <19"
+  },
   "dependencies": {
     "@alipay/faas-server-sdk": "^1.1.33",
     "axios": "^1.20.0",
