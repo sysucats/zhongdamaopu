@@ -13,6 +13,7 @@
 
 const crypto = require('crypto')
 const { getMp } = require('./config.js')
+const { lt } = require('./dateQuery.js')
 
 const SESSION_COLLECTION = 'session'
 // token 有效期 7 天，小程序端到期会静默重登
@@ -73,7 +74,7 @@ async function login(ctx) {
 
 async function cleanupExpired(ctx) {
   await ctx.cloud.db.collection(SESSION_COLLECTION)
-    .deleteMany({ expire_at: { $lt: new Date() } })
+    .deleteMany({ expire_at: lt(new Date()) })
 }
 
 /**

@@ -38,7 +38,7 @@ async function claim(db, key) {
     [`${f}.seq`]: { $exists: true },
     $or: [
       { [`${f}.leaseOwner`]: { $exists: false } },
-      { [`${f}.leaseUntil`]: { $lte: now } },
+      { [`${f}.leaseUntil`]: { $lte: { $date: now.toISOString() } } },
     ],
   }, { $set: { [`${f}.leaseOwner`]: owner, [`${f}.leaseUntil`]: new Date(now.getTime() + 120000) } });
   const counter = await state(db, key);

@@ -44,10 +44,12 @@ functionsCloud/
 │   ├── cache.js            # 跨实例缓存（access_token、COS 临时凭证）
 │   ├── auth.js             # 登录态签发与解析
 │   ├── dbOp.js             # 前端只读代理
+│   ├── dateQuery.js        # 日期范围条件的正确写法（date 字段必须用 {$date}）
 │   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
 │   └── seedData.js         # 由 deploy.mjs 生成，勿手改
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
     ├── photoProcess.js     # 照片压缩 + 水印 + 上传回写
+    ├── dateQuery.js        # 同上（两个函数各自打包，各存一份）
     ├── imageOps.js         # 纯 JS 解码/缩放/合成/编码（jpeg-js + pngjs，不用 jimp）
     └── wmRender.js         # 水印文字渲染（opentype.js 展平轮廓 + 扫描线填充）
 
@@ -114,5 +116,6 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 上传照片报 `ERR_REQUIRE_ESM`（`decode-uri-component/index.js` 是 ES Module） | `unionOp/package.json` 的 `overrides` 把它钉到了 0.4+（ESM only），而 `minio@8 → query-string@7` 是 CommonJS，只能吃 0.2.x | 覆盖版本改成 `0.2.2`（仍是修复了 ReDoS 的版本），重新 `npm run deploy` |
 | 本地 `npm install` 报 `EBADENGINE` | 各函数 `package.json` 声明了 `"engines": { "node": ">=18 <19" }`，本地是 22 | 刻意的：提醒你已经离开目标运行时。部署时依赖在云端装，不受影响 |
 | 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger 两份都要） |
+| 按日期范围查出来永远是 0 条（榜单空白、关注流没内容、统计页本月新增为 0） | 库里日期字段是 `date` 类型，但查询值直接传 `new Date()` 或 ISO 字符串时，服务端按 `string` 比较，类型不匹配 → **静默返回 0 条，不报错** | 范围条件必须写成 MongoDB Extended JSON：`{ $gte: { $date: d.toISOString() } }`。用 `dateQuery.js`（云函数侧）或 `miniprogram/utils/dateQuery.js`（前端侧）的 `gt/gte/lt/lte`，不要手写 |
 
 部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

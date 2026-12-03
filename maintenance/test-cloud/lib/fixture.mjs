@@ -73,6 +73,16 @@ export function createFixture(client) {
 
   async function cleanup() {
     const removed = {}
+
+    // badge 记录挂在 catId 上，本身没有 __suite 标记，直接按标记删不掉。
+    // 先记下测试猫的 id，删完猫之后再清这些猫身上的徽章，
+    // 否则会在 badge_rank 里留下指向已删猫的孤儿记录（前端渲染会因此报错）。
+    let suiteCatIds = []
+    try {
+      const cats = await client.db.find('cat', { __suite: SUITE_TAG }, { limit: 200, projection: { _id: 1 } })
+      suiteCatIds = cats.map((c) => c._id)
+    } catch { /* 查不到就跳过徽章清理 */ }
+
     for (const collection of ['cat', 'photo', 'badge_def', 'comment', 'adoption', 'medical', 'vaccine', 'rating']) {
       try {
         removed[collection] = await client.db.remove(collection, { __suite: SUITE_TAG })
@@ -80,6 +90,15 @@ export function createFixture(client) {
         removed[collection] = 'ERR ' + (err && err.message)
       }
     }
+
+    if (suiteCatIds.length) {
+      try {
+        removed.badge = await client.db.remove('badge', { catId: { $in: suiteCatIds } })
+      } catch (err) {
+        removed.badge = 'ERR ' + (err && err.message)
+      }
+    }
+
     try {
       await client.db.remove('session', { openid: TEST_OPENID })
     } catch { /* session 可能已被清理 */ }

@@ -116,6 +116,33 @@ export async function run({ client, report, fixture }) {
   })
 
   // ── 榜单与守门 ─────────────────────────────────────────────
+  await report.check('photo_rank 有最新记录（本月无照片时也写空榜）', async () => {
+    const rows = await client.db.find('photo_rank', {}, { limit: 1, sort: { mdate: -1 } })
+    truthy(rows.length, 'photo_rank 一条记录都没有，前端连「更新时间」都拿不到')
+    const row = rows[0]
+    truthy(row.stat && typeof row.stat === 'object', 'stat 不是对象')
+    truthy(row.mdate, '缺少 mdate')
+    return `stat ${Object.keys(row.stat).length} 个用户`
+  })
+
+  await report.check('badge_rank 不引用已删除的猫', async () => {
+    const rows = await client.db.find('badge_rank', {}, { limit: 1, sort: { mdate: -1 } })
+    truthy(rows.length, 'badge_rank 没有记录')
+    const d90 = (rows[0].rankV2 || {})['90']
+    truthy(d90, 'rankV2 缺 90 天档')
+    const ids = Object.keys(d90.count || {}).slice(0, 10)
+    expect(ids.length > 0, '90 天档 count 榜为空')
+    const missing = []
+    for (const id of ids) {
+      const n = await client.db.count('cat', { _id: id })
+      if (!n) missing.push(id)
+    }
+    // 前端 badgeRank 组件会对每个 catId 取 catInfoMap[catId]._id，
+    // 猫已删但徽章还在时会抛 TypeError，整页渲染失败
+    expect(missing.length === 0, `榜单引用了已删除的猫：${missing.slice(0, 3).join(', ')}`)
+    return `抽查 ${ids.length} 个 catId`
+  })
+
   await report.check('榜单结果写入 rankDailyGate', async () => {
     const gate = await client.db.findOne('setting', { _id: 'rankDailyGate' })
     truthy(gate, 'setting:rankDailyGate 不存在')

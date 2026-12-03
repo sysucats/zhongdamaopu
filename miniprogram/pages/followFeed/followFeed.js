@@ -3,6 +3,7 @@ import {
   deepcopy,
   getDateWithDiffHours
 } from "../../utils/utils";
+import { gt } from "../../utils/dateQuery";
 import {
   fillUserInfo,
   getUser
@@ -258,7 +259,7 @@ Page({
     const latestPhotosQuery = await app.cloud.db.collection('photo').find({
       cat_id: { $in: followCats },
       verified: true,
-      create_date: { $gt: maxCreateDate },
+      create_date: gt(maxCreateDate),
     }, {
       sort: { create_date: -1 },
     })
@@ -268,7 +269,7 @@ Page({
       cat_id: { $in: followCats },
       deleted: { $ne: true },
       photo_id: { $exists: false },
-      create_date: { $gt: maxCreateDate },
+      create_date: gt(maxCreateDate),
     }, {
       sort: { create_date: -1 },
     })
@@ -447,13 +448,13 @@ Page({
     if (coll === 'photo') {
       whereField = {
         verified: true,
-        create_date: { $gt: maxCreateDate },
+        create_date: gt(maxCreateDate),
       }
     } else if (coll === 'comment') {
       whereField = {
         deleted: { $ne: true },
         needVerify: false,
-        create_date: { $gt: maxCreateDate },
+        create_date: gt(maxCreateDate),
       };
     }
 
@@ -1067,16 +1068,16 @@ Page({
 
       if (currentCatId) {
         // 查询指定猫的最新照片
-        photoQuery = app.cloud.db.collection('photo').find({ cat_id: currentCatId, verified: true, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        photoQuery = app.cloud.db.collection('photo').find({ cat_id: currentCatId, verified: true, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
 
         // 查询指定猫的最新评论
-        commentQuery = app.cloud.db.collection('comment').find({ cat_id: currentCatId, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        commentQuery = app.cloud.db.collection('comment').find({ cat_id: currentCatId, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
       } else {
         // 查询所有关注猫的最新照片
-        photoQuery = app.cloud.db.collection('photo').find({ cat_id: { $in: followCats }, verified: true, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        photoQuery = app.cloud.db.collection('photo').find({ cat_id: { $in: followCats }, verified: true, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
 
         // 查询所有关注猫的最新评论
-        commentQuery = app.cloud.db.collection('comment').find({ cat_id: { $in: followCats }, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        commentQuery = app.cloud.db.collection('comment').find({ cat_id: { $in: followCats }, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
       }
 
       // 并行执行查询

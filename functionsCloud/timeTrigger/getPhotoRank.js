@@ -1,14 +1,17 @@
+const { gt, lt } = require('./dateQuery.js');
+
 module.exports = async (ctx) => {
   const MAX_LIMIT = 100;
   const today = new Date();
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+  // 北京时间当月 1 号 0 点。云端 TZ 是 UTC，直接 new Date(y, m, 1) 得到的是 UTC 月初，
+  // 会让每月 1 号 0-8 点（北京时间）拍的照片被算进上个月的榜。
+  const bj = new Date(today.getTime() + 8 * 3600 * 1000);
+  const firstDay = new Date(Date.UTC(bj.getUTCFullYear(), bj.getUTCMonth(), 1) - 8 * 3600 * 1000);
 
   const {
     result: countResult
   } = await ctx.cloud.db.collection('photo').count({
-    mdate: {
-      $gt: firstDay
-    },
+    mdate: gt(firstDay),
     verified: true
   });
 
@@ -26,9 +29,7 @@ module.exports = async (ctx) => {
   for (let i = 0; i < batchTimes; i++) {
     photosPromises.push(
       ctx.cloud.db.collection('photo').find({
-        mdate: {
-          $gt: firstDay
-        },
+        mdate: gt(firstDay),
         verified: true
       }, {
         ...queryOptions,
@@ -39,15 +40,23 @@ module.exports = async (ctx) => {
   }
 
   const all_promise = await Promise.all(photosPromises);
+  const all_photos = all_promise.flat();
 
-  if (!all_promise.length) {
+  if (!all_photos.length) {
+    // 本月还没有已审核照片：仍然写一条空榜。
+    // 原先这里直接 return，一条记录都不写，前端读 photo_rank 拿到空数组，
+    // 连「更新时间」都显示不出来，看起来就像定时任务没跑过。
+    await ctx.cloud.db.collection('photo_rank').insertOne({
+      stat: {},
+      mdate: today
+    });
+    await removeOld();
     return {
       all_photos: [],
       stat: {}
     };
   }
 
-  const all_photos = all_promise.flat();
   const stat = getStat(all_photos);
 
   await ctx.cloud.db.collection('photo_rank').insertOne({
@@ -81,9 +90,7 @@ module.exports = async (ctx) => {
     weekAgo.setDate(weekAgo.getDate() - 7);
 
     await ctx.cloud.db.collection('photo_rank').deleteMany({
-      mdate: {
-        $lt: weekAgo
-      }
+      mdate: lt(weekAgo)
     });
   }
 }

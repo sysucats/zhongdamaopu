@@ -1,3 +1,5 @@
+const { gte } = require('./dateQuery.js');
+
 module.exports = async function (ctx) {
   const db = ctx.cloud.db;
 
@@ -328,11 +330,11 @@ function calculateTNRIndex(allCats, sterilizedCats, monthStart) {
 async function getMonthData(db, monthStart) {
   // 定义事件类型和对应字段
   const eventTypes = [
-    { type: '新猫', time_field: 'create_time', condition: { create_time: { $gte: monthStart }, deleted: { $ne: 1 } } },
-    { type: '绝育', time_field: 'sterilized_time', condition: { sterilized: true, sterilized_time: { $gte: monthStart }, deleted: { $ne: 1 } } },
-    { type: '领养', time_field: 'adopt_time', condition: { adopt: 1, adopt_time: { $gte: monthStart }, deleted: { $ne: 1 } } },
-    { type: '失踪', time_field: 'missing_time', condition: { missing: true, missing_time: { $gte: monthStart }, deleted: { $ne: 1 } } },
-    { type: '喵星', time_field: 'deceased_time', condition: { to_star: true, deceased_time: { $gte: monthStart }, deleted: { $ne: 1 } } }
+    { type: '新猫', time_field: 'create_time', condition: { create_time: gte(monthStart), deleted: { $ne: 1 } } },
+    { type: '绝育', time_field: 'sterilized_time', condition: { sterilized: true, sterilized_time: gte(monthStart), deleted: { $ne: 1 } } },
+    { type: '领养', time_field: 'adopt_time', condition: { adopt: 1, adopt_time: gte(monthStart), deleted: { $ne: 1 } } },
+    { type: '失踪', time_field: 'missing_time', condition: { missing: true, missing_time: gte(monthStart), deleted: { $ne: 1 } } },
+    { type: '喵星', time_field: 'deceased_time', condition: { to_star: true, deceased_time: gte(monthStart), deleted: { $ne: 1 } } }
   ];
   
   // 获取每种事件类型的统计和详细数据

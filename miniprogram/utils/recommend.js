@@ -2,6 +2,7 @@
 // 纯前端实现：数据全部来自 cat / comment 集合现成字段，不依赖云函数。
 // 打分维度：新照片(mphoto) / 新猫(create_time) / 人气(popularity+照片数) / 便利贴(comment 计数) / 亲和(同校区、关系猫)
 import { getAvatar } from "./cat";
+import { gte } from "./dateQuery";
 
 const app = getApp();
 
@@ -75,13 +76,13 @@ async function fetchPool() {
   const activeSince = new Date(Date.now() - DORMANT_DAYS * DAY);
 
   const [created, photographed, popular, star] = await Promise.all([
-    db.find({ ...base, create_time: { $gte: newSince } }, {
+    db.find({ ...base, create_time: gte(newSince) }, {
       sort: { create_time: -1 }, projection: PROJECTION, limit: 24,
     }),
-    db.find({ ...base, mphoto: { $gte: freshSince } }, {
+    db.find({ ...base, mphoto: gte(freshSince) }, {
       sort: { mphoto: -1 }, projection: PROJECTION, limit: 24,
     }),
-    db.find({ ...base, mphoto: { $gte: activeSince } }, {
+    db.find({ ...base, mphoto: gte(activeSince) }, {
       sort: { popularity: -1 }, projection: PROJECTION, limit: 24,
     }),
     // to_star 历史上存过 0/1，也可能有布尔值，两种都收

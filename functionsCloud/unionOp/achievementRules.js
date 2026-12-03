@@ -46,7 +46,7 @@ function recordCounter(collection, baseQuery, catField) {
   return async (db, openid, rule) => {
     const query = { ...baseQuery(openid) };
     const range = windowRange(rule.window);
-    if (range) query.create_date = { $gte: range.start, $lt: range.end };
+    if (range) query.create_date = { $gte: { $date: range.start.toISOString() }, $lt: { $date: range.end.toISOString() } };
     if (rule.filter?.catId) query[catField] = rule.filter.catId;
     if (!rule.agg) return (await db.collection(collection).count(query)).result || 0;
     const field = rule.agg === 'days' ? 'create_date' : catField;

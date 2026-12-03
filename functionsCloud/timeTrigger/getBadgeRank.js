@@ -1,3 +1,5 @@
+const { gte, lt } = require('./dateQuery.js');
+
 module.exports = async (ctx) => {
   let rank = await getRank();
   // 写入数据库
@@ -68,9 +70,7 @@ module.exports = async (ctx) => {
         catId: {
           $ne: null
         },
-        givenTime: {
-          $gte: getNDaysAgo(nDaysAgo)
-        }
+        givenTime: gte(getNDaysAgo(nDaysAgo))
       } :
       {
         catId: {
@@ -131,9 +131,7 @@ module.exports = async (ctx) => {
         catId: {
           $ne: null
         },
-        givenTime: {
-          $gte: getNDaysAgo(nDaysAgo)
-        }
+        givenTime: gte(getNDaysAgo(nDaysAgo))
       } :
       {
         catId: {
@@ -217,9 +215,7 @@ module.exports = async (ctx) => {
   // 工具函数保持不变
   async function removeOld() {
     await ctx.cloud.db.collection('badge_rank').deleteMany({
-      mdate: {
-        $lt: getNDaysAgo(1)
-      }
+      mdate: lt(getNDaysAgo(1))
     });
   }
 

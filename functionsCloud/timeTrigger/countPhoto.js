@@ -8,6 +8,8 @@
 //   2. 按批 $group 聚合，一次拿到整批猫的计数（与原两次 count 条件严格一致）；
 //   3. 并发回写，回写时记录 photo_count_at，避免同一变更被反复重算。
 // photo_count_at 是计数水位（不可由其他字段推导），不是业务数据。
+const { gte } = require('./dateQuery.js');
+
 const LOOKBACK_MS = 60 * 60 * 1000;
 const MAX_CATS = 200;          // 单轮最多处理多少只，剩余留给下一轮
 const IDS_PER_AGG = 200;       // 单次聚合的 cat_id 数量
@@ -19,7 +21,7 @@ module.exports = async (ctx) => {
   const query = {
     $or: [
       { photo_count_best: { $exists: false } },
-      { mphoto: { $gte: since } },
+      { mphoto: gte(since) },
     ],
     deleted: { $ne: 1 },
   };
