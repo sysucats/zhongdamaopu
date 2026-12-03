@@ -47,6 +47,9 @@ functionsCloud/
 │   ├── dateQuery.js        # 日期范围条件的正确写法（date 字段必须用 {$date}）
 │   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
 │   └── seedData.js         # 由 deploy.mjs 生成，勿手改
+├── migrate/               # 数据导入专用函数（迁移期间临时部署，导完删除）
+│   ├── index.js           # 批量写入 / 清空 / 统计，靠 secret.js 开关
+│   └── secret.js          # 由 maintenance/migrate/run.mjs 生成，.gitignore 忽略
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
     ├── photoProcess.js     # 照片压缩 + 水印 + 上传回写
     ├── dateQuery.js        # 同上（两个函数各自打包，各存一份）
@@ -61,6 +64,7 @@ maintenance/scripts/
 ├── preview.mjs             # npm run preview：出预览二维码
 └── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
 
+maintenance/migrate/        # 数据导入：dump → ndjson → 云端（用法见该目录 README）
 maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见该目录 README）
 ```
 
@@ -86,6 +90,9 @@ maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见�
 前端只读代理（`dbOp`）另有白名单，只放行其中 16 个集合，`session`、`cache`、
 `medical`、`vaccine` 等一律拒绝——这是刻意设计的，改白名单请先看
 `functionsCloud/unionOp/dbOp.js` 顶部的安全约束。
+
+`app_secret` 是 EMAS 时代把密钥存在库里的遗留集合，迁移到支付宝云后改为读环境变量，
+代码里已无引用，导入时直接跳过并清空（见 `maintenance/migrate/schema.mjs`）。
 
 全库只有 `photo` 集合有索引（三条），建法见部署 skill 的第 14 步：索引不会自动生成，
 SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明显变慢。

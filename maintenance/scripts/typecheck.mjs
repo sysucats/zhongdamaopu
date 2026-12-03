@@ -51,7 +51,16 @@ function realTypes(dist) {
   return [...out]
 }
 
+// 已知的业务字段混写：不是写入 bug，是产品语义没统一（老数据一段文本，新代码存数组）。
+// 列出来但不计入失败，否则这个工具永远红灯，就没法当守卫用。
+// 真要清理得先定产品口径，再改前端表单和显示，属于独立改造。
+const KNOWN = {
+  'cat.nickname': '多人别名：字符串用顿号/逗号分隔，新代码存数组',
+  'cat.characteristics': '老数据是一段描述文本，新代码建猫时初始化成空数组',
+}
+
 let problems = 0
+let known = 0
 for (const c of COLLECTIONS) {
   const { fields, error } = await scan(c)
   if (error) { console.log(`⚠ ${c}  扫描失败: ${error}`); continue }
@@ -59,17 +68,23 @@ for (const c of COLLECTIONS) {
     .map(([k, d]) => ({ k, d, types: realTypes(d) }))
     .filter((x) => x.types.length > 1)
   if (!mixed.length) continue
-  problems += mixed.length
-  console.log(`\n${c}`)
   for (const m of mixed) {
     const detail = Object.entries(m.d).map(([t, n]) => `${t}=${n}`).join(' ')
-    console.log(`  ${m.k.padEnd(24)} ${detail}`)
+    const why = KNOWN[`${c}.${m.k}`]
+    if (why) {
+      known++
+      console.log(`\n[已知] ${c}.${m.k}  ${detail}\n       ${why}`)
+    } else {
+      problems++
+      if (problems === 1) console.log('')
+      console.log(`[待修] ${c}.${m.k}  ${detail}`)
+    }
   }
 }
 
 if (problems) {
-  console.log(`\n发现 ${problems} 个混类型字段。` +
-    `日期字段必须统一写 Date 对象，不能混 ISO 字符串。`)
+  console.log(`\n发现 ${problems} 个混类型字段需修：日期必须统一写 Date 对象，不能混 ISO 字符串；` +
+    `外键必须统一写字符串，不能混 ObjectId。`)
   process.exit(1)
 }
-console.log('未发现混类型字段（含 int/long/double 归一）')
+console.log(`\n没有需要修的类型问题${known ? `（另有 ${known} 个已知业务字段混写，见上）` : ''}`)

@@ -41,6 +41,20 @@
 				"*.zip",
 				"*.md"
 			]
+		},
+		{
+			"name": "migrate",
+			"path": "./functionsCloud/migrate",
+			"main": "index.main",
+			"memory": 1024,
+			"timeout": 60,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			],
+			"runtime": "Nodejs18"
 		}
 	]
 }
