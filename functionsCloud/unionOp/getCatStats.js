@@ -18,8 +18,11 @@ module.exports = async function (ctx) {
   }
 
   // 当前时间和本月开始时间
+  // 云端容器 TZ 是 UTC，直接 new Date(y, m, 1) 拿到的是 UTC 月初（= 北京 8:00），
+  // 每月 1 号 0-8 点（北京时间）的新增/绝育/领养会漏出「本月」。这里按北京时间取月初。
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const bjNow = new Date(now.getTime() + 8 * 3600 * 1000);
+  const monthStart = new Date(Date.UTC(bjNow.getUTCFullYear(), bjNow.getUTCMonth(), 1) - 8 * 3600 * 1000).toISOString();
 
   // 查询条件
   const currentCatsQf = { 
@@ -404,7 +407,9 @@ function formatDate(dateStr) {
   if (diffMins < 60) return `${diffMins}分钟前`;
   if (diffHours < 24) return `${diffHours}小时前`;
   if (diffDays < 7) return `${diffDays}天前`;
-  return `${(date.getMonth() + 1)}月${date.getDate()}日`;
+  // 云端 TZ 是 UTC，直接取 getMonth/getDate 会让北京时间 0-8 点的事件显示成前一天
+  const bj = new Date(date.getTime() + 8 * 3600 * 1000);
+  return `${(bj.getUTCMonth() + 1)}月${bj.getUTCDate()}日`;
 }
 
 // 调试

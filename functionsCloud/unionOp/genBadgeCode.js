@@ -107,17 +107,17 @@ module.exports = async (ctx) => {
   }
 
   function formatDate(date) {
-    const year = date.getFullYear();
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
-    const day = date.getDate().toString().padStart(2, '0');
+    // 云端 TZ 是 UTC，直接取分量会让北京时间 0-8 点生成的码取到前一天
+    const bj = new Date(new Date(date).getTime() + 8 * 3600 * 1000);
+    const year = bj.getUTCFullYear();
+    const month = (bj.getUTCMonth() + 1).toString().padStart(2, '0');
+    const day = bj.getUTCDate().toString().padStart(2, '0');
     return `${year}${month}${day}`;
   }
 
   function getNthDayLastSecond(currentDate, n) {
-    let targetDate = new Date(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), currentDate.getUTCDate() + n + 1);
-    // UTC转+8区
-    targetDate = new Date(targetDate.getTime() - 1 - 8 * 60 * 60 * 1000);
-
-    return targetDate;
+    // 用 Date.UTC 显式构造，避免依赖容器本地时区（原来 new Date(y,m,d) 只在 TZ=UTC 时才对）
+    // 目标：北京时间第 n 天 23:59:59.999
+    return new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), currentDate.getUTCDate() + n + 1) - 1 - 8 * 3600 * 1000);
   }
 }

@@ -117,5 +117,7 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 本地 `npm install` 报 `EBADENGINE` | 各函数 `package.json` 声明了 `"engines": { "node": ">=18 <19" }`，本地是 22 | 刻意的：提醒你已经离开目标运行时。部署时依赖在云端装，不受影响 |
 | 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger 两份都要） |
 | 按日期范围查出来永远是 0 条（榜单空白、关注流没内容、统计页本月新增为 0） | 库里日期字段是 `date` 类型，但查询值直接传 `new Date()` 或 ISO 字符串时，服务端按 `string` 比较，类型不匹配 → **静默返回 0 条，不报错** | 范围条件必须写成 MongoDB Extended JSON：`{ $gte: { $date: d.toISOString() } }`。用 `dateQuery.js`（云函数侧）或 `miniprogram/utils/dateQuery.js`（前端侧）的 `gt/gte/lt/lte`，不要手写 |
+| 「本月」数据每月 1 号前 8 小时对不上、事件日期显示早一天 | 云端容器 **TZ = UTC**，`new Date(y, m, 1)` / `getMonth()` / `getDate()` 取到的都是 UTC 分量 | 需要北京时间的地方先 `+8h` 再取 UTC 分量，或 `new Date(Date.UTC(...) - 8h)`。参考 `getPhotoRank.js` 的 `firstDay`、`timeTrigger/index.js` 的 `beijingToday()` |
+| 按日期字段排序，新旧记录顺序错乱 | 同一字段历史数据是 string、新写入是 date（如 `badge.acquireTime`），BSON 类型排序会按类型分组而不是按时间 | 常见场景下 date 降序恰好在前（碰巧对），但不要依赖；新代码写入统一用 `new Date()`，历史混写字段不要用来排序 |
 
 部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

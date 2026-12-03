@@ -43,7 +43,8 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.16'
+// v1.17 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条）
+const FUNCTION_VERSION = 'v1.17'
 
 const actionMap = {
     curdOp: curdOpHandler,
