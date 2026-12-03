@@ -49,14 +49,18 @@
 ## 资料整理
 |资料名|类型|链接|
 |:----:|:----:|:----:|
-|猫谱-部署文档|文档|[本仓库 maintenance/DEPLOY-ALIPAY-CLOUD.md](./maintenance/DEPLOY-ALIPAY-CLOUD.md)|
+|猫谱-部署 skill|智能体技能|[mp-deploy-skill](https://github.com/sysucats/mp-deploy-skill)（部署步骤都在这里）|
+|猫谱-部署入口|文档|[maintenance/DEPLOY-ALIPAY-CLOUD.md](./maintenance/DEPLOY-ALIPAY-CLOUD.md)|
+|猫谱-架构与开发须知|文档|[maintenance/ARCHITECTURE.md](./maintenance/ARCHITECTURE.md)|
 |猫谱-管理员手册|文档|https://docs.qq.com/doc/DSEl0aENOSEx5cmtE|
 
 # :scroll:部署
 
 :smirk_cat:*无需从零开始，只要一些耐心。*
 
-完整步骤见 [支付宝云部署指南](./maintenance/DEPLOY-ALIPAY-CLOUD.md)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。
+部署步骤看 [猫谱部署 skill](https://github.com/sysucats/mp-deploy-skill)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。装了 skill 之后说一句「开始部署猫谱」，由智能体带着一步步走完；不想装智能体，直接读 skill 里的 markdown 也够。
+
+不熟悉这套代码的话，先看 [架构与开发须知](./maintenance/ARCHITECTURE.md)（分层、代码地图、已知限制），再看 [部署入口](./maintenance/DEPLOY-ALIPAY-CLOUD.md)。
 
 费用量级：后端每月 5 元左右，COS 存照片 5 元左右。
 
@@ -66,7 +70,8 @@
 |---|---|
 | `miniprogram/` | 小程序前端，在微信开发者工具里打开的就是它 |
 | `functionsCloud/` | 云函数源码，业务接口与定时任务 |
-| `maintenance/` | 部署指南、建库初始数据、云端构建脚本 |
+| `maintenance/` | 部署入口、架构说明、建库初始数据、云端构建脚本 |
+| `maintenance/mp-deploy-skill/` | 部署 skill 的本地克隆，独立仓库，不随主仓库提交 |
 | `badgeAssets/` | 徽章素材源文件 |
 | `readme/` | README 里用到的图片 |
 | `wb_code/` | 开发与迁移用的本地脚本，不入库 |

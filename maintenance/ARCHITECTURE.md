@@ -1,0 +1,109 @@
+# 架构与开发须知
+
+> 部署步骤不在这里，见 [支付宝云部署指南](./DEPLOY-ALIPAY-CLOUD.md)。
+> 本文只讲三件事：系统怎么分层、代码在哪、哪些地方不能顺手改。
+
+## 1. 架构
+
+| 层 | 实现 | 说明 |
+|---|---|---|
+| 小程序端 | `@alipay/faas-web-sdk`，`runtime: 'WEICHAT_MINI'` | 微信小程序只能用 Web SDK（AK/SK 签名）访问支付宝云 |
+| 前端 → 数据库 | 云函数 `unionOp` 的 `dbOp` 动作 | **Web SDK 没有数据库能力**，前端所有 db 查询走云函数中转 |
+| 前端 → 业务 | 云函数 `unionOp` 的各个 action | 30+ 个业务 action |
+| 云函数底层 | `@alipay/faas-server-sdk` | 由 `functionsCloud/*/_adapter.js` 包装成统一的 `ctx.cloud` |
+| 用户身份 | 自建登录态 | `wx.login` → `jscode2session` → 自签 token 存 `session` 集合（7 天） |
+| 照片存储 | 腾讯云 COS | 云函数签发 STS 临时凭证给前端 |
+
+三个必须知道的事实：
+
+1. **前端不能直连数据库**。Web SDK 只提供 `callFunction` 和文件存储，
+   前端 145 处 `db.collection(...).find()` 由 `miniprogram/utils/cloud/db.js`
+   合并成一批发给云函数 `dbOp`。
+2. **`dbOp` 是只读代理**，有集合白名单、条数上限（单次 100，最多 1000，一批最多 20 个查询），
+   并禁用 `$out/$merge/$where/$function` 等阶段。它不是通用数据库通道。
+3. **身份是自己签发的**，不是平台给的。所以第一次进小程序会多一次 `wx.login` + 换 token 的
+   往返，之后走本地缓存。
+
+## 2. 代码地图
+
+```
+miniprogram/
+├── appSecret.js            # 环境参数（.gitignore，需自己创建）
+├── appSecret.demo.js       # 上面那个文件的模板
+├── config.js               # 业务配置 + 引用 appSecret
+└── utils/cloud/
+    ├── index.js            # 造出 app.cloud（function / db / file / user）
+    ├── auth.js             # 登录态：wx.login → token → storage 缓存
+    └── db.js               # db 只读代理，合批后调云函数 dbOp
+
+functionsCloud/
+├── unionOp/                # 业务函数（含 login、dbOp、38 个业务 handler）
+│   ├── index.js            # exports.main 入口 + 鉴权闸门
+│   ├── _adapter.js         # 平台 SDK → ctx.cloud 适配层
+│   ├── config.js           # 读环境变量（MP_* / OSS_*）
+│   ├── cache.js            # 跨实例缓存（access_token、COS 临时凭证）
+│   ├── auth.js             # 登录态签发与解析
+│   ├── dbOp.js             # 前端只读代理
+│   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
+│   └── seedData.js         # 由 deploy.mjs 生成，勿手改
+└── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
+
+maintenance/scripts/
+├── deploy.mjs              # npm run deploy：部署两个函数 + 灌初始数据
+├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
+├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
+├── preview.mjs             # npm run preview：出预览二维码
+└── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
+```
+
+## 3. 集合清单
+
+**集合不需要手工创建**：往一个不存在的集合写入时，支付宝云会自动建集合（实测通过）。
+初始数据也不用手工导，`npm run deploy` 会顺手灌进 `science`（11 条科普问答）和
+`setting`（5 条后台配置）。
+
+| 集合 | 用途 |
+|---|---|
+| `session` | 登录态 token（**必需**，由云函数写入） |
+| `cache` | 短期缓存（access_token、COS 临时凭证，**必需**，由云函数写入） |
+| `cat` | 猫猫档案 |
+| `photo` / `photo_rank` | 照片 / 拍照榜 |
+| `user` / `rating` / `comment` / `inter` | 用户、评分、留言、互动 |
+| `badge` / `badge_def` / `badge_rank` / `badge_code` | 徽章体系 |
+| `achievement` / `achievement_def` / `achievement_material` | 成就体系 |
+| `adoption` / `medical` / `vaccine` | 领养、医疗、疫苗 |
+| `news` / `science` / `feedback` / `reward` | 公告、科普、反馈、赞赏 |
+| `setting` | 业务配置（关联规则、疫苗类型、榜单闸门等） |
+
+前端只读代理（`dbOp`）另有白名单，只放行其中 16 个集合，`session`、`cache`、
+`medical`、`vaccine` 等一律拒绝——这是刻意设计的，改白名单请先看
+`functionsCloud/unionOp/dbOp.js` 顶部的安全约束。
+
+全库只有 `photo` 集合有索引（三条），建法见部署 skill 的第 14 步：索引不会自动生成，
+SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明显变慢。
+
+## 4. 已知限制
+
+| 限制 | 说明 | 影响 |
+|---|---|---|
+| 前端无数据库直连 | Web SDK 只支持 `callFunction` 和文件存储 | 新增前端查询要经 `dbOp` 白名单，或加 action |
+| `dbOp` 只读 | 刻意不提供写操作 | 前端新增写需求必须走后端 action，不能直连 |
+| 一批最多 20 个查询 | `db.js` 合批上限 | 一屏超过 20 个查询会拆成多批 |
+| 单次查询最多 1000 条 | 适配层 `MAX_LIMIT` | 超过要分页 |
+| 默认超时 5 秒 | `utils/cloud/index.js` 的 `DEFAULT_TIMEOUT` | 长任务（如识猫推理）要用 `app.cloud.transport.setTimeout(30000)` 临时调大 |
+| `update` 无 upsert | 支付宝云 `update` 不支持 upsert | 适配层在 `findOneAndUpdate` 里手工兜底；其它 upsert 场景要自己先查后写 |
+| 更新操作符有限 | `$set/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
+| 识猫函数不在本仓库 | 依赖独立的图像识别函数 | 不部署则识猫页不可用 |
+| 版本号会过期 | `functionsCloud/*/index.js` 的 `FUNCTION_VERSION` 才是准的 | 不要拿文档里的数字当验收标准 |
+
+## 5. 开发时容易踩的坑
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 所有需要登录的接口都返回 `needLogin` | 环境变量没配，或 AppSecret 不对 | 补齐 `MP_APPID`/`MP_SECRET`，看云函数日志里 `jscode2session` 的 `errcode` |
+| 请求报鉴权失败 / 401 / 403 | AK/SK 错误、被轮换，或 `appId` 不被接受 | 核对 AK/SK；`appId` 填微信小程序 AppID，若仍失败可尝试去掉该字段 |
+| 首页首屏偶发空白 | 首屏查询早于登录完成 | 设计如此（`dbOp` 放行匿名只读），若持续空白查 `dbOp` 日志 |
+| 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否连了正确的环境；手动在控制台建一次也可绕过 |
+| 改了 `dbOp` 白名单结果没生效 | 函数没重新部署 | `npm run deploy`，再用自检页确认版本号变了 |
+
+部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

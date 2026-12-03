@@ -1,6 +1,6 @@
 {
 	"version": "1.0",
-	"env": "你的环境名称",
+	"env": "maopu",
 	"functionRoot": "./functionsCloud",
 	"functions": [
 		{

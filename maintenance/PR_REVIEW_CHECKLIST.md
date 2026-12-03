@@ -190,6 +190,17 @@ Node API 关键参数（脚本里就是传这些）：
 | `scene` | 否 | 场景值，默认 1011 |
 | `onProgressUpdate` | 否 | 进度回调 |
 
+**上传开发版（等价开发者工具「上传」）**：日常 review 用 preview 就够；只有确实要把这一版交出去（测试、送审）才上传。
+
+```bash
+npm run upload                                   # 版本号取 config.js 的 app_version，备注取 release-notes-v<版本>.md 的标题
+npm run upload -- 1.20.7 "改动说明"               # 显式指定版本号与备注
+```
+
+- 与开发者工具口径一致：`setting.useProjectConfig`（含 `minified: true`），手动 `minify:false` 会因源码超 2MB 被拒
+- 上传 ≠ 上线：后台「版本管理 → 开发版本 → 提交审核 → 发布」仍要人工点
+- 后台「开发设置 → 小程序代码上传 → IP 白名单」要放行本机公网 IP，否则报 `80082`
+
 **判定标准**：
 - [ ] `preview` 编译通过、无报错（报错 = 直接阻塞合并，不看代码质量了）
 - [ ] 生成 `preview-qrcode.png` 并扫码进真机：目标页面无白屏、无样式错乱、无接口报错
@@ -197,6 +208,7 @@ Node API 关键参数（脚本里就是传这些）：
 - [ ] 私钥不入库：`private.*.key` 已在 `.gitignore`，CI 环境用 `MP_PRIVATE_KEY_PATH` 注入
 - [ ] 改动依赖或 `app.json` 后必须重新 preview，确认包体积与分包加载正常
 - [ ] `preview-qrcode.png` 属临时产物，不提交
+- [ ] 需要上传时：版本号与 `config.js` 的 `app_version` 一致，`release-notes-v<版本>.md` 已更新，备注写清本次改动
 
 ## 10. 通用收尾
 
