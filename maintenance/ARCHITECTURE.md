@@ -105,5 +105,6 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 首页首屏偶发空白 | 首屏查询早于登录完成 | 设计如此（`dbOp` 放行匿名只读），若持续空白查 `dbOp` 日志 |
 | 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否连了正确的环境；手动在控制台建一次也可绕过 |
 | 改了 `dbOp` 白名单结果没生效 | 函数没重新部署 | `npm run deploy`，再用自检页确认版本号变了 |
+| 上传照片报 `ERR_REQUIRE_ESM`（`decode-uri-component/index.js` 是 ES Module） | `unionOp/package.json` 的 `overrides` 把它钉到了 0.4+（ESM only），而 `minio@8 → query-string@7` 是 CommonJS，只能吃 0.2.x | 覆盖版本改成 `0.2.2`（仍是修复了 ReDoS 的版本），重新 `npm run deploy` |
 
 部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

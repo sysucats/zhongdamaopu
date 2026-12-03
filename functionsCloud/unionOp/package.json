@@ -11,7 +11,7 @@
   },
   "overrides": {
     "query-string": {
-      "decode-uri-component": "0.5.1"
+      "decode-uri-component": "0.2.2"
     }
   }
 }
