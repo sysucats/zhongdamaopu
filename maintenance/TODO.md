@@ -10,13 +10,13 @@
 
 - [ ] **rank 缓存表**（暂缓，暂不修）：`photo_rank` / `badge_rank` 由定时任务整表删重建（`getPhotoRank.js`、`getBadgeRank.js`），属可计算数据。暂不动的理由：每天 0 点才跑一次，不是 countPhoto 那种 12 倍放大；且读取端是 `photoRank` / `badgeRank` 组件，改读时计算要把排序+分页搬到客户端。等榜单数据量或刷新频率上来再处理。
 
-- [ ] **photoProcess 与 countPhoto / rank 任务共享同一个函数超时**：`timeTrigger/index.js:43` 用 `Promise.all` 并发跑三个 handler，photoProcess 自己的预算是 `TOTAL_BUDGET_MS = 60000`、按自身 `baseTime` 计，但三个任务实际共享同一次调用的执行时长上限。rank 整表重建那天（0 点后第一次触发）风险最高，可能整体被强杀、留下半完成的榜单。建议 photoProcess 预算下调（如 45s）或 rank 任务错峰。
+- [x] **photoProcess 与 countPhoto / rank 任务共享同一个函数超时**：`timeTrigger/index.js:43` 用 `Promise.all` 并发跑三个 handler，photoProcess 自己的预算原为 `TOTAL_BUDGET_MS = 60000`（现 45000）、按自身 `baseTime` 计，但三个任务实际共享同一次调用的执行时长上限。rank 整表重建那天（0 点后第一次触发）风险最高，可能整体被强杀、留下半完成的榜单。已把 `TOTAL_BUDGET_MS` 下调到 45000、`REMAINING_THRESHOLD_MS` 10000，四个任务并发也不再顶到 60s 硬上限。
 
 - [ ] **弹窗/遮罩类组件 5 个平行实现**：`popup`(73 行)、`newsModal`(122)、`badgeModal`(78)、`mask`(29)、`profilePrompt`(12) 各自维护遮罩+弹出逻辑，未收敛到统一 popup。需人工确认功能差异后决定是否合并（checklist §5）。
 
 ## 低优先级
 
-- [ ] **云函数运行时依赖漏洞（dependabot，评估后暂缓）**：均为传递依赖引入，自身声明的 `form-data ^4.0.6` 无问题。① unionOp：form-data 3.0.4（high，tencentcloud-sdk 嵌套，修复版 3.0.5 兼容可升）、qs 6.16.0（medium，`npm update qs` 即可）、stream-json 1.9.1（medium，minio 锁定 ^1.8.0 升不动）、uuid 9.0.1（medium，tencentcloud-sdk 嵌套，修复版 11.1.1 跨大版本）；② timeTrigger：zod 3.25.76（high，jimp 全家桶引入，修复版 4.6.6 为 zod 4 大改版，override 会破坏 jimp，需先评估 CVE 实际攻击面）。
+- [ ] **云函数运行时依赖漏洞（dependabot，评估后暂缓）**：均为传递依赖引入，自身声明的 `form-data ^4.0.6` 无问题。① unionOp：form-data 3.0.4（high，tencentcloud-sdk 嵌套，修复版 3.0.5 兼容可升）、qs 6.16.0（medium，`npm update qs` 即可）、stream-json 1.9.1（medium，minio 锁定 ^1.8.0 升不动）、uuid 9.0.1（medium，tencentcloud-sdk 嵌套，修复版 11.1.1 跨大版本）；② timeTrigger：已随 jimp 移除而消失（照片管线改用 jpeg-js + pngjs，`package-lock.json` 里不再有 zod）。
 
 - [ ] **开发链依赖漏洞约 25 条（dependabot，暂缓）**：lodash、minimatch、tmp、protobufjs、@babel、json5、tough-cookie、phin、fast-xml-parser、request、flatted 等，全在 devDependencies / 构建链，不进小程序包与云函数运行时，实际风险低。批量合并 dependabot PR 即可清掉大部分。
 

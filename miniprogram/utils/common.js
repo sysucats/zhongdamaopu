@@ -60,9 +60,15 @@ async function uploadFile(options) {
     unionAction: 'getURL'
   })).result
 
-  const formData = data.formData;
-  const postURL = data.postURL;
+  // 云函数缺 fileName 时返回 { ok:false, errMsg } 而不是抛异常，
+  // 不校验的话下面 data.formData 是 undefined，wx.uploadFile 只会报参数错误，排查无门
+  const formData = data && data.formData;
+  const postURL = data && data.postURL;
   return new Promise((resolve, reject) => {
+    if (!postURL || !formData) {
+      reject({ errMsg: 'getURL 失败: ' + ((data && data.errMsg) || '返回为空') });
+      return;
+    }
     wx.uploadFile({
       url: postURL,
       filePath: filePath,
