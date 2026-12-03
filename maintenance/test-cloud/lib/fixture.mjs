@@ -99,6 +99,23 @@ export function createFixture(client) {
       }
     }
 
+    // 这几类记录带的是测试 openid 而不是 __suite 标记，按标记删不掉。
+    // 不补的话跑一轮测试生产库就多几条：测试用户、他触发的成就、
+    // 他生成的兑换码、他提交的领养申请。
+    for (const [collection, filter] of [
+      ['user', { openid: TEST_OPENID }],
+      ['achievement', { openid: TEST_OPENID }],
+      ['badge_code', { genOpenid: TEST_OPENID }],
+      ['adoption', { applicant_openid: TEST_OPENID }],
+    ]) {
+      try {
+        const n = await client.db.remove(collection, filter)
+        if (n) removed[collection] = (removed[collection] || 0) + n
+      } catch (err) {
+        removed[collection] = 'ERR ' + (err && err.message)
+      }
+    }
+
     try {
       await client.db.remove('session', { openid: TEST_OPENID })
     } catch { /* session 可能已被清理 */ }
