@@ -46,13 +46,13 @@ functionsCloud/
 │   ├── dbOp.js             # 前端只读代理
 │   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
 │   └── seedData.js         # 由 deploy.mjs 生成，勿手改
-├── watermark/              # 把一行文字渲染成透明底白字 PNG（照片水印用）
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
     ├── photoProcess.js     # 照片压缩 + 水印 + 上传回写
-    └── imageOps.js         # 纯 JS 解码/缩放/合成/编码（jpeg-js + pngjs，不用 jimp）
+    ├── imageOps.js         # 纯 JS 解码/缩放/合成/编码（jpeg-js + pngjs，不用 jimp）
+    └── wmRender.js         # 水印文字渲染（opentype.js 展平轮廓 + 扫描线填充）
 
 maintenance/scripts/
-├── deploy.mjs              # npm run deploy：部署 unionOp / watermark / timeTrigger + 灌初始数据
+├── deploy.mjs              # npm run deploy：部署 unionOp / timeTrigger + 灌初始数据
 ├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
 ├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
 ├── preview.mjs             # npm run preview：出预览二维码
@@ -113,6 +113,6 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 改了 `dbOp` 白名单结果没生效 | 函数没重新部署 | `npm run deploy`，再用自检页确认版本号变了 |
 | 上传照片报 `ERR_REQUIRE_ESM`（`decode-uri-component/index.js` 是 ES Module） | `unionOp/package.json` 的 `overrides` 把它钉到了 0.4+（ESM only），而 `minio@8 → query-string@7` 是 CommonJS，只能吃 0.2.x | 覆盖版本改成 `0.2.2`（仍是修复了 ReDoS 的版本），重新 `npm run deploy` |
 | 本地 `npm install` 报 `EBADENGINE` | 各函数 `package.json` 声明了 `"engines": { "node": ">=18 <19" }`，本地是 22 | 刻意的：提醒你已经离开目标运行时。部署时依赖在云端装，不受影响 |
-| 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger / watermark 三份都要） |
+| 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger 两份都要） |
 
 部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

@@ -1,7 +1,7 @@
 // 照片处理定时任务（v1.3 升级版）
 // 批量处理 photo_compressed 为空的已审核照片：
 //   1) 下载原图（COS 私有桶走 signCosUrlIfNeeded 拿 2h 签名）
-//   2) 纯 JS 管线出压缩图 + 水印图（imageOps.js），水印文字由 watermark 云函数渲染
+//   2) 纯 JS 管线出压缩图 + 水印图（imageOps.js + wmRender.js）
 //   3) unionOp.getURL 走 minio presignedPost 上传到 /compressed + /watermark/<uuid>.jpg
 //   4) 直接写库回填 photo_compressed / photo_watermark + cat_id
 // 60s 超时限制：剩余 < 10s 时不再启动新相片，等下一次定时触发继续。
@@ -10,7 +10,8 @@
 //   1. jimp 在支付宝云（Node 18.18.2）里 Jimp.read() 会同步卡死——连 1x1 PNG 都解不出来，
 //      事件循环被阻塞（8s 定时器都触发不了），60s 后被平台砍。1.6/1.7 都这样。
 //      实测 jpeg-js 解 810x1440 只要 128ms、编码 137ms，所以管线改成 jpeg-js + pngjs 纯 JS。
-//   2. opentype.js 解析过字体后，同进程里的 jimp 也会卡死；字体渲染整个搬到 watermark 函数。
+//   2. 水印文字用 opentype.js 自己展平轮廓（wmRender.js），不用 svg2png-wasm：
+//      实测 wasm 初始化后同进程的图像解码会卡死，纯 JS 展平反而更快也更可控。
 //
 
 const crypto = require('crypto');
@@ -49,20 +50,10 @@ function loadHeavyDeps() {
   console.log('[photoProcess] heavy deps loaded');
 }
 
-// 调 watermark 函数拿文字 PNG，解码成可合成的位图 { width, height, data }
-async function renderWatermark(ctx, text, fontSize) {
+// 渲染水印文字成 RGBA 位图（同进程，不再走 watermark 云函数）
+function renderWatermark(text, fontSize) {
   if (!text) return { width: 0, height: 0, data: Buffer.alloc(0) };
-  loadHeavyDeps();
-
-  const res = await ctx.cloud.function.invoke('watermark', { text, fontSize });
-  // 云函数返回值可能是 JSON 字符串，也可能被平台包成 { result } 或已解析对象
-  let raw = res;
-  if (raw && typeof raw === 'object' && raw.result !== undefined) raw = raw.result;
-  const payload = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!payload || !payload.ok || !payload.png) {
-    throw new Error('watermark 渲染失败: ' + ((payload && payload.errMsg) || 'empty png'));
-  }
-  return _imageOps.decode(Buffer.from(payload.png, 'base64'));
+  return require('./wmRender.js').renderTextBitmap(text, fontSize);
 }
 
 module.exports = async (ctx) => {
@@ -208,11 +199,12 @@ async function fillUserInfo(ctx, photos) {
   }
 }
 
-// 处理单张照片（含 COS 私有桶签名 + 远程水印渲染）
+// 处理单张照片（含 COS 私有桶签名 + 本地水印渲染）
 async function processOne(ctx, photo, appName) {
   if (!photo.photo_id) {
     throw new Error('photo_id 缺失');
   }
+  loadHeavyDeps();
 
   // 1) 下载原图（私有桶先签名，再自己 axios 拉 Buffer）
   const readableUrl = await signCosUrlIfNeeded(ctx, photo.photo_id);
@@ -242,7 +234,7 @@ async function processOne(ctx, photo, appName) {
   const watermarkText = `${appName}@${photographer}`;
   const fontSize = Math.max(12, Math.floor(watermarked.height * WATERMARK_FONT_RATIO));
   try {
-    const textImg = await renderWatermark(ctx, watermarkText, fontSize);
+    const textImg = renderWatermark(watermarkText, fontSize);
     const wmY = Math.max(0, watermarked.height - textImg.height - WATERMARK_MARGIN / 2);
     _imageOps.drawWhiteText(watermarked.data, watermarked.width, watermarked.height, textImg, WATERMARK_MARGIN, wmY);
   } catch (e) {

@@ -1,6 +1,6 @@
 # 云函数测试模块
 
-在**开发环境**里系统性验证 `unionOp` / `timeTrigger` / `watermark` 的行为。只跑在 mock 数据上，可以留下垃圾数据、可以改坏数据，但**不做清空集合**这类操作——那既不符合云函数的正常用法，也会让下一轮测试没数据可用。
+在**开发环境**里系统性验证 `unionOp` / `timeTrigger` 的行为。只跑在 mock 数据上，可以留下垃圾数据、可以改坏数据，但**不做清空集合**这类操作——那既不符合云函数的正常用法，也会让下一轮测试没数据可用。
 
 ```bash
 npm run test:cloud                     # 跑全部
@@ -37,9 +37,8 @@ npm run test:cloud -- --deploy         # 先把 function/ 同步到 functionsClo
 | 函数 | 作用 |
 | --- | --- |
 | `testRunner` | 测试辅助：签发/回收登录态、受限数据库读写（find / findOne / count / insert / update / remove）、ping |
-| `watermark` | 把一行文字渲染成透明底白字 PNG（被 `photoProcess` 调用，也被 `40`/`60` 间接覆盖） |
 
-源码分别在 `maintenance/test-cloud/function/`（同步后用 `--deploy` 推到 `functionsCloud/testRunner/`）和 `functionsCloud/watermark/`。
+源码在 `maintenance/test-cloud/function/`（用 `--deploy` 同步到 `functionsCloud/testRunner/` 后推送）。
 
 > 部署时注意：cpt 按 `functionsCloud/<函数名>/` 找源码，`cloudbaserc.json` 里的 `path` 对**新建**函数不生效，所以 `testRunner` 的源码必须先在 `functionsCloud/testRunner/` 里。
 
