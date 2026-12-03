@@ -46,14 +46,19 @@ functionsCloud/
 │   ├── dbOp.js             # 前端只读代理
 │   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
 │   └── seedData.js         # 由 deploy.mjs 生成，勿手改
+├── watermark/              # 把一行文字渲染成透明底白字 PNG（照片水印用）
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
+    ├── photoProcess.js     # 照片压缩 + 水印 + 上传回写
+    └── imageOps.js         # 纯 JS 解码/缩放/合成/编码（jpeg-js + pngjs，不用 jimp）
 
 maintenance/scripts/
-├── deploy.mjs              # npm run deploy：部署两个函数 + 灌初始数据
+├── deploy.mjs              # npm run deploy：部署 unionOp / watermark / timeTrigger + 灌初始数据
 ├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
 ├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
 ├── preview.mjs             # npm run preview：出预览二维码
 └── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
+
+maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见该目录 README）
 ```
 
 ## 3. 集合清单

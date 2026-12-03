@@ -7,6 +7,7 @@
     "preview": "node maintenance/scripts/preview.mjs",
     "upload": "node maintenance/scripts/upload.mjs",
     "deploy": "node maintenance/scripts/deploy.mjs",
+    "test:cloud": "node maintenance/test-cloud/run.mjs",
     "login": "node maintenance/scripts/login.mjs"
   },
   "devDependencies": {

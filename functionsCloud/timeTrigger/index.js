@@ -12,6 +12,9 @@
 //   v1.8 迁移到支付宝云
 //   v1.9 photoProcess 时间预算 60s → 45s（云函数硬超时就是 60s，原来贴着上限会被砍）
 //   v1.10 配置改读环境变量
+//   v1.11 函数间调用改走 _adapter（云函数间调用不带 openid）
+//   v1.12 照片水印渲染改由 watermark 函数完成（opentype 与 jimp 同进程会卡死 60s）
+//   v1.13 去掉 jimp，改 jpeg-js + pngjs 纯 JS 管线（jimp 在支付宝云里 Jimp.read 会同步卡死）
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
@@ -25,7 +28,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.11'
+const FUNCTION_VERSION = 'v1.13'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -71,6 +74,7 @@ exports.main = async (event) => {
         },
         httpclient: createHttpClient(),
     }
+
 
     const tasks = [
         countPhotoHandler(ctx),

@@ -75,7 +75,8 @@ function remoteFunctions() {
   return names
 }
 
-const FUNCTIONS = ['unionOp', 'timeTrigger']
+// watermark 是 timeTrigger 的依赖（照片水印的文字渲染），必须一起部署
+const FUNCTIONS = ['unionOp', 'watermark', 'timeTrigger']
 
 syncSeed()
 const existing = remoteFunctions()

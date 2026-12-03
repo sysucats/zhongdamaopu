@@ -1,24 +1,20 @@
 // 照片处理定时任务（v1.3 升级版）
 // 批量处理 photo_compressed 为空的已审核照片：
 //   1) 下载原图（COS 私有桶走 signCosUrlIfNeeded 拿 2h 签名）
-//   2) jimp 生成压缩图 + 水印图（opentype.js + svg2png-wasm 双字体路由）
+//   2) 纯 JS 管线出压缩图 + 水印图（imageOps.js），水印文字由 watermark 云函数渲染
 //   3) unionOp.getURL 走 minio presignedPost 上传到 /compressed + /watermark/<uuid>.jpg
 //   4) 直接写库回填 photo_compressed / photo_watermark + cat_id
 // 60s 超时限制：剩余 < 10s 时不再启动新相片，等下一次定时触发继续。
-// 字符级字体路由：emoji 走 NotoEmoji-VariableFont_wght.ttf，文字走 font.ttf
-// （替代 jimp 0.22 的 .fnt bitmap 字体，open-sans 不含中文/emoji）
 //
-// ⚠️ jimp 已从 0.22 升到 1.6.1（dependabot PR #110），两版 API 不兼容，本文件按 1.x 写：
-//   - require('jimp') 返回命名空间对象，Jimp 类在 .Jimp 上（0.x 是 module.exports === Jimp）
-//   - MIME 常量在 .JimpMime（0.x 是 Jimp.MIME_JPEG）
-//   - resize 传对象 { w } / { h }（单边省略即按比例），0.x 的 Jimp.AUTO 已移除
-//   - 质量走 getBuffer(JimpMime.jpeg, { quality })，0.x 的 .quality() / .getBufferAsync() 已移除
-//   - crop 传对象 { x, y, w, h }，构造传 { width, height, color }
+// ⚠️ 两个踩过的坑，别改回去：
+//   1. jimp 在支付宝云（Node 18.18.2）里 Jimp.read() 会同步卡死——连 1x1 PNG 都解不出来，
+//      事件循环被阻塞（8s 定时器都触发不了），60s 后被平台砍。1.6/1.7 都这样。
+//      实测 jpeg-js 解 810x1440 只要 128ms、编码 137ms，所以管线改成 jpeg-js + pngjs 纯 JS。
+//   2. opentype.js 解析过字体后，同进程里的 jimp 也会卡死；字体渲染整个搬到 watermark 函数。
+//
 
-const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
-// 重型依赖（jimp / opentype / svg2png-wasm / cos）延后到"有照片要处理时"再 require
+// 重型依赖（cos / axios / jpeg-js）延后到"有照片要处理时"再 require
 // 节省空闲时的常驻内存（timeTrigger 每 5 分钟触发一次，90% 时间是空闲）
 
 const CANVAS_MAX = 1200;            // 画布最长边（与前端一致）
@@ -36,140 +32,37 @@ const SIGN_EXPIRES_SECONDS = 2 * 60 * 60; // 与前端 sign_expires_tencent_cos 
 const TOTAL_BUDGET_MS = 45000;
 const REMAINING_THRESHOLD_MS = 10000;
 
-// 字体
-const TTF_FONT_PATH = path.join(__dirname, 'fonts', 'font.ttf');
-const EMOJI_TTF_FONT_PATH = path.join(__dirname, 'fonts', 'NotoEmoji-VariableFont_wght.ttf');
-const SVG2PNG_WASM_PATH = path.join(__dirname, 'node_modules', 'svg2png-wasm', 'svg2png_wasm_bg.wasm');
-
-// emoji 字符判定：U+1F000-U+1F2FF / U+1F300-U+1FAFF / U+2600-U+27BF + ZWJ
-const EMOJI_RE = /[\u{1F000}-\u{1F2FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u200D]/u;
-
-// ---- 单例：opentype font + svg2png-wasm + cos 客户端全局只初始化一次 ----
-let _Jimp = null;          // jimp 1.x 的 Jimp 类（require('jimp').Jimp）
-let _JimpMime = null;      // jimp 1.x 的 MIME 常量（require('jimp').JimpMime）
 let _axios = null;
 let _FormData = null;
 let _COS = null;
-let _opentype = null;
-let _createSvg2pngWasm = null;
-let _svg2pngInit = null;
-let _font = null;
-let _svg2png = null;
-let _fontFamilyMain = null;
-let _fontFamilyEmoji = null;
 let _cos = null;
+let _imageOps = null;
 let _heavyLoaded = false;
 
-// 首次处理照片时才加载重型依赖，节省空闲时内存
 function loadHeavyDeps() {
   if (_heavyLoaded) return;
-  // jimp 1.x 是 ESM 命名导出，require 拿到的是命名空间对象而不是类本身，
-  // 必须取 .Jimp / .JimpMime（0.x 直接 require 就是 Jimp 类，已失效）
-  const jimpMod = require('jimp');
-  _Jimp = jimpMod.Jimp;
-  _JimpMime = jimpMod.JimpMime;
-  if (typeof _Jimp !== 'function' || typeof _Jimp.read !== 'function') {
-    throw new Error('jimp 1.x 加载异常: 期望存在 Jimp 类与 Jimp.read，实际 ' + typeof _Jimp);
-  }
   _axios = require('axios');
   _FormData = require('form-data');
   _COS = require('cos-nodejs-sdk-v5');
-  _opentype = require('opentype.js');
-  const svg2pngMod = require('svg2png-wasm');
-  _createSvg2pngWasm = svg2pngMod.createSvg2png;
-  _svg2pngInit = svg2pngMod.initialize;
+  _imageOps = require('./imageOps.js');
   _heavyLoaded = true;
   console.log('[photoProcess] heavy deps loaded');
 }
 
-async function ensureRenderReady() {
-  if (_font && _svg2png) return;
+// 调 watermark 函数拿文字 PNG，解码成可合成的位图 { width, height, data }
+async function renderWatermark(ctx, text, fontSize) {
+  if (!text) return { width: 0, height: 0, data: Buffer.alloc(0) };
   loadHeavyDeps();
-  if (!fs.existsSync(TTF_FONT_PATH)) {
-    throw new Error('字体文件不存在: ' + TTF_FONT_PATH);
+
+  const res = await ctx.cloud.function.invoke('watermark', { text, fontSize });
+  // 云函数返回值可能是 JSON 字符串，也可能被平台包成 { result } 或已解析对象
+  let raw = res;
+  if (raw && typeof raw === 'object' && raw.result !== undefined) raw = raw.result;
+  const payload = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!payload || !payload.ok || !payload.png) {
+    throw new Error('watermark 渲染失败: ' + ((payload && payload.errMsg) || 'empty png'));
   }
-  if (!fs.existsSync(SVG2PNG_WASM_PATH)) {
-    throw new Error('svg2png-wasm 文件不存在: ' + SVG2PNG_WASM_PATH);
-  }
-  _font = _opentype.parse(fs.readFileSync(TTF_FONT_PATH));
-  await _svg2pngInit(fs.readFileSync(SVG2PNG_WASM_PATH));
-  const fontBuffers = [fs.readFileSync(TTF_FONT_PATH)];
-  if (fs.existsSync(EMOJI_TTF_FONT_PATH)) {
-    fontBuffers.push(fs.readFileSync(EMOJI_TTF_FONT_PATH));
-  } else {
-    console.warn('[photoProcess] 未发现 emoji 字体，将全部走主字体:', EMOJI_TTF_FONT_PATH);
-  }
-  _svg2png = _createSvg2pngWasm({ fonts: fontBuffers });
-  // ⚠️ 不能按 fams[0]/fams[1] 取：svg2png-wasm 底层是 Go map，
-  // getLoadedFontFamilies() 的返回顺序不稳定（同一个进程内多次调用都可能换序），
-  // 一旦反了就会把 Noto Emoji 当主字体，中文水印渲染成空白。这里按字体名匹配。
-  const fams = _svg2png.getLoadedFontFamilies();
-  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const mainName = norm(_font && _font.names && _font.names.fontFamily && _font.names.fontFamily.en);
-  let mainFam = mainName ? fams.find((f) => norm(f) === mainName) : null;
-  if (!mainFam) mainFam = fams.find((f) => !/emoji/i.test(f));   // 兜底：非 emoji 的那个
-  const emojiFam = fams.find((f) => f !== mainFam && /emoji/i.test(f));
-  _fontFamilyMain = mainFam || fams[0];
-  _fontFamilyEmoji = emojiFam || _fontFamilyMain;
-  if (_fontFamilyMain === _fontFamilyEmoji) {
-    console.warn('[photoProcess] 主字体与 emoji 字体同名，emoji 将走主字体:', _fontFamilyMain);
-  }
-  console.log('[photoProcess] render ready, font families:', fams, 'main=', _fontFamilyMain, 'emoji=', _fontFamilyEmoji);
-}
-
-function escapeXml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-// 把字符串渲染成 Jimp 图像（白字透明背景），emoji 自动走 NotoEmoji 字体
-async function renderTextToJimp(text, fontSize) {
-  if (!text) return new _Jimp({ width: 1, height: 1, color: 0x00000000 });
-
-  const fontSizeInt = Math.max(8, Math.round(fontSize));
-  const yBaseline = Math.round(fontSizeInt * 0.8);
-
-  // 按字符切 runs：连续同字体的字符合并
-  const runs = [];
-  let curFont = null, curText = '';
-  function flush() { if (curText) runs.push({ font: curFont, text: curText }); curText = ''; }
-  for (const ch of text) {
-    const wantFont = EMOJI_RE.test(ch) ? _fontFamilyEmoji : _fontFamilyMain;
-    if (curFont && wantFont !== curFont) flush();
-    curFont = wantFont; curText += ch;
-  }
-  flush();
-
-  const tspans = runs.map(r =>
-    '<tspan font-family="' + r.font + '">' + escapeXml(r.text) + '</tspan>'
-  ).join('');
-
-  const tempSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="200">'
-    + '<text x="0" y="' + yBaseline + '" font-size="' + fontSizeInt + '" fill="#fff">'
-    + tspans
-    + '</text></svg>';
-  const tempPng = await _svg2png(tempSvg, { width: 4000, height: 200, backgroundColor: 'transparent' });
-  const tempImg = await _Jimp.read(Buffer.from(tempPng));
-
-  // alpha bbox 裁剪
-  const w = tempImg.bitmap.width, h = tempImg.bitmap.height;
-  let minX = w, minY = h, maxX = -1, maxY = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const a = tempImg.bitmap.data[(y * w + x) * 4 + 3];
-    if (a > 0) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-  }
-  if (maxX < 0) return new _Jimp({ width: 1, height: fontSizeInt, color: 0x00000000 });
-  const pad = 2;
-  return tempImg.clone().crop({
-    x: Math.max(0, minX - pad),
-    y: Math.max(0, minY - pad),
-    w: Math.min(w, maxX + 1 + pad) - Math.max(0, minX - pad),
-    h: Math.min(h, maxY + 1 + pad) - Math.max(0, minY - pad)
-  });
+  return _imageOps.decode(Buffer.from(payload.png, 'base64'));
 }
 
 module.exports = async (ctx) => {
@@ -211,10 +104,7 @@ module.exports = async (ctx) => {
     return { processed: 0 };
   }
 
-  // 3) 字体/wasm 初始化（首次 ~1s，懒加载 jimp/cos/opentype/svg2png-wasm）
-  await ensureRenderReady();
-
-  // 4) 补全水印所需 userInfo
+  // 3) 补全水印所需 userInfo（cos/axios 在 processOne 里懒加载）
   await fillUserInfo(ctx, photos);
   phaseLog(`pending photos: ${photos.length}, remaining=${remaining()}ms`);
 
@@ -318,71 +208,47 @@ async function fillUserInfo(ctx, photos) {
   }
 }
 
-// 处理单张照片（含 COS 私有桶签名 + 双字体水印）
+// 处理单张照片（含 COS 私有桶签名 + 远程水印渲染）
 async function processOne(ctx, photo, appName) {
   if (!photo.photo_id) {
     throw new Error('photo_id 缺失');
   }
 
-  // 1) 下载原图（私有桶先签名，再自己 axios 拉 Buffer 交给 jimp）
-  //    不用 jimp 1.x 自带的 Jimp.read(url)：它内部走全局 fetch，没有超时控制，且依赖 Node>=18
+  // 1) 下载原图（私有桶先签名，再自己 axios 拉 Buffer）
   const readableUrl = await signCosUrlIfNeeded(ctx, photo.photo_id);
-  const original = await _Jimp.read(await downloadImage(readableUrl));
-  const width = original.bitmap.width;
-  const height = original.bitmap.height;
+  const rawBuf = await downloadImage(readableUrl);
+  const original = _imageOps.decode(rawBuf);
+  const width = original.width;
+  const height = original.height;
 
-  // 2) 压缩图（jimp 1.x：resize 传对象，单边省略即等比缩放；quality 走 getBuffer 选项）
-  const compressed = original.clone();
-  if (width >= height) {
-    compressed.resize({ w: COMPRESS_LENGTH });
-  } else {
-    compressed.resize({ h: COMPRESS_LENGTH });
-  }
-  const compressedBuffer = await compressed.getBuffer(_JimpMime.jpeg, { quality: JPEG_QUALITY });
+  // 2) 压缩图：最长边缩到 COMPRESS_LENGTH
+  const cScale = COMPRESS_LENGTH / Math.max(width, height);
+  const compressedImg = cScale < 1
+    ? _imageOps.resize(original, width * cScale, height * cScale)
+    : original;
+  const compressedBuffer = _imageOps.encodeJpeg(compressedImg, JPEG_QUALITY);
 
-  // 3) 水印图
-  const watermarked = original.clone();
-  const scale = Math.max(width, height) / CANVAS_MAX;
-  const drawWidth = Math.max(1, Math.floor(width / Math.max(scale, 1)));
-  const drawHeight = Math.max(1, Math.floor(height / Math.max(scale, 1)));
-  if (scale > 1) {
-    watermarked.resize({ w: drawWidth, h: drawHeight });
-  }
+  // 3) 水印图：最长边不超过 CANVAS_MAX，左下角白字
+  const wScale = Math.max(width, height) / CANVAS_MAX;
+  const drawWidth = Math.max(1, Math.floor(width / Math.max(wScale, 1)));
+  const drawHeight = Math.max(1, Math.floor(height / Math.max(wScale, 1)));
+  const watermarked = wScale > 1
+    ? _imageOps.resize(original, drawWidth, drawHeight)
+    : original;
 
   const photographer = (photo.photographer && photo.photographer.trim())
     || (photo.userInfo && photo.userInfo.nickName)
     || '猫友';
   const watermarkText = `${appName}@${photographer}`;
-  const fontSize = Math.max(12, Math.floor(drawHeight * WATERMARK_FONT_RATIO));
+  const fontSize = Math.max(12, Math.floor(watermarked.height * WATERMARK_FONT_RATIO));
   try {
-    const textImg = await renderTextToJimp(watermarkText, fontSize);
-    if (textImg.bitmap.width > 1 && textImg.bitmap.height > 1) {
-      const w = textImg.bitmap.width;
-      const h = textImg.bitmap.height;
-      const wmX = WATERMARK_MARGIN;
-      const wmY = Math.max(0, drawHeight - h - WATERMARK_MARGIN / 2);
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const maskIdx = (y * w + x) * 4;
-          const a = textImg.bitmap.data[maskIdx + 3];
-          if (a > 128) {
-            const bx = wmX + x;
-            const by = wmY + y;
-            if (bx >= 0 && bx < watermarked.bitmap.width && by >= 0 && by < watermarked.bitmap.height) {
-              const baseIdx = (by * watermarked.bitmap.width + bx) * 4;
-              watermarked.bitmap.data[baseIdx] = 255;
-              watermarked.bitmap.data[baseIdx + 1] = 255;
-              watermarked.bitmap.data[baseIdx + 2] = 255;
-              watermarked.bitmap.data[baseIdx + 3] = 255;
-            }
-          }
-        }
-      }
-    }
+    const textImg = await renderWatermark(ctx, watermarkText, fontSize);
+    const wmY = Math.max(0, watermarked.height - textImg.height - WATERMARK_MARGIN / 2);
+    _imageOps.drawWhiteText(watermarked.data, watermarked.width, watermarked.height, textImg, WATERMARK_MARGIN, wmY);
   } catch (e) {
     console.warn('[photoProcess] watermark render failed, skip', e && e.message);
   }
-  const watermarkBuffer = await watermarked.getBuffer(_JimpMime.jpeg, { quality: JPEG_QUALITY });
+  const watermarkBuffer = _imageOps.encodeJpeg(watermarked, JPEG_QUALITY);
 
   // 4) 上传
   const uuid = generateUUID();
@@ -410,7 +276,7 @@ async function processOne(ctx, photo, appName) {
   };
 }
 
-// 下载图片成 Buffer（自己控制超时 / 状态码，比 jimp 1.x 内置 fetch 更好排查）
+// 下载图片成 Buffer（自己控制超时 / 状态码，便于定位是网络还是解码的问题）
 async function downloadImage(url) {
   loadHeavyDeps(); // ensure axios loaded
   const resp = await _axios.get(url, {

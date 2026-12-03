@@ -28,6 +28,19 @@
 				"*.zip",
 				"*.md"
 			]
+		},
+		{
+			"name": "testRunner",
+			"path": "./../maintenance/test-cloud/function",
+			"main": "index.main",
+			"memory": 256,
+			"timeout": 20,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			]
 		}
 	]
 }

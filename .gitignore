@@ -47,3 +47,6 @@ data-migration/
 
 # 发版说明只在本地与 GitHub/Gitee Release 正文里，不入库
 release-notes-*.md
+
+# 测试辅助函数（由 maintenance/test-cloud 的 --deploy 同步，勿手改）
+functionsCloud/testRunner/

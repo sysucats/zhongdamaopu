@@ -1,0 +1,10 @@
+{
+  "name": "watermark",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "opentype.js": "^1.3.4",
+    "pngjs": "^7.0.0"
+  }
+}

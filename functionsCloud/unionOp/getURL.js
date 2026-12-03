@@ -4,6 +4,9 @@ const { getOss } = require('./config.js')
 module.exports = async (ctx) => {
   const Minio = require('minio')
   const { fileName } = ctx.args
+  // 缺参数直接回业务错误：不加这道判断，setKey(undefined) 会抛同步异常，
+  // 客户端只会看到一个看不懂的「函数执行失败」，排查成本很高
+  if (!fileName) return { errMsg: 'missing fileName', ok: false }
   const { endpoint, port, bucket, secretId, secretKey } = getOss()
 
   const client = new Minio.Client({
