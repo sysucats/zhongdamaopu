@@ -37,6 +37,8 @@ git diff <上一tag>..HEAD --stat | tail -3                                     
 
 注意：说明先发给维护者确认，再发布。
 
+说明文件 `release-notes-vX.Y.Z.md` **不入库**（`.gitignore` 已忽略 `release-notes-*.md`），只作为下面「GitHub 发布」`--notes-file` 的输入，正文最终落在 Release 里。
+
 ## 3. GitHub 发布
 
 ```bash
