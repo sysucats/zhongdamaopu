@@ -43,8 +43,8 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-// v1.17 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条）
-const FUNCTION_VERSION = 'v1.17'
+// v1.18 updateCat / medicalOp 写日期改用 Date 对象（原写 ISO 字符串，与历史数据混类型）
+const FUNCTION_VERSION = 'v1.18'
 
 const actionMap = {
     curdOp: curdOpHandler,

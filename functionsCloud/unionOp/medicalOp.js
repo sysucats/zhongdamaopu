@@ -53,8 +53,10 @@ async function syncSterilization(db, catId) {
   })
   const firstRecord = records && records[0]
   const recordDate = firstRecord ? new Date(firstRecord.record_date) : null
+  // 写 Date 对象而不是 toISOString()：cat.sterilized_time 在库里是 date 类型，
+  // 混进字符串会让范围查询（统计页「本月绝育」）漏掉这条猫
   const sterilizedTime = recordDate && !Number.isNaN(recordDate.getTime())
-    ? recordDate.toISOString()
+    ? recordDate
     : null
   await db.collection('cat').updateOne({ _id: catId }, {
     $set: { sterilized: !!firstRecord, sterilized_time: sterilizedTime }

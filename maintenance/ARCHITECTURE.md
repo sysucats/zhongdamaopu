@@ -57,6 +57,7 @@ maintenance/scripts/
 ├── deploy.mjs              # npm run deploy：部署 unionOp / timeTrigger + 灌初始数据
 ├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
 ├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
+├── typecheck.mjs           # 字段类型体检：查 date 与 string 混写（退出码 1 = 有问题）
 ├── preview.mjs             # npm run preview：出预览二维码
 └── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
 
@@ -118,6 +119,6 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger 两份都要） |
 | 按日期范围查出来永远是 0 条（榜单空白、关注流没内容、统计页本月新增为 0） | 库里日期字段是 `date` 类型，但查询值直接传 `new Date()` 或 ISO 字符串时，服务端按 `string` 比较，类型不匹配 → **静默返回 0 条，不报错** | 范围条件必须写成 MongoDB Extended JSON：`{ $gte: { $date: d.toISOString() } }`。用 `dateQuery.js`（云函数侧）或 `miniprogram/utils/dateQuery.js`（前端侧）的 `gt/gte/lt/lte`，不要手写 |
 | 「本月」数据每月 1 号前 8 小时对不上、事件日期显示早一天 | 云端容器 **TZ = UTC**，`new Date(y, m, 1)` / `getMonth()` / `getDate()` 取到的都是 UTC 分量 | 需要北京时间的地方先 `+8h` 再取 UTC 分量，或 `new Date(Date.UTC(...) - 8h)`。参考 `getPhotoRank.js` 的 `firstDay`、`timeTrigger/index.js` 的 `beijingToday()` |
-| 按日期字段排序，新旧记录顺序错乱 | 同一字段历史数据是 string、新写入是 date（如 `badge.acquireTime`），BSON 类型排序会按类型分组而不是按时间 | 常见场景下 date 降序恰好在前（碰巧对），但不要依赖；新代码写入统一用 `new Date()`，历史混写字段不要用来排序 |
+| 同一字段既存 `date` 又存 `string`：排序错乱、范围查询只命中一部分 | 写入代码把 `new Date().toISOString()` 的**结果**直接塞进库（历史遗留：`updateCat` 的 create_time/update_time/adopt_time、`medicalOp` 的 sterilized_time 曾这么写） | 写库的日期一律用 `new Date()` 对象；`toISOString()` 只用于日志和查询条件（`{$date: ...}`）。改完跑 `node maintenance/scripts/typecheck.mjs`，退出码非 0 就是还有混类型 |
 
 部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

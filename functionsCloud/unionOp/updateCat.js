@@ -18,7 +18,9 @@ module.exports = async (ctx) => {
 
   var cat = ctx.args.cat;
   const cat_id = ctx.args.cat_id;
-  const currentTime = new Date().toISOString();
+  // 必须写 Date 对象：库里 create_time / update_time / adopt_time 等
+  // 全是 date 类型（迁移时转换过），写成 ISO 字符串会让 {$date} 范围查询漏掉这条记录
+  const currentTime = new Date();
   const db = ctx.cloud.db;
   
   // 新建猫时必须传 name，更新时 name 可选
@@ -61,7 +63,7 @@ module.exports = async (ctx) => {
           });
           
           // 记录删除日志
-          console.log(`[删除操作] 用户 ${ctx.args.openid} 于 ${currentTime} 删除了猫 ${cat_id}`);
+          console.log(`[删除操作] 用户 ${ctx.args.openid} 于 ${currentTime.toISOString()} 删除了猫 ${cat_id}`);
           
           return {
             msg: 'delete success',

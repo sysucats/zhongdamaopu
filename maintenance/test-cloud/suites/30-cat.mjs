@@ -31,6 +31,15 @@ export async function run({ client, fixture, report }) {
     eq(latest.name, newName, '名字未更新')
   })
 
+  await report.check('updateCat 写日期用 Date 而不是字符串', async () => {
+    // 库里 create_time / update_time 是 date 类型，写成 ISO 字符串后
+    // {$date} 范围查询会漏掉这条记录（统计页「本月新增」、榜单都会少算）
+    for (const field of ['create_time', 'update_time']) {
+      const n = await client.db.count('cat', { _id: catA._id, [field]: { $type: 'date' } })
+      eq(n, 1, `${field} 应为 date 类型`)
+    }
+  })
+
   await report.check('catRelationOp 用可反向的规则建立关系', async () => {
     const setting = await client.db.findOne('setting', { _id: 'relation' })
     const rules = (setting && Array.isArray(setting.rules) && setting.rules) || []
