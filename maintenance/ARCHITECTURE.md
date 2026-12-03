@@ -91,8 +91,8 @@ SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明
 | 一批最多 20 个查询 | `db.js` 合批上限 | 一屏超过 20 个查询会拆成多批 |
 | 单次查询最多 1000 条 | 适配层 `MAX_LIMIT` | 超过要分页 |
 | 默认超时 5 秒 | `utils/cloud/index.js` 的 `DEFAULT_TIMEOUT` | 长任务（如识猫推理）要用 `app.cloud.transport.setTimeout(30000)` 临时调大 |
-| `update` 无 upsert | 支付宝云 `update` 不支持 upsert | 适配层在 `findOneAndUpdate` 里手工兜底；其它 upsert 场景要自己先查后写 |
-| 更新操作符有限 | `$set/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
+| `update` 无 upsert | 支付宝云 `update` 本身不支持 upsert | `updateOne` / `findOneAndUpdate` 传 `{upsert:true}` 时由适配层先查后插（`updateMany` 仍不支持 upsert） |
+| 更新操作符有限 | `$set/$setOnInsert/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
 | 识猫函数不在本仓库 | 依赖独立的图像识别函数 | 不部署则识猫页不可用 |
 | 版本号会过期 | `functionsCloud/*/index.js` 的 `FUNCTION_VERSION` 才是准的 | 不要拿文档里的数字当验收标准 |
 

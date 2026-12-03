@@ -91,6 +91,9 @@ function buildUpdateData(update, cmd) {
       continue
     }
 
+    // $setOnInsert 只在「没命中、要新建」时生效，这里不参与更新（见 buildUpsertDoc）
+    if (key === '$setOnInsert') continue
+
     const factory = UPDATE_OP_FACTORY[key]
     if (!factory) {
       // 宁可炸掉也不要静默丢更新——静默会让脏数据悄悄写进去
@@ -102,6 +105,49 @@ function buildUpdateData(update, cmd) {
   }
 
   return { data }
+}
+
+/**
+ * 构造 upsert 要插入的文档：等值条件 + $setOnInsert + $set + $inc。
+ * 只把等值条件当初始字段，操作符条件（$gt 之类）没有意义。
+ */
+function buildUpsertDoc(condition, update) {
+  const doc = {}
+  for (const field of Object.keys(condition || {})) {
+    const val = condition[field]
+    if (val && typeof val === 'object' && !(val instanceof Date)) continue
+    doc[field] = val
+  }
+  const ops = update || {}
+  if (ops.$setOnInsert) Object.assign(doc, ops.$setOnInsert)
+  if (ops.$set) Object.assign(doc, ops.$set)
+  if (ops.$inc) {
+    for (const field of Object.keys(ops.$inc)) doc[field] = (doc[field] || 0) + ops.$inc[field]
+  }
+  return doc
+}
+
+/**
+ * 插入一条文档。优先保留调用方指定的 _id（业务里靠 `wx_<openid>` 做唯一约束），
+ * 平台若不接受自定义 _id 就退化成自动生成，不让整个 upsert 失败。
+ */
+async function insertDoc(col, doc) {
+  try {
+    const res = await col.add({ data: doc })
+    return { doc, _id: (res && res._id) || doc._id }
+  } catch (e) {
+    if (!('_id' in doc)) throw e
+    const clone = Object.assign({}, doc)
+    delete clone._id
+    const res = await col.add({ data: clone })
+    return { doc: clone, _id: res && res._id }
+  }
+}
+
+function upsertShape(inserted) {
+  const id = inserted && inserted._id
+  const payload = { ok: 1, n: 1, nModified: 0, matchedCount: 0, modifiedCount: 0, updated: 0, upsertedId: id }
+  return Object.assign({ result: payload }, payload)
 }
 
 // ---------------- 查询链构建 ----------------
@@ -204,17 +250,31 @@ function wrapCollection(db, name) {
       return Object.assign({ result: payload }, payload)
     },
 
-    async updateOne(condition, update) {
+    async updateOne(condition, update, options) {
+      const opts = options || {}
       const col = db.collection(name)
-      const res = await col.where(condition || {}).update(buildUpdateData(update, cmd))
-      const n = (res && res.count) || await matchedCountOf(col, condition)
-      return updateShape(n)
+      const { data } = buildUpdateData(update, cmd)
+
+      if (Object.keys(data).length) {
+        const res = await col.where(condition || {}).update({ data })
+        if (res && res.count) return updateShape(res.count)
+      }
+
+      // 影响 0 行有两种可能：命中但值没变，或者根本没命中，再确认一次
+      const hit = await matchedCountOf(col, condition)
+      if (hit) return updateShape(1)
+      if (!opts.upsert) return updateShape(0)
+
+      // 支付宝云的 update 不支持 upsert，手工插入（与 findOneAndUpdate 的处理一致）
+      return upsertShape(await insertDoc(col, buildUpsertDoc(condition, update)))
     },
 
     async updateMany(condition, update) {
-      // 支付宝云的 update 本身就是多文档语义
       const col = db.collection(name)
-      const res = await col.where(condition || {}).update(buildUpdateData(update, cmd))
+      const { data } = buildUpdateData(update, cmd)
+      if (!Object.keys(data).length) return updateShape(0)
+      // 支付宝云的 update 本身就是多文档语义
+      const res = await col.where(condition || {}).update({ data })
       const n = (res && res.count) || await matchedCountOf(col, condition)
       return updateShape(n)
     },
@@ -228,23 +288,16 @@ function wrapCollection(db, name) {
       // 支付宝云的 update 不支持 upsert，这里手工补：没命中且要求 upsert 就先按条件建文档
       if (!before) {
         if (!opts.upsert) return { result: null, value: null, ok: 1 }
-        const doc = {}
-        for (const field of Object.keys(condition || {})) {
-          // 只把等值条件当初始字段，操作符条件没有意义
-          if (typeof condition[field] !== 'object' || condition[field] instanceof Date) {
-            doc[field] = condition[field]
-          }
-        }
-        if (update && update.$set) Object.assign(doc, update.$set)
-        if (update && update.$inc) {
-          for (const field of Object.keys(update.$inc)) doc[field] = (doc[field] || 0) + update.$inc[field]
-        }
-        const res = await col.add({ data: doc })
-        const created = Object.assign({ _id: res && res._id }, doc)
+        const inserted = await insertDoc(col, buildUpsertDoc(condition, update))
+        const created = Object.assign({ _id: inserted._id }, inserted.doc)
         return { result: created, value: created, ok: 1 }
       }
 
-      const after = await col.where(condition || {}).updateAndReturn(buildUpdateData(update, cmd))
+      const { data } = buildUpdateData(update, cmd)
+      // 只有 $setOnInsert（老文档已存在时它不生效），不用发更新请求
+      if (!Object.keys(data).length) return { result: before, value: before, updated: before, ok: 1 }
+
+      const after = await col.where(condition || {}).updateAndReturn({ data })
       // 返回更新前的文档（与 MongoDB 默认行为一致）；改后的值看 updated
       return { result: before, value: before, updated: (after && after.doc) || null, ok: 1 }
     },

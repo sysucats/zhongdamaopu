@@ -43,7 +43,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.15'
+const FUNCTION_VERSION = 'v1.16'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -133,6 +133,7 @@ exports.main = async (event, context) => {
     if (args.unionAction === 'login') {
         return await authHandler.login(ctx)
     }
+
 
     // ===== 初始化数据：部署时由命令行调用，口令是 MP_SECRET =====
     if (args.unionAction === 'initData') {
