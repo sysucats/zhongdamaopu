@@ -16,6 +16,33 @@ const MAX_LIMIT = 1000
 
 let cloudInstance = null
 
+// 写操作的返回形状对齐 MongoDB 的 UpdateResult / DeleteResult。
+// 前端大量老代码读的是顶层 ok / n / matchedCount / insertedId（EMAS 时代处理器直接透传驱动结果），
+// 迁移到支付宝云后只剩一层 { result: {...} }，这些判断全部落空
+// （典型症状：保存成功但页面以为失败，loading 不消失）。
+// 所以两套都输出：result 里给新代码解构，顶层给老代码直接读。
+function updateShape(n) {
+  const payload = { ok: 1, n: n, nModified: n, matchedCount: n, modifiedCount: n, updated: n }
+  return Object.assign({ result: payload }, payload)
+}
+
+function deleteShape(n) {
+  const payload = { ok: 1, n: n, deletedCount: n, deleted: n }
+  return Object.assign({ result: payload }, payload)
+}
+
+// update / remove 只返回影响行数，$set 成相同值时可能是 0。
+// 补一次存在性查询，让 n / matchedCount 表达「命中了几条」，与 MongoDB 语义一致，
+// 否则「保存没有改动的内容」会被前端当成失败。
+async function matchedCountOf(col, condition) {
+  try {
+    const found = await col.where(condition || {}).limit(1).get()
+    return found && found.length ? 1 : 0
+  } catch (e) {
+    return 0
+  }
+}
+
 function getCloud() {
   if (cloudInstance) return cloudInstance
   const sdk = require('@alipay/faas-server-sdk')
@@ -166,23 +193,30 @@ function wrapCollection(db, name) {
       const res = await db.collection(name).add({ data: doc })
       const id = res && res._id
       // 兼容两种历史用法：{ result: { insertedId } } 和 { result: { _id } }
-      return { result: { _id: id, insertedId: id } }
+      const payload = { ok: 1, _id: id, insertedId: id }
+      return Object.assign({ result: payload }, payload)
     },
 
     async insertMany(docs) {
       const res = await db.collection(name).add({ data: docs })
-      return { result: { _ids: (res && res._ids) || [] } }
+      const ids = (res && res._ids) || []
+      const payload = { ok: 1, insertedIds: ids, _ids: ids }
+      return Object.assign({ result: payload }, payload)
     },
 
     async updateOne(condition, update) {
-      const res = await db.collection(name).where(condition || {}).update(buildUpdateData(update, cmd))
-      return { result: { updated: (res && res.count) || 0 } }
+      const col = db.collection(name)
+      const res = await col.where(condition || {}).update(buildUpdateData(update, cmd))
+      const n = (res && res.count) || await matchedCountOf(col, condition)
+      return updateShape(n)
     },
 
     async updateMany(condition, update) {
       // 支付宝云的 update 本身就是多文档语义
-      const res = await db.collection(name).where(condition || {}).update(buildUpdateData(update, cmd))
-      return { result: { updated: (res && res.count) || 0 } }
+      const col = db.collection(name)
+      const res = await col.where(condition || {}).update(buildUpdateData(update, cmd))
+      const n = (res && res.count) || await matchedCountOf(col, condition)
+      return updateShape(n)
     },
 
     async findOneAndUpdate(condition, update, options) {
@@ -193,7 +227,7 @@ function wrapCollection(db, name) {
 
       // 支付宝云的 update 不支持 upsert，这里手工补：没命中且要求 upsert 就先按条件建文档
       if (!before) {
-        if (!opts.upsert) return { result: null }
+        if (!opts.upsert) return { result: null, value: null, ok: 1 }
         const doc = {}
         for (const field of Object.keys(condition || {})) {
           // 只把等值条件当初始字段，操作符条件没有意义
@@ -206,22 +240,23 @@ function wrapCollection(db, name) {
           for (const field of Object.keys(update.$inc)) doc[field] = (doc[field] || 0) + update.$inc[field]
         }
         const res = await col.add({ data: doc })
-        return { result: Object.assign({ _id: res && res._id }, doc) }
+        const created = Object.assign({ _id: res && res._id }, doc)
+        return { result: created, value: created, ok: 1 }
       }
 
       const after = await col.where(condition || {}).updateAndReturn(buildUpdateData(update, cmd))
-      // 返回更新前的文档；需要新文档时由调用方自行解构
-      return { result: before, updated: (after && after.doc) || null }
+      // 返回更新前的文档（与 MongoDB 默认行为一致）；改后的值看 updated
+      return { result: before, value: before, updated: (after && after.doc) || null, ok: 1 }
     },
 
     async deleteOne(condition) {
       const res = await db.collection(name).where(condition || {}).remove()
-      return { result: { deleted: (res && res.count) || 0 } }
+      return deleteShape((res && res.count) || 0)
     },
 
     async deleteMany(condition) {
       const res = await db.collection(name).where(condition || {}).remove()
-      return { result: { deleted: (res && res.count) || 0 } }
+      return deleteShape((res && res.count) || 0)
     },
   }
 }
