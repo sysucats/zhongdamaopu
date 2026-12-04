@@ -102,6 +102,7 @@ node maintenance/migrate/run.mjs --verify
 
 - 每批 **1000 条 / 1.2MB**（平台 `add()` 单次上限就是 1000 条，超了报「参数 data 最大长度 1000」）
 - 串行 + 失败重试 3 次；单集合导完立刻核对条数
+- 条数对不上时自动逐条补插（见下面「批量写入静默丢数据」）
 - 清库会逐集合确认「删完剩 0 条」才继续
 
 跑完应该看到：
@@ -139,7 +140,7 @@ node maintenance/scripts/typecheck.mjs
 | `bad secret` | secret.js 重新生成过，但云端还是旧版本 | 重新部署 migrate |
 | `参数 data 最大长度 1000` | 单批超过 1000 条 | 改 `MAX_DOCS`，两边要一致（`run.mjs` 和 `functionsCloud/migrate/index.js`） |
 | 条数对但查询查不到 | 日期没还原成 Date，库里存成了 `{$date:...}` 对象 | 看 `--verify` 是否报「仍是 {$date} 对象」，重导该集合 |
-| 某个集合差几条 | 导入中途失败 | 单独重导：`--reset --yes` 会清全部，也可手工 `truncate` 该集合后 `--import` |
+| 某个集合差几条 | 导入中途失败，或**批量写入静默丢数据**（`add` 返回 ok 但库里少；2026-12-04 实测 `setting` 57 条只落前 9 条，丢的都是带 `:` `-` 的自定义字符串 `_id`） | 脚本已自动逐条补插，看输出里的「补插 N」；没补干净就重跑 `--import` |
 | 函数 60s 超时 | 单批太大或集合特别大 | 调小 `MAX_DOCS` / `MAX_BYTES` |
 
 ---

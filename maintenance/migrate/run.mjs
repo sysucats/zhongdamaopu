@@ -151,13 +151,44 @@ async function importCollection(col) {
   return sent
 }
 
+// 批量 add 会对部分文档静默丢弃：返回 ok 且 inserted 等于发送条数，但库里条数偏少。
+// 2026-12-04 实测 setting（57 条，自定义字符串 _id 带 `:` `-`）只落了前 9 条，
+// 单条重插全部成功。所以条数对不上时按单条补插，插满差额为止（重复 _id 会失败，无副作用）。
+async function repairCollection(col, diff) {
+  console.log(`  ${col.name} 少 ${diff} 条，开始逐条补插`)
+  const file = path.join(BASE, 'ndjson', `${col.name}.ndjson`)
+  const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity })
+  let fixed = 0
+  let tried = 0
+  for await (const line of rl) {
+    if (!line.trim() || fixed >= diff) continue
+    tried++
+    try {
+      await migrate({ op: 'insert', collection: col.name, docs: [JSON.parse(line)] })
+      fixed++
+      process.stdout.write(`\r  ${col.name.padEnd(22)} 已补 ${String(fixed).padStart(7)}/${diff}（尝试 ${tried}）   `)
+    } catch (e) {
+      // 已存在的 _id 会在这里失败，属于正常情况
+    }
+  }
+  rl.close()
+  process.stdout.write('\n')
+  return fixed
+}
+
 async function runImport() {
   console.log('\n分批导入（串行，失败重试 ' + RETRY + ' 次）')
   const results = []
   for (const col of targets) {
     const sent = await importCollection(col)
-    const after = await withRetry(() => migrate({ op: 'count', collection: col.name }), `count ${col.name}`)
-    results.push({ name: col.name, expected: col.count, sent, cloud: after.total, ok: sent === col.count && after.total === col.count })
+    let after = await withRetry(() => migrate({ op: 'count', collection: col.name }), `count ${col.name}`)
+    let repaired = 0
+    if (after.total !== col.count) {
+      repaired = await repairCollection(col, col.count - after.total)
+      after = await withRetry(() => migrate({ op: 'count', collection: col.name }), `count ${col.name}`)
+    }
+    const ok = sent === col.count && after.total === col.count
+    results.push({ name: col.name, expected: col.count, sent, cloud: after.total, ok, repaired })
   }
   return results
 }
@@ -172,7 +203,7 @@ async function verify(results) {
       : r.cloud
     const ok = cloud === r.expected
     if (!ok) bad++
-    console.log(r.name.padEnd(24) + String(r.expected).padStart(8) + String(r.sent ?? '-').padStart(8) + String(cloud).padStart(8) + (ok ? '  OK' : `  ❌ 差 ${r.expected - cloud}`))
+    console.log(r.name.padEnd(24) + String(r.expected).padStart(8) + String(r.sent ?? '-').padStart(8) + String(cloud).padStart(8) + (ok ? `  OK${r.repaired ? ` (补插 ${r.repaired})` : ''}` : `  ❌ 差 ${r.expected - cloud}`))
   }
 
   // 抽样形状：日期没被还原的话，回读会是 {"$date":"..."} 对象而不是 ISO 字符串，
