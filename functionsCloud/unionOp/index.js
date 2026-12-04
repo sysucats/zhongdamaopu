@@ -31,6 +31,7 @@ const medicalOpHandler = require('./medicalOp.js')
 const getAchievementRankHandler = require('./getAchievementRank.js')
 const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
 const achievementHandler = require('./achievement.js')
+const friendLinkOpHandler = require('./friendLinkOp.js')
 
 // ===== 支付宝云迁移新增 =====
 const authHandler = require('./auth.js')
@@ -44,7 +45,8 @@ const {
 } = require('./_adapter.js')
 
 // v1.18 updateCat / medicalOp 写日期改用 Date 对象（原写 ISO 字符串，与历史数据混类型）
-const FUNCTION_VERSION = 'v1.18'
+// v1.19 新增 friendLinkOp：友链中心代理（state / list / save / report）
+const FUNCTION_VERSION = 'v1.19'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -79,6 +81,7 @@ const actionMap = {
     getAchievementRank: getAchievementRankHandler,
     manageAchievementCatalog: manageAchievementCatalogHandler,
     achievement: achievementHandler,
+    friendLinkOp: friendLinkOpHandler,
     // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
     dbOp: dbOpHandler,
 }

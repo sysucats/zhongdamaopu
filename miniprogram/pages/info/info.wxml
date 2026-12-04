@@ -47,14 +47,18 @@
   </view>
 </view>
 
-<view class='block-name'>友情链接</view>
+<block wx:if="{{friendApps.length}}">
+  <view class='block-name'>友情链接</view>
 
-<view class="content-card friend-links">
-  <view wx:for="{{friendApps}}" class="friend-link" bindtap="clickFriendLink" data-appid="{{item.appid}}" wx:key="name">
-    <image mode='aspectFit' src="{{item.logo}}"></image>
-    <view class="friend-link-text">{{item.name}}</view>
+  <view class="content-card friend-links" style="grid-template-columns: repeat({{friendCols}}, minmax(0, 1fr));">
+    <view wx:for="{{friendApps}}" class="friend-link" bindtap="clickFriendLink" data-appid="{{item.appid}}" wx:key="appid">
+      <image mode='aspectFit' src="{{item.logo}}"></image>
+      <view class="friend-link-text">{{item.name}}</view>
+      <view class="friend-link-stat" wx:if="{{item.statsText}}">{{item.statsText}}</view>
+      <view class="friend-link-desc" wx:if="{{item.showDesc}}">{{item.desc}}</view>
+    </view>
   </view>
-</view>
+</block>
 
 <!-- 工具 -->
 <block wx:for="{{menuList}}" wx:key="title" wx:for-item="menu" wx:if="{{showCond[menu.show]}}">

@@ -17,11 +17,13 @@
 //   v1.13 去掉 jimp，改 jpeg-js + pngjs 纯 JS 管线（jimp 在支付宝云里 Jimp.read 会同步卡死）
 //   v1.14 水印渲染从独立的 watermark 函数并回本函数（wmRender.js）：真凶是 jimp 不是 opentype
 //   v1.15 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条，榜单一直算不出来）
+//   v1.16 新增友链中心上报（hubReport.js，每日一次，未配置 HUB_URL 时静默跳过）
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
 const getPhotoRankHandler = require('./getPhotoRank.js')
 const getTempCOSHandler = require('./getTempCOS.js')
+const hubReportHandler = require('./hubReport.js')
 const photoProcessHandler = require('./photoProcess.js')
 const {
     createDb,
@@ -30,7 +32,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.15'
+const FUNCTION_VERSION = 'v1.16'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -77,11 +79,17 @@ exports.main = async (event) => {
         httpclient: createHttpClient(),
     }
 
+    // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s
+    if (args.only === 'hub') {
+        return { hub: await hubReportHandler(ctx, FUNCTION_VERSION) }
+    }
 
     const tasks = [
         countPhotoHandler(ctx),
         getTempCOSHandler(ctx),
         photoProcessHandler(ctx),
+        // 友链上报内部自己按天 gate；失败不 throw，避免拖垮其他任务
+        hubReportHandler(ctx, FUNCTION_VERSION).catch((e) => 'hub failed: ' + (e && e.message)),
     ]
 
     const today = beijingToday()

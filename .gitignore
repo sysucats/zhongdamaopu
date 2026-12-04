@@ -34,6 +34,9 @@ wb_code/
 # 部署 skill 的独立仓库（github.com/sysucats/mp-deploy-skill），本地克隆不入库
 maintenance/mp-deploy-skill/
 
+# 友链中心服务的独立仓库（friend-link-hub），本地克隆不入库
+maintenance/friend-link-hub/
+
 # 支付宝云 CPT 命令行工具（本地安装的二进制，几十 MB，不入库）
 cpt.exe
 cpt

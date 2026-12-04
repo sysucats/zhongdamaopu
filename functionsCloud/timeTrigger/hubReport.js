@@ -1,0 +1,273 @@
+// 友链中心：每日上报 + 本地友链快照同步
+//
+// 两件事：
+//   1. 向中心上报本实例状态（首次上报即注册，中心侧默认 pending，等管理员批准）
+//   2. 从中心拉取本机已选友链的最新信息，回写 setting.friendLink.apps
+//      → info 页仍然只读本地 setting，不依赖中心可用性
+//
+// 环境变量（云函数 → 环境变量）：
+//   HUB_URL          中心地址，含 /http 前缀
+//   HUB_PRIVATE_KEY  本实例的 Ed25519 私钥（base64 PKCS8 DER，npm run genkey 生成）
+//   HUB_APP_ID       本实例 appid，缺省读 MP_APPID
+//
+// 没配齐就静默跳过：老部署不应因为没接中心而报错。
+
+const crypto = require('crypto')
+
+const GATE_ID = 'hubDailyGate'
+const STATE_ID = 'hubState'
+const LINK_ID = 'friendLink'
+
+function beijingToday() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+function readConfig() {
+  const url = String(process.env.HUB_URL || '').replace(/\/+$/, '')
+  const privateKey = String(process.env.HUB_PRIVATE_KEY || '').trim()
+  const appid = String(process.env.HUB_APP_ID || process.env.MP_APPID || '').trim()
+  return { url, privateKey, appid, ready: !!(url && privateKey && appid) }
+}
+
+// ---- 签名：与中心 lib/sign.js 必须逐字节一致 ----
+
+function sha256Hex(input) {
+  return crypto.createHash('sha256').update(input).digest('hex')
+}
+
+function canonicalString({ method, path, appid, timestamp, rawBody }) {
+  const body = rawBody === undefined || rawBody === null ? '' : rawBody
+  return [
+    'v1',
+    String(method || '').toUpperCase(),
+    String(path || '').toLowerCase(),
+    String(appid || '').toLowerCase(),
+    String(timestamp || ''),
+    sha256Hex(body),
+  ].join('\n')
+}
+
+function createKey(privateKeyB64) {
+  return crypto.createPrivateKey({
+    key: Buffer.from(privateKeyB64, 'base64'),
+    format: 'der',
+    type: 'pkcs8',
+  })
+}
+
+function publicKeyOf(key) {
+  return crypto.createPublicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
+}
+
+function signWith(key, { method, path, appid, timestamp, rawBody }) {
+  const canonical = canonicalString({ method, path, appid, timestamp, rawBody })
+  return crypto.sign(null, Buffer.from(canonical, 'utf8'), key).toString('base64')
+}
+
+// ---- 统计 ----
+
+function countOf(res) {
+  const value = res && (res.result !== undefined ? res.result : res.total)
+  return typeof value === 'number' && value >= 0 ? Math.min(value, 1000000) : 0
+}
+
+async function collectStats(db) {
+  const [cats, photos, notes] = await Promise.all([
+    db.collection('cat').count({ deleted: { $ne: 1 } }),
+    // 与 getUserStats 一致：只算审核通过的照片，待审不计入，避免对外虚高
+    db.collection('photo').count({ verified: true }),
+    db.collection('comment').count({ deleted: { $ne: true }, needVerify: { $ne: true } }),
+  ])
+  return { cats: countOf(cats), photos: countOf(photos), notes: countOf(notes) }
+}
+
+// ---- 主流程 ----
+
+async function loadSettings(db) {
+  const { result } = await db.collection('setting').findOne({ _id: LINK_ID })
+  const s = result || {}
+  return {
+    apps: Array.isArray(s.apps) ? s.apps : [],
+    profile: s.profile || {},
+    display: s.display || {},
+    syncedAt: s.syncedAt || null,
+  }
+}
+
+async function saveState(db, state) {
+  await db.collection('setting').findOneAndUpdate(
+    { _id: STATE_ID },
+    { $set: Object.assign({}, state, { updatedAt: new Date() }) },
+    { upsert: true }
+  )
+}
+
+async function postReport(ctx, cfg, payload, key, appid) {
+  const rawBody = JSON.stringify(payload)
+  const timestamp = Date.now()
+  const signature = signWith(key, {
+    method: 'POST', path: '/report', appid, timestamp, rawBody,
+  })
+  const res = await ctx.httpclient.request(cfg.url + '/report', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-App-Id': appid,
+      'X-Timestamp': String(timestamp),
+      'X-Signature': signature,
+    },
+    data: rawBody,
+    dataType: 'json',
+    timeout: 15000,
+  })
+  const body = res.data || {}
+  return { status: res.status, body }
+}
+
+/**
+ * 拉取已选友链的最新信息并回写。
+ * 中心没返回该 appid（被隐藏 / 被屏蔽）时打 missing 标记，不删条目——
+ * 删不删由管理员在管理页决定，自动删除会造成「友链无故消失」。
+ */
+async function syncFriendApps(ctx, cfg, apps) {
+  const ids = apps
+    .filter((a) => a && a.appid && a.source !== 'manual')
+    .map((a) => String(a.appid))
+  if (!ids.length) return { apps, changed: false }
+
+  const res = await ctx.httpclient.request(
+    cfg.url + '/apps?ids=' + encodeURIComponent(ids.join(',')),
+    { method: 'GET', dataType: 'json', timeout: 15000 }
+  )
+  const list = (res.data && res.data.data && res.data.data.apps) || []
+  const map = new Map(list.map((item) => [item.appid, item]))
+
+  let changed = false
+  const next = apps.map((a) => {
+    if (!a || !a.appid || a.source === 'manual') return a
+    const hit = map.get(String(a.appid))
+    if (!hit) {
+      if (a.missing) return a
+      changed = true
+      return Object.assign({}, a, { missing: true })
+    }
+    const merged = Object.assign({}, a, {
+      name: hit.name || a.name,
+      desc: hit.desc || '',
+      logo: hit.logoUrl || a.logo,
+      stats: hit.stats || {},
+      lastReportAt: hit.lastReportAt || null,
+      missing: false,
+    })
+    if (JSON.stringify(merged) !== JSON.stringify(a)) changed = true
+    return merged
+  })
+  return { apps: next, changed }
+}
+
+module.exports = async (ctx, functionVersion) => {
+  const cfg = readConfig()
+  if (!cfg.ready) {
+    return 'hub skipped: 未配置 HUB_URL / HUB_PRIVATE_KEY / HUB_APP_ID'
+  }
+
+  const db = ctx.cloud.db
+  const args = ctx.args || {}
+  const force = args.force_hub === true || args.force_hub === 'true' || args.only === 'hub'
+  const today = beijingToday()
+
+  if (!force) {
+    const { result: gate } = await db.collection('setting').findOne({ _id: GATE_ID })
+    if (gate && gate.lastRunDate === today) {
+      return 'hub skipped: 今天已上报'
+    }
+  }
+
+  const settings = await loadSettings(db)
+  const profile = settings.profile || {}
+  const name = String(profile.name || '').trim()
+
+  const key = createKey(cfg.privateKey)
+  const appid = cfg.appid
+  const stats = await collectStats(db)
+
+  if (!name) {
+    await saveState(db, {
+      appid,
+      status: 'needProfile',
+      message: '还没填写本小程序的名称，去「友链管理」补上后会自动上报',
+    })
+    return 'hub skipped: setting.friendLink.profile.name 为空'
+  }
+
+  const payload = {
+    appid,
+    publicKey: publicKeyOf(key),
+    name: name.slice(0, 20),
+    desc: String(profile.desc || '').slice(0, 60),
+    campus: String(profile.campus || '').slice(0, 20),
+    city: String(profile.city || '').slice(0, 20),
+    stats: Object.assign({}, stats, { version: String(functionVersion || '').slice(0, 20) }),
+  }
+  // logo 只在管理页主动上传时带（base64 进参数），日常上报不带，中心保留旧图
+  if (args.hub_logo && typeof args.hub_logo === 'string') {
+    payload.logo = args.hub_logo
+  }
+
+  let reportResult
+  try {
+    reportResult = await postReport(ctx, cfg, payload, key, appid)
+  } catch (e) {
+    await saveState(db, {
+      appid, status: 'error', message: '上报请求失败: ' + String(e && e.message).slice(0, 120),
+      stats, lastReportAt: new Date(),
+    })
+    return 'hub report failed: ' + String(e && e.message)
+  }
+
+  const body = reportResult.body || {}
+  const okStatus = reportResult.status >= 200 && reportResult.status < 300
+  const status = okStatus ? ((body.data && body.data.status) || 'ok') : 'rejected'
+
+  // 同步友链快照（上报失败也照做：本地展示不该被中心故障牵连）
+  let syncInfo = { apps: settings.apps, changed: false }
+  try {
+    syncInfo = await syncFriendApps(ctx, cfg, settings.apps)
+  } catch (e) {
+    syncInfo.error = String(e && e.message)
+  }
+
+  if (syncInfo.changed) {
+    await db.collection('setting').findOneAndUpdate(
+      { _id: LINK_ID },
+      { $set: { apps: syncInfo.apps, syncedAt: new Date() } },
+      { upsert: false }
+    )
+  }
+
+  await saveState(db, {
+    appid,
+    status: okStatus ? status : 'rejected',
+    httpStatus: reportResult.status,
+    message: okStatus
+      ? (status === 'pending' ? '已登记，等待中心管理员审核' : '上报成功')
+      : ((body.error && body.error.message) || '上报被拒绝'),
+    errorCode: (body.error && body.error.code) || '',
+    stats,
+    lastReportAt: new Date(),
+    syncedCount: syncInfo.apps ? syncInfo.apps.length : 0,
+  })
+
+  await db.collection('setting').findOneAndUpdate(
+    { _id: GATE_ID },
+    { $set: { lastRunDate: today, lastRunAt: new Date() } },
+    { upsert: true }
+  )
+
+  return {
+    httpStatus: reportResult.status,
+    status,
+    stats,
+    synced: syncInfo.apps ? syncInfo.apps.length : 0,
+  }
+}

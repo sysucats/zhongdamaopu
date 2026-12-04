@@ -279,6 +279,17 @@ async function catRelationOp(options) {
   })).result;
 }
 
+// 友链中心（op: state / list / report），私钥在云函数侧，前端只拿结果
+async function friendLinkOp(options) {
+  const app = getApp();
+  const openid = await getCurrentUserOpenid();
+  return (await app.cloud.function.invoke('unionOp', {
+    ...options,
+    openid: openid,
+    unionAction: "friendLinkOp",
+  })).result;
+}
+
 // 管理关系规则
 async function manageRelationRules(options) {
   const app = getApp();
@@ -364,6 +375,7 @@ module.exports = {
   medicalOp,
   getAchievementRank,
   catRelationOp,
+  friendLinkOp,
   manageRelationRules,
   initVaccineTypes,
   getURL,

@@ -195,6 +195,32 @@ page {
   overflow: hidden;
 }
 
+/* 友链的统计摘要（猫猫数 / 照片数 / 便利贴数），列数少时才够放得下 */
+.friend-link-stat {
+  width: 100%;
+  margin-top: -6rpx;
+  color: var(--color-gray-max);
+  font-size: 20rpx;
+  line-height: 1.4;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.friend-link-desc {
+  width: 100%;
+  color: var(--color-gray-max);
+  font-size: 20rpx;
+  line-height: 1.4;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* grid */
 .grid-item {
   display: flex;

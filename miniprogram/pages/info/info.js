@@ -12,10 +12,82 @@ import { signCosUrl } from "../../utils/common";
 
 const app = getApp();
 
+// 友链展示策略的默认值，与 manage/friendLinks 页保持一致
+const FRIEND_DISPLAY_DEFAULT = {
+  maxCount: 8,
+  columns: 4,
+  sortBy: "manual",
+  fields: ["cats"],
+  hideSilent: true,
+  showSelf: false,
+};
+// 超过这个时间没上报的算「沉默」，可被 hideSilent 过滤掉
+const FRIEND_SILENT_MS = 14 * 24 * 3600 * 1000;
+
+function friendTime(value) {
+  if (!value) return 0;
+  const t = new Date(value).getTime();
+  return isNaN(t) ? 0 : t;
+}
+
+// 按展示策略过滤/排序/截断，再拼一行统计文案
+function buildFriendApps(friendLink, selfAppid) {
+  const display = Object.assign({}, FRIEND_DISPLAY_DEFAULT, (friendLink && friendLink.display) || {});
+  const fields = Array.isArray(display.fields) ? display.fields : [];
+  const now = Date.now();
+  let apps = (friendLink && Array.isArray(friendLink.apps) ? friendLink.apps : []).slice();
+
+  apps = apps.filter((item) => {
+    if (!item || !item.appid) return false;
+    if (!display.showSelf && selfAppid && item.appid === selfAppid) return false;
+    if (display.hideSilent && item.source !== "manual" && item.lastReportAt) {
+      if (now - friendTime(item.lastReportAt) > FRIEND_SILENT_MS) return false;
+    }
+    return true;
+  });
+
+  const byManual = (a, b) => 0;
+  const sorters = {
+    manual: byManual,
+    cats: (a, b) => ((b.stats && b.stats.cats) || 0) - ((a.stats && a.stats.cats) || 0),
+    lastReportAt: (a, b) => friendTime(b.lastReportAt) - friendTime(a.lastReportAt),
+    name: (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh"),
+  };
+  apps.sort(sorters[display.sortBy] || byManual);
+
+  const maxCount = Number(display.maxCount) >= 0 ? Number(display.maxCount) : 8;
+  if (maxCount === 0) return { apps: [], columns: display.columns || 4 };
+  apps = apps.slice(0, maxCount);
+
+  apps = apps.map((item) => {
+    const stats = item.stats || {};
+    const parts = [];
+    if (fields.indexOf("cats") >= 0 && stats.cats) parts.push(stats.cats + " 只猫");
+    if (fields.indexOf("photos") >= 0 && stats.photos) parts.push(stats.photos + " 张照片");
+    if (fields.indexOf("notes") >= 0 && stats.notes) parts.push(stats.notes + " 张便利贴");
+    return Object.assign({}, item, {
+      logo: item.logo || "/pages/public/images/system/zdmp.png",
+      statsText: parts.join(" · "),
+      showDesc: fields.indexOf("desc") >= 0 && !!item.desc,
+    });
+  });
+
+  return { apps, columns: [2, 3, 4].indexOf(display.columns) >= 0 ? display.columns : 4 };
+}
+
+function selfAppid() {
+  try {
+    return (wx.getAccountInfoSync().miniProgram || {}).appId || "";
+  } catch (e) {
+    return "";
+  }
+}
+
 Page({
   data: {
     logo_img,
     friendApps: [],
+    friendCols: 4,
     friendLinkImgLoaded: false,
     text_cfg: text_cfg,
 
@@ -146,6 +218,11 @@ Page({
             icon: "icon-adjust-horizontal"
           },
           {
+            name: "友链管理",
+            path: "/pages/manage/friendLinks/friendLinks",
+            icon: "icon-relation"
+          },
+          {
             name: "投喂记录",
             path: "/pages/manage/rewards/rewards",
             icon: "icon-redpacket"
@@ -174,13 +251,14 @@ Page({
     });
 
     const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
-    
-    let { apps } = friendLinkRes;
+
+    const { apps, columns } = buildFriendApps(friendLinkRes, selfAppid());
     for (let i = 0; i < apps.length; i++) {
       apps[i].logo = await signCosUrl(apps[i].logo);
     }
     this.setData({
       friendApps: apps,
+      friendCols: columns,
     });
 
     // 设置为特邀用户

@@ -1,0 +1,6 @@
+{
+  "usingComponents": {
+    "no-auth": "/components/noAuth/noAuth"
+  },
+  "navigationBarTitleText": "友链管理"
+}
