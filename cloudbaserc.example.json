@@ -1,0 +1,60 @@
+{
+	"version": "1.0",
+	"env": "maopu",
+	"functionRoot": "./functionsCloud",
+	"functions": [
+		{
+			"name": "unionOp",
+			"path": "./unionOp",
+			"main": "index.main",
+			"memory": 1024,
+			"timeout": 60,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			]
+		},
+		{
+			"name": "timeTrigger",
+			"path": "./timeTrigger",
+			"main": "index.main",
+			"memory": 1024,
+			"timeout": 60,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			]
+		},
+		{
+			"name": "testRunner",
+			"path": "./../maintenance/test-cloud/function",
+			"main": "index.main",
+			"memory": 256,
+			"timeout": 20,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			]
+		},
+		{
+			"name": "migrate",
+			"path": "./functionsCloud/migrate",
+			"main": "index.main",
+			"memory": 1024,
+			"timeout": 60,
+			"ignore": [
+				"node_modules",
+				"node_modules/**/*",
+				"*.zip",
+				"*.md"
+			],
+			"runtime": "Nodejs18"
+		}
+	]
+}

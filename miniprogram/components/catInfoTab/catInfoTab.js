@@ -270,7 +270,7 @@ Component({
       this.jsData.loadingPhotos = true;
       this.setData({ photo: [], photoMax: 0, loadingPhotos: true });
       try {
-        const { result: photoRes } = await app.mpServerless.db.collection('photo').count(filter);
+        const { result: photoRes } = await app.cloud.db.collection('photo').count(filter);
         if (!this.isPhotoRequestCurrent(generation, filter)) return;
         this.setData({ photoMax: photoRes });
       } catch (error) {
@@ -329,7 +329,7 @@ Component({
       this.setData({ loadingPhotos: true });
       try {
         const now = photo.length;
-        var { result: newPhotos } = await app.mpServerless.db.collection('photo').find(qf, { sort: { mdate: -1 }, skip: now, limit: photoStep })
+        var { result: newPhotos } = await app.cloud.db.collection('photo').find(qf, { sort: { mdate: -1 }, skip: now, limit: photoStep })
         await fillUserInfo(newPhotos, "_openid", "userInfo");
 
         console.log("[loadMorePhotos] -", newPhotos);

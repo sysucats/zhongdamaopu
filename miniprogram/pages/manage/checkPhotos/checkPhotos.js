@@ -82,12 +82,12 @@ Page({
 
     try {
       // 获取所有未审核照片
-      var { result: total_count } = await app.mpServerless.db.collection('photo').count({ verified: false });
+      var { result: total_count } = await app.cloud.db.collection('photo').count({ verified: false });
 
       var pools = [];
       for (var i = 0; i < total_count; i += 100) {
         pools.push(
-          app.mpServerless.db.collection('photo').find(
+          app.cloud.db.collection('photo').find(
             { verified: false },
             { skip: i, limit: 100 }
           )
@@ -555,7 +555,7 @@ Page({
             photo: photo,
             target_cat_id: transfer_cat_id,
           });
-          const { result: latest } = await app.mpServerless.db.collection('photo').findOne({
+          const { result: latest } = await app.cloud.db.collection('photo').findOne({
             _id: photo._id
           });
           if (!latest || latest.cat_id !== transfer_cat_id) {

@@ -149,7 +149,7 @@ Component({
     // 读 cat 上的旧绝育标记（只读，失败不影响医疗记录列表）
     async loadSterilizeInfo(catId) {
       try {
-        const { result } = await app.mpServerless.db.collection('cat').findOne({ _id: catId });
+        const { result } = await app.cloud.db.collection('cat').findOne({ _id: catId });
         if (!result) return null;
         return {
           // 只填了日期没勾「已绝育」的老数据同样算已绝育

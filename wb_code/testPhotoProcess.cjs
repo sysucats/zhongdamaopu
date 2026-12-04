@@ -6,7 +6,7 @@
 const path = require('path');
 const assert = require('assert');
 
-const TARGET = path.resolve(__dirname, '../functionsEMAS/timeTrigger/photoProcess.js');
+const TARGET = path.resolve(__dirname, '../functionsCloud/timeTrigger/photoProcess.js');
 delete require.cache[TARGET];
 const photoProcess = require(TARGET);
 

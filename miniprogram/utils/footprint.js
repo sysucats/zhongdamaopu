@@ -11,13 +11,13 @@ export async function loadFootprintComments(openid) {
   let skip = 0;
   let batch;
   do {
-    const response = await app.mpServerless.db.collection('comment').find(
+    const response = await app.cloud.db.collection('comment').find(
       { user_openid: openid, deleted: { $ne: true } },
       { sort: { create_date: -1, _id: -1 }, skip, limit }
     );
     batch = response.result;
     skip += batch.length;
-    // EMAS 客户端查询不认 $exists，在此排除照片评论。
+    // $exists 语义不可靠，在此排除照片评论。
     comments.push(...batch.filter(comment => !comment.photo_id));
   } while (batch.length === limit);
   return comments;

@@ -161,11 +161,10 @@ const init_setting = [{
 module.exports = {
   // 云函数的名称
   functions: {
-    "timeTrigger": "v1.6",
-    "unionOp": "v1.6",
+    "timeTrigger": "v1.10",
+    "unionOp": "v1.15",
   },
   collections: {
-    // "app_secret": default_init_data,
     "badge": default_init_data,
     "badge_def": default_init_data,
     "achievement": default_init_data,
@@ -216,7 +215,7 @@ module.exports = {
       memorySize: 256, // MB
       timeout: 59, // s
     },
-    // timeTrigger 配置：内存 1024MB（jimp + 双字体 + cos 较吃内存），超时 60s（timeBudget 60s）
+    // timeTrigger 配置：内存 1024MB（jimp + 双字体 + cos 较吃内存），超时 60s（平台上限），photoProcess 内部预算 45s
     timeTrigger: {
       memorySize: 1024, // MB
       timeout: 60, // s

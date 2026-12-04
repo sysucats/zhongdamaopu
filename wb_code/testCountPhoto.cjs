@@ -3,7 +3,7 @@
 const path = require('path');
 const assert = require('assert');
 
-const TARGET = path.resolve(__dirname, '../functionsEMAS/timeTrigger/countPhoto.js');
+const TARGET = path.resolve(__dirname, '../functionsCloud/timeTrigger/countPhoto.js');
 delete require.cache[TARGET];
 const countPhoto = require(TARGET);
 

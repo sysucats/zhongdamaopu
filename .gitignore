@@ -22,13 +22,32 @@ miniprogram/appSecret.js
 .workbuddy
 .claude
 *.bak
-functionsEMAS/*.zip
 docs/
 private.*.key
+.cpt-login.json
 preview-qrcode.png
 badgeAssets/*
-functionsEMAS/**/*.zip
+functionsCloud/*.zip
+functionsCloud/**/*.zip
 wb_code/
 
-# 一次性导入函数的内嵌图片数据（由 wb_code/buildBadgeImport.cjs 生成）
-functionsEMAS/temp/importBadges/data.js
+# 部署 skill 的独立仓库（github.com/sysucats/mp-deploy-skill），本地克隆不入库
+maintenance/mp-deploy-skill/
+
+# 支付宝云 CPT 命令行工具（本地安装的二进制，几十 MB，不入库）
+cpt.exe
+cpt
+
+# CPT 部署配置（含个人环境 ID，用 cloudbaserc.example.json 作模板）
+cloudbaserc.json
+
+# 数据库迁移用的临时目录（导出包、转换后的中间文件，含用户数据）
+data-migration/
+*.tar.gz
+
+# 发版说明只在本地与 GitHub/Gitee Release 正文里，不入库
+release-notes-*.md
+
+# 测试辅助函数（由 maintenance/test-cloud 的 --deploy 同步，勿手改）
+functionsCloud/testRunner/
+functionsCloud/migrate/secret.js

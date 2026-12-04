@@ -32,10 +32,12 @@ git diff <上一tag>..HEAD --stat | tail -3                                     
 <历史累积的注意事项，按版本从新到旧排列，只增不删（废弃段落经确认后可删，如 1.13.x 分包迁移段）>
 
 【注意（从B站视频过来）】
-<固定段落：B站视频观众需迁移到 EMAS>
+<固定段落：B站视频观众需按最新部署文档重新部署>
 ```
 
 注意：说明先发给维护者确认，再发布。
+
+说明文件 `release-notes-vX.Y.Z.md` **不入库**（`.gitignore` 已忽略 `release-notes-*.md`），只作为下面「GitHub 发布」`--notes-file` 的输入，正文最终落在 Release 里。
 
 ## 3. GitHub 发布
 

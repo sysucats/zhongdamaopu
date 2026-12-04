@@ -28,7 +28,7 @@ async function _likeGet(item_ids) {
     return [];
   }
   await ensureUser();
-  const { result } = await app.mpServerless.db.collection('inter').find({ type: TYPE_LIKE, uid: user.openid, item_id: { $in: item_ids } });
+  const { result } = await app.cloud.db.collection('inter').find({ type: TYPE_LIKE, uid: user.openid, item_id: { $in: item_ids } });
   return result;
 }
 
@@ -70,7 +70,7 @@ async function likeToInvite() {
     return;
   }
 
-  const { result: count } = await app.mpServerless.db.collection('inter').count({ type: TYPE_LIKE, uid: user.openid });
+  const { result: count } = await app.cloud.db.collection('inter').count({ type: TYPE_LIKE, uid: user.openid });
 
   if (count >= 2) {
     console.log("invite user with like_count >= 2");

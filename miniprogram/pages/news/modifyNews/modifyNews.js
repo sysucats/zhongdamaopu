@@ -77,7 +77,7 @@ Page({
 
   async loadNews() {
     const that = this;
-    const { result } = await app.mpServerless.db.collection('news').findOne({
+    const { result } = await app.cloud.db.collection('news').findOne({
       _id: this.data.news_id
     })
     console.log("[loadNews] - NewsDetail:", result);

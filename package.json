@@ -1,10 +1,14 @@
 {
   "name": "zhongdamaopu",
-  "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsEMAS 云函数 + wb_code 工具脚本）",
+  "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsCloud 云函数）",
   "private": true,
   "scripts": {
-    "build:npm": "node wb_code/buildNpm.mjs",
-    "preview": "node wb_code/preview.mjs"
+    "build:npm": "node maintenance/scripts/buildNpm.mjs",
+    "preview": "node maintenance/scripts/preview.mjs",
+    "upload": "node maintenance/scripts/upload.mjs",
+    "deploy": "node maintenance/scripts/deploy.mjs",
+    "test:cloud": "node maintenance/test-cloud/run.mjs",
+    "login": "node maintenance/scripts/login.mjs"
   },
   "devDependencies": {
     "miniprogram-ci": "^2.1.48"

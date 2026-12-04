@@ -10,6 +10,12 @@ Page({
     text_cfg: text_cfg,
     github_link: "https://github.com/sysucats/zhongdamaopu",
     update_log: [{
+      version: "v2.0.0",
+      content: [
+        "后端迁移到支付宝云，云函数与数据库访问层重写"
+      ],
+      time: "2026/12/3"
+    }, {
       version: "v1.20.6",
       content: [
         "猫友圈新增推荐关注，公告可关联猫猫（感谢1339068220-bit）",

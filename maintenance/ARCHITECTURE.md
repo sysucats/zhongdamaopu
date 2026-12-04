@@ -1,0 +1,131 @@
+# 架构与开发须知
+
+> 部署步骤不在这里，见 [支付宝云部署指南](./DEPLOY-ALIPAY-CLOUD.md)。
+> 本文只讲三件事：系统怎么分层、代码在哪、哪些地方不能顺手改。
+
+## 1. 架构
+
+| 层 | 实现 | 说明 |
+|---|---|---|
+| 小程序端 | `@alipay/faas-web-sdk`，`runtime: 'WEICHAT_MINI'` | 微信小程序只能用 Web SDK（AK/SK 签名）访问支付宝云 |
+| 前端 → 数据库 | 云函数 `unionOp` 的 `dbOp` 动作 | **Web SDK 没有数据库能力**，前端所有 db 查询走云函数中转 |
+| 前端 → 业务 | 云函数 `unionOp` 的各个 action | 30+ 个业务 action |
+| 云函数底层 | `@alipay/faas-server-sdk` | 由 `functionsCloud/*/_adapter.js` 包装成统一的 `ctx.cloud` |
+| 用户身份 | 自建登录态 | `wx.login` → `jscode2session` → 自签 token 存 `session` 集合（7 天） |
+| 照片存储 | 腾讯云 COS | 云函数签发 STS 临时凭证给前端 |
+
+三个必须知道的事实：
+
+1. **前端不能直连数据库**。Web SDK 只提供 `callFunction` 和文件存储，
+   前端 145 处 `db.collection(...).find()` 由 `miniprogram/utils/cloud/db.js`
+   合并成一批发给云函数 `dbOp`。
+2. **`dbOp` 是只读代理**，有集合白名单、条数上限（单次 100，最多 1000，一批最多 20 个查询），
+   并禁用 `$out/$merge/$where/$function` 等阶段。它不是通用数据库通道。
+3. **身份是自己签发的**，不是平台给的。所以第一次进小程序会多一次 `wx.login` + 换 token 的
+   往返，之后走本地缓存。
+
+## 2. 代码地图
+
+```
+miniprogram/
+├── appSecret.js            # 环境参数（.gitignore，需自己创建）
+├── appSecret.demo.js       # 上面那个文件的模板
+├── config.js               # 业务配置 + 引用 appSecret
+└── utils/cloud/
+    ├── index.js            # 造出 app.cloud（function / db / file / user）
+    ├── auth.js             # 登录态：wx.login → token → storage 缓存
+    └── db.js               # db 只读代理，合批后调云函数 dbOp
+
+functionsCloud/
+├── unionOp/                # 业务函数（含 login、dbOp、38 个业务 handler）
+│   ├── index.js            # exports.main 入口 + 鉴权闸门
+│   ├── _adapter.js         # 平台 SDK → ctx.cloud 适配层
+│   ├── config.js           # 读环境变量（MP_* / OSS_*）
+│   ├── cache.js            # 跨实例缓存（access_token、COS 临时凭证）
+│   ├── auth.js             # 登录态签发与解析
+│   ├── dbOp.js             # 前端只读代理
+│   ├── dateQuery.js        # 日期范围条件的正确写法（date 字段必须用 {$date}）
+│   ├── initData.js         # 部署时灌初始数据（幂等，集合非空即跳过）
+│   └── seedData.js         # 由 deploy.mjs 生成，勿手改
+├── migrate/               # 数据导入专用函数（迁移期间临时部署，导完删除）
+│   ├── index.js           # 批量写入 / 清空 / 统计，靠 secret.js 开关
+│   └── secret.js          # 由 maintenance/migrate/run.mjs 生成，.gitignore 忽略
+└── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
+    ├── photoProcess.js     # 照片压缩 + 水印 + 上传回写
+    ├── dateQuery.js        # 同上（两个函数各自打包，各存一份）
+    ├── imageOps.js         # 纯 JS 解码/缩放/合成/编码（jpeg-js + pngjs，不用 jimp）
+    └── wmRender.js         # 水印文字渲染（opentype.js 展平轮廓 + 扫描线填充）
+
+maintenance/scripts/
+├── deploy.mjs              # npm run deploy：部署 unionOp / timeTrigger + 灌初始数据
+├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
+├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
+├── typecheck.mjs           # 字段类型体检：查 date 与 string 混写（退出码 1 = 有问题）
+├── preview.mjs             # npm run preview：出预览二维码
+└── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
+
+maintenance/migrate/        # 数据导入：dump → ndjson → 云端（用法见该目录 README）
+maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见该目录 README）
+```
+
+## 3. 集合清单
+
+**集合不需要手工创建**：往一个不存在的集合写入时，支付宝云会自动建集合（实测通过）。
+初始数据也不用手工导，`npm run deploy` 会顺手灌进 `science`（11 条科普问答）和
+`setting`（5 条后台配置）。
+
+| 集合 | 用途 |
+|---|---|
+| `session` | 登录态 token（**必需**，由云函数写入） |
+| `cache` | 短期缓存（access_token、COS 临时凭证，**必需**，由云函数写入） |
+| `cat` | 猫猫档案 |
+| `photo` / `photo_rank` | 照片 / 拍照榜 |
+| `user` / `rating` / `comment` / `inter` | 用户、评分、留言、互动 |
+| `badge` / `badge_def` / `badge_rank` / `badge_code` | 徽章体系 |
+| `achievement` / `achievement_def` / `achievement_material` | 成就体系 |
+| `adoption` / `medical` / `vaccine` | 领养、医疗、疫苗 |
+| `news` / `science` / `feedback` / `reward` | 公告、科普、反馈、赞赏 |
+| `setting` | 业务配置（关联规则、疫苗类型、榜单闸门等） |
+
+前端只读代理（`dbOp`）另有白名单，只放行其中 16 个集合，`session`、`cache`、
+`medical`、`vaccine` 等一律拒绝——这是刻意设计的，改白名单请先看
+`functionsCloud/unionOp/dbOp.js` 顶部的安全约束。
+
+`app_secret` 是 EMAS 时代把密钥存在库里的遗留集合，迁移到支付宝云后改为读环境变量，
+代码里已无引用，导入时直接跳过并清空（见 `maintenance/migrate/schema.mjs`）。
+
+全库只有 `photo` 集合有索引（三条），建法见部署 skill 的第 14 步：索引不会自动生成，
+SDK 里也没有建索引的 API，漏建不报错，只是数据量上来后明显变慢。
+
+## 4. 已知限制
+
+| 限制 | 说明 | 影响 |
+|---|---|---|
+| 前端无数据库直连 | Web SDK 只支持 `callFunction` 和文件存储 | 新增前端查询要经 `dbOp` 白名单，或加 action |
+| `dbOp` 只读 | 刻意不提供写操作 | 前端新增写需求必须走后端 action，不能直连 |
+| 一批最多 20 个查询 | `db.js` 合批上限 | 一屏超过 20 个查询会拆成多批 |
+| 单次查询最多 1000 条 | 适配层 `MAX_LIMIT` | 超过要分页 |
+| 默认超时 5 秒 | `utils/cloud/index.js` 的 `DEFAULT_TIMEOUT` | 长任务（如识猫推理）要用 `app.cloud.transport.setTimeout(30000)` 临时调大 |
+| `update` 无 upsert | 支付宝云 `update` 本身不支持 upsert | `updateOne` / `findOneAndUpdate` 传 `{upsert:true}` 时由适配层先查后插（`updateMany` 仍不支持 upsert） |
+| 更新操作符有限 | `$set/$setOnInsert/$inc/$unshift/$addToSet/$pull/$unset` 等已映射 | 遇到未映射的操作符适配层会直接抛错（不静默丢更新），需先补映射 |
+| 识猫函数不在本仓库 | 依赖独立的图像识别函数 | 不部署则识猫页不可用 |
+| 版本号会过期 | `functionsCloud/*/index.js` 的 `FUNCTION_VERSION` 才是准的 | 不要拿文档里的数字当验收标准 |
+| 运行时锁死 Node **18.18.2** | 支付宝云只提供 `NODE JS 18`；`cloudbaserc.json` 的 `runtime` 字段会被忽略（改成 `Nodejs20` 部署显示成功，实际仍是 18.18.2） | Node 18 已于 2025-04 EOL，不再有安全补丁；依赖不能选 `engines` 要求 ≥19 的版本（本地 Node 22 装得上，云端运行会炸） |
+
+## 5. 开发时容易踩的坑
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 所有需要登录的接口都返回 `needLogin` | 环境变量没配，或 AppSecret 不对 | 补齐 `MP_APPID`/`MP_SECRET`，看云函数日志里 `jscode2session` 的 `errcode` |
+| 请求报鉴权失败 / 401 / 403 | AK/SK 错误、被轮换，或 `appId` 不被接受 | 核对 AK/SK；`appId` 填微信小程序 AppID，若仍失败可尝试去掉该字段 |
+| 首页首屏偶发空白 | 首屏查询早于登录完成 | 设计如此（`dbOp` 放行匿名只读），若持续空白查 `dbOp` 日志 |
+| 写入报「集合不存在 / collection not found」 | 极少见，集合是写入时自动建的 | 检查云函数是否连了正确的环境；手动在控制台建一次也可绕过 |
+| 改了 `dbOp` 白名单结果没生效 | 函数没重新部署 | `npm run deploy`，再用自检页确认版本号变了 |
+| 上传照片报 `ERR_REQUIRE_ESM`（`decode-uri-component/index.js` 是 ES Module） | `unionOp/package.json` 的 `overrides` 把它钉到了 0.4+（ESM only），而 `minio@8 → query-string@7` 是 CommonJS，只能吃 0.2.x | 覆盖版本改成 `0.2.2`（仍是修复了 ReDoS 的版本），重新 `npm run deploy` |
+| 本地 `npm install` 报 `EBADENGINE` | 各函数 `package.json` 声明了 `"engines": { "node": ">=18 <19" }`，本地是 22 | 刻意的：提醒你已经离开目标运行时。部署时依赖在云端装，不受影响 |
+| 改了 `package.json` 但版本没变 | 云端按 `package-lock.json` 装依赖，lock 没跟着更新就会装回旧版本 | 改完在该函数目录跑 `npm install --package-lock-only`，**lock 必须提交**（unionOp / timeTrigger 两份都要） |
+| 按日期范围查出来永远是 0 条（榜单空白、关注流没内容、统计页本月新增为 0） | 库里日期字段是 `date` 类型，但查询值直接传 `new Date()` 或 ISO 字符串时，服务端按 `string` 比较，类型不匹配 → **静默返回 0 条，不报错** | 范围条件必须写成 MongoDB Extended JSON：`{ $gte: { $date: d.toISOString() } }`。用 `dateQuery.js`（云函数侧）或 `miniprogram/utils/dateQuery.js`（前端侧）的 `gt/gte/lt/lte`，不要手写 |
+| 「本月」数据每月 1 号前 8 小时对不上、事件日期显示早一天 | 云端容器 **TZ = UTC**，`new Date(y, m, 1)` / `getMonth()` / `getDate()` 取到的都是 UTC 分量 | 需要北京时间的地方先 `+8h` 再取 UTC 分量，或 `new Date(Date.UTC(...) - 8h)`。参考 `getPhotoRank.js` 的 `firstDay`、`timeTrigger/index.js` 的 `beijingToday()` |
+| 同一字段既存 `date` 又存 `string`：排序错乱、范围查询只命中一部分 | 写入代码把 `new Date().toISOString()` 的**结果**直接塞进库（历史遗留：`updateCat` 的 create_time/update_time/adopt_time、`medicalOp` 的 sterilized_time 曾这么写） | 写库的日期一律用 `new Date()` 对象；`toISOString()` 只用于日志和查询条件（`{$date: ...}`）。改完跑 `node maintenance/scripts/typecheck.mjs`，退出码非 0 就是还有混类型 |
+
+部署过程中的报错（环境变量、域名、消息模板、审核被拒等）见部署 skill 的排查手册。

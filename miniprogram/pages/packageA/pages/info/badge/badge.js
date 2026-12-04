@@ -143,7 +143,7 @@ Page({
       this.jsData.badgeDefMap = await loadBadgeDefMap();
       await this.checkBadgeDefEmpty();
     }
-    const { result: lastesBadges } = await app.mpServerless.db.collection("badge").find({
+    const { result: lastesBadges } = await app.cloud.db.collection("badge").find({
       _openid: this.data.user.openid,
       reason: "checkIn"
     }, {
@@ -178,14 +178,14 @@ Page({
 
   async checkDailyLimit() {
     // 检查广告次数上限
-    const { result: picAdBadges } = await app.mpServerless.db.collection("badge").find({
+    const { result: picAdBadges } = await app.cloud.db.collection("badge").find({
       _openid: this.data.user.openid,
       reason: "watchPictureAD"
     }, {
       sort: { acquireTime: -1 },
       limit: 10
     })
-    const { result: videoAdBadges } = await app.mpServerless.db.collection("badge").find({
+    const { result: videoAdBadges } = await app.cloud.db.collection("badge").find({
       _openid: this.data.user.openid,
       reason: "watchVideoAD"
     }, {

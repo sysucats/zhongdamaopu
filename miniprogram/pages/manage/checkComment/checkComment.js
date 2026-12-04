@@ -74,7 +74,7 @@ Page({
     this.setData({ historyLoading: true, historyError: '' });
     try {
       // 只展示已通过且未删除的内容。
-      const { result: list } = await app.mpServerless.db.collection('comment').find({
+      const { result: list } = await app.cloud.db.collection('comment').find({
         needVerify: { $ne: true }, deleted: { $ne: true },
       }, { sort: { check_time: -1, create_date: -1, _id: -1 }, skip: previous.length, limit: 20 });
       await fillUserInfo(list.filter(item => item.user_openid), 'user_openid', 'userInfo');
@@ -121,7 +121,7 @@ Page({
   async loadComments() {
     // 常用的对象
     var comments = [];
-    var { result } = await app.mpServerless.db.collection('comment').find({
+    var { result } = await app.cloud.db.collection('comment').find({
       needVerify: { $eq: true },
       deleted: { $ne: true }
     }, {
@@ -204,7 +204,7 @@ Page({
 
   openBigPhoto(e) {
     let pid = e.currentTarget.dataset.pid;
-    // EMAS 外链可能含中文目录，previewImage 要求 URL 先编码
+    // 外链可能含中文目录，previewImage 要求 URL 先编码
     try { pid = encodeURI(decodeURI(pid)); } catch (err) { pid = encodeURI(pid); }
     wx.previewImage({
       urls: [pid]

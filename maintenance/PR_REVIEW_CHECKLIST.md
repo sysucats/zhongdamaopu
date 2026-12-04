@@ -95,10 +95,10 @@ ls miniprogram/components
 
 ```bash
 # 6.1 本 PR 是否新增了数据集合引用（替换为实际 collection 名逐一判断）
-git diff master...HEAD -- 'functionsEMAS/**' | grep -E '^\+' | grep -oE "collection\(['\"][^'\"]+['\"]\)" | sort -u
+git diff master...HEAD -- 'functionsCloud/**' | grep -E '^\+' | grep -oE "collection\(['\"][^'\"]+['\"]\)" | sort -u
 
 # 6.2 云函数侧新增写入的字段（判断哪些是"原始数据"、哪些是可计算字段）
-git diff master...HEAD -- 'functionsEMAS/**' | grep -E '^\+' | grep -iE 'add|update|\$set'
+git diff master...HEAD -- 'functionsCloud/**' | grep -E '^\+' | grep -iE 'add|update|\$set'
 
 # 6.3 小程序侧本地存储新增 key
 git diff master...HEAD -- 'miniprogram/**' | grep -E '^\+' | grep -oE "(setStorageSync|getStorageSync)\(['\"][^'\"]+['\"]" | sort -u
@@ -114,10 +114,10 @@ git diff master...HEAD -- 'miniprogram/**' | grep -E '^\+' | grep -oE "(setStora
 
 ```bash
 # 7.1 云函数改动范围与规模
-git diff master...HEAD --stat -- 'functionsEMAS/**'
+git diff master...HEAD --stat -- 'functionsCloud/**'
 
 # 7.2 是否有循环内逐条 await 查询（N+1，数据量大时的性能隐患）
-git diff master...HEAD -- 'functionsEMAS/**' | grep -nE '^\+.*(for|while).*' 
+git diff master...HEAD -- 'functionsCloud/**' | grep -nE '^\+.*(for|while).*' 
 ```
 
 **判定标准**：
@@ -157,9 +157,9 @@ git status --short | grep miniprogram_npm
 
 ```bash
 # 9.1 推荐：走仓库脚本（自动读 project.config.json 的 appid、产出 preview-qrcode.png）
-node wb_code/preview.mjs                          # 默认首页
-node wb_code/preview.mjs pages/catDetail/catDetail            # 指定页面
-node wb_code/preview.mjs pages/catDetail/catDetail "id=123"   # 页面 + 启动参数
+npm run preview                                   # 默认首页
+npm run preview -- pages/catDetail/catDetail            # 指定页面
+npm run preview -- pages/catDetail/catDetail "id=123"   # 页面 + 启动参数
 
 # 9.2 兜底：纯命令行（脚本不可用时）
 miniprogram-ci preview \
@@ -190,6 +190,17 @@ Node API 关键参数（脚本里就是传这些）：
 | `scene` | 否 | 场景值，默认 1011 |
 | `onProgressUpdate` | 否 | 进度回调 |
 
+**上传开发版（等价开发者工具「上传」）**：日常 review 用 preview 就够；只有确实要把这一版交出去（测试、送审）才上传。
+
+```bash
+npm run upload                                   # 版本号取 config.js 的 app_version，备注取 release-notes-v<版本>.md 的标题
+npm run upload -- 1.20.7 "改动说明"               # 显式指定版本号与备注
+```
+
+- 与开发者工具口径一致：`setting.useProjectConfig`（含 `minified: true`），手动 `minify:false` 会因源码超 2MB 被拒
+- 上传 ≠ 上线：后台「版本管理 → 开发版本 → 提交审核 → 发布」仍要人工点
+- 后台「开发设置 → 小程序代码上传 → IP 白名单」要放行本机公网 IP，否则报 `80082`
+
 **判定标准**：
 - [ ] `preview` 编译通过、无报错（报错 = 直接阻塞合并，不看代码质量了）
 - [ ] 生成 `preview-qrcode.png` 并扫码进真机：目标页面无白屏、无样式错乱、无接口报错
@@ -197,11 +208,12 @@ Node API 关键参数（脚本里就是传这些）：
 - [ ] 私钥不入库：`private.*.key` 已在 `.gitignore`，CI 环境用 `MP_PRIVATE_KEY_PATH` 注入
 - [ ] 改动依赖或 `app.json` 后必须重新 preview，确认包体积与分包加载正常
 - [ ] `preview-qrcode.png` 属临时产物，不提交
+- [ ] 需要上传时：版本号与 `config.js` 的 `app_version` 一致，`release-notes-v<版本>.md` 已更新，备注写清本次改动
 
 ## 10. 通用收尾
 
 - [ ] 交叉核对：涉及数据计算/统计的改动，结果抽样验证
 - [ ] 改配置文件前有备份习惯：合并前 `git tag` 或记录 commit hash
-- [ ] wxs/云函数两侧字段名同步（EMAS 云函数侧对应改动的兼容性）
+- [ ] wxs/云函数两侧字段名同步（云函数侧对应改动的兼容性）
 - [ ] PR 说明覆盖代码改动：逐条对照 diff 中的功能点，PR 描述未提及的功能改动必须补充说明（含动机、影响范围、验证方式）；"PR 说改了 A，代码还顺手动了 B"视为不合规
 - [ ] 无新增无用文件：diff 中新增的每个文件都被引用（工具/测试/文档类需说明保留原因）；顺手删除已无引用的死代码文件，不留孤儿文件

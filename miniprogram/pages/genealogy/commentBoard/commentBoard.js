@@ -144,7 +144,7 @@ Page({
   },
 
   async loadCat() {
-    var cat = (await app.mpServerless.db.collection('cat').findOne({ _id: this.jsData.cat_id, deleted: { $ne: 1 } })).result;
+    var cat = (await app.cloud.db.collection('cat').findOne({ _id: this.jsData.cat_id, deleted: { $ne: 1 } })).result;
     console.log(cat);
 
     // 获取头像
@@ -316,9 +316,9 @@ Page({
       deleted: { $ne: true },
       cat_id: this.jsData.cat_id
     };
-    // EMAS 客户端查询不认 $exists，照片评论在客户端过滤；
+    // $exists 语义不可靠，照片评论在客户端过滤；
     // 分页偏移用原始拉取数（fetchedCount）对齐，避免漏拉
-    var res = (await app.mpServerless.db.collection('comment').find(qf, { skip: this.jsData.fetchedCount, sort: { create_date: -1 }, limit: 10 })).result;
+    var res = (await app.cloud.db.collection('comment').find(qf, { skip: this.jsData.fetchedCount, sort: { create_date: -1 }, limit: 10 })).result;
     this.jsData.fetchedCount += res.length;
     console.log(res);
     if (res.length === 0) {
@@ -411,10 +411,10 @@ Page({
   },
 
   async ifSendNotifyVeriftMsg() {
-    const subMsgSetting = (await app.mpServerless.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
+    const subMsgSetting = (await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
     const triggerNum = subMsgSetting.verifyPhoto.triggerNum;  //几条未审核才触发
     // console.log("triggerN",triggerNum);
-    var numUnchkPhotos = (await app.mpServerless.db.collection('comment').count({
+    var numUnchkPhotos = (await app.cloud.db.collection('comment').count({
       needVerify: true
     })).result;
 

@@ -12,7 +12,7 @@ function decodeOption(value = '') {
 }
 
 async function callCatalog(action, data) {
-  const response = await app.mpServerless.function.invoke('unionOp', { unionAction: 'manageAchievementCatalog', action, data });
+  const response = await app.cloud.function.invoke('unionOp', { unionAction: 'manageAchievementCatalog', action, data });
   const result = response.result;
   if (!result?.ok) throw new Error(result?.error || '操作失败');
   return result;
@@ -369,7 +369,7 @@ Page({
     const catId = this.data.form.rule?.filter?.catId;
     if (!catId) return;
     try {
-      const { result: cat } = await app.mpServerless.db.collection('cat').findOne({ _id: catId });
+      const { result: cat } = await app.cloud.db.collection('cat').findOne({ _id: catId });
       this.setData({ filterCatName: cat?.name || '猫猫已删除' });
     } catch (error) {
       this.setData({ filterCatName: catId });

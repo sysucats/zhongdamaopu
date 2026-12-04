@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@alicloud/mpserverless-sdk": "^3.1.5",
+    "@alipay/faas-web-sdk": "^1.1.33",
     "crypto": "^1.0.1",
     "crypto-js": "^4.2.0",
     "wx-canvas-2d": "^2.5.1"

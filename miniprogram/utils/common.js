@@ -8,7 +8,7 @@ import { getCacheItem, setCacheItem } from "./cache";
 async function getCurrentUserOpenid() {
   try {
     const app = getApp();
-    const res = await app.mpServerless.user.getInfo({
+    const res = await app.cloud.user.getInfo({
       authProvider: 'wechat_openapi'
     });
     if (res.success) {
@@ -49,20 +49,26 @@ async function uploadFile(options) {
   const filePath = options.filePath;
 
   if (!use_private_tencent_cos) {
-    return await app.mpServerless.file.uploadFile({
+    return await app.cloud.file.uploadFile({
       filePath: filePath, // 小程序临时文件路径
       cloudPath: fileName, // 上传至云端的路径
     })
   }
 
-  const data = (await app.mpServerless.function.invoke('unionOp', {
+  const data = (await app.cloud.function.invoke('unionOp', {
     fileName: fileName,
     unionAction: 'getURL'
   })).result
 
-  const formData = data.formData;
-  const postURL = data.postURL;
+  // 云函数缺 fileName 时返回 { ok:false, errMsg } 而不是抛异常，
+  // 不校验的话下面 data.formData 是 undefined，wx.uploadFile 只会报参数错误，排查无门
+  const formData = data && data.formData;
+  const postURL = data && data.postURL;
   return new Promise((resolve, reject) => {
+    if (!postURL || !formData) {
+      reject({ errMsg: 'getURL 失败: ' + ((data && data.errMsg) || '返回为空') });
+      return;
+    }
     wx.uploadFile({
       url: postURL,
       filePath: filePath,
@@ -105,7 +111,7 @@ async function ensureCos() {
       const app = getApp();
       if (!cosTemp || (new Date() > new Date(cosTemp.Expiration))) {
         console.log("开始获取 cosTemp");
-        cosTemp = (await app.mpServerless.function.invoke('unionOp', { unionAction: 'getTempCOS' })).result
+        cosTemp = (await app.cloud.function.invoke('unionOp', { unionAction: 'getTempCOS' })).result
         wx.setStorageSync('cosTemp', cosTemp);
       }
       if (!cosTemp || !cosTemp.Credentials) {

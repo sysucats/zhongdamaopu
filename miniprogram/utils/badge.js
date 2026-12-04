@@ -9,16 +9,16 @@ const levelOrderMap = {
 }
 
 async function loadBadgeDefMap() {
-  let { result: badgeDefMap } = await app.mpServerless.db.collection('badge_def').find({})
+  let { result: badgeDefMap } = await app.cloud.db.collection('badge_def').find({})
   if (!badgeDefMap) {
     return;
   }
 
   // 超过100种徽章定义，需要分批获取
   if (badgeDefMap.length === 100) {
-    let count = (await app.mpServerless.db.collection('badge_def').count({})).result;
+    let count = (await app.cloud.db.collection('badge_def').count({})).result;
     while (badgeDefMap.length < count) {
-      let tmp = (await app.mpServerless.db.collection('badge_def').find({})).result;
+      let tmp = (await app.cloud.db.collection('badge_def').find({})).result;
       badgeDefMap = badgeDefMap.concat(tmp);
     }
   }
@@ -37,7 +37,7 @@ async function loadBadgeDefMap() {
 }
 
 async function loadUserBadge(openid, badgeDefMap, options) {
-  const userBadges = (await app.mpServerless.db.collection("badge").find({
+  const userBadges = (await app.cloud.db.collection("badge").find({
     _openid: openid,
     catId: null
   })).result;
@@ -48,10 +48,10 @@ async function loadUserBadge(openid, badgeDefMap, options) {
 }
 
 async function loadCatBadge(catId) {
-  const count = (await app.mpServerless.db.collection('badge').count({ catId: catId })).result;
+  const count = (await app.cloud.db.collection('badge').count({ catId: catId })).result;
   let allBadges = [];
   while (allBadges.length < count) {
-    const tmp = (await app.mpServerless.db.collection('badge').find({
+    const tmp = (await app.cloud.db.collection('badge').find({
       catId: catId,
     }, { skip: allBadges.length })).result;
     allBadges = allBadges.concat(tmp);

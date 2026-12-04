@@ -11,7 +11,7 @@ function getDate(date) {
 async function getCurrentUserOpenid() {
   try {
     const app = getApp();
-    const res = await app.mpServerless.user.getInfo({
+    const res = await app.cloud.user.getInfo({
       authProvider: 'wechat_openapi'
     });
     if (res.success) {
@@ -27,7 +27,7 @@ async function getCurrentUserOpenid() {
 async function curdOp(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "curdOp",
@@ -37,7 +37,7 @@ async function curdOp(options) {
 async function userOp(options) {
   const app = getApp();
   var openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     op: options.op,
@@ -48,7 +48,7 @@ async function userOp(options) {
 
 async function sendMsgV2(options) {
   const app = getApp();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     unionAction: "sendMsgV2",
   })).result;
@@ -64,7 +64,7 @@ async function getMpCode(options) {
     width: 500,
     use_private_tencent_cos: config.use_private_tencent_cos
   }
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...params,
     unionAction: "getMpCode",
   })).result;
@@ -73,7 +73,7 @@ async function getMpCode(options) {
 async function managePhoto(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "managePhoto",
@@ -82,7 +82,7 @@ async function managePhoto(options) {
 
 async function getAllSci(options) {
   const app = getApp();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     unionAction: "getAllSci",
   })).result;
@@ -91,7 +91,7 @@ async function getAllSci(options) {
 async function updateCat(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "updateCat",
@@ -115,7 +115,7 @@ async function contentSafeCheck(content, nickname) {
     21000: "其他",
   }
   // 违规检测并提交
-  var res = (await app.mpServerless.function.invoke('unionOp', { openid: openid, content: content, nickname: nickname, unionAction: "commentCheck" })).result;
+  var res = (await app.cloud.function.invoke('unionOp', { openid: openid, content: content, nickname: nickname, unionAction: "commentCheck" })).result;
   // 检测接口的返回
   console.log("contentSafeCheck", res);
   if (res.errCode != 0 && res.errcode != 0) {
@@ -141,7 +141,7 @@ async function contentSafeCheck(content, nickname) {
 async function getBadge(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "getBadge",
@@ -151,7 +151,7 @@ async function getBadge(options) {
 async function giveBadge(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "giveBadge",
@@ -161,7 +161,7 @@ async function giveBadge(options) {
 async function genBadgeCode(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "genBadgeCode",
@@ -171,7 +171,7 @@ async function genBadgeCode(options) {
 async function loadBadgeCode(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "curdOp",
@@ -189,7 +189,7 @@ async function getUserStats(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
   console.log("openid", openid);
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "getUserStats",
@@ -199,7 +199,7 @@ async function getUserStats(options) {
 // 更新一只猫的评分
 async function updateCatRating(options) {
   const app = getApp();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     unionAction: "updateCatRating",
   })).result
@@ -208,7 +208,7 @@ async function updateCatRating(options) {
 // 添加app实例获取
 async function getCatStats(options) {
   const app = getApp();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     unionAction: "getCatStats",
   })).result
@@ -219,7 +219,7 @@ async function getCatStats(options) {
 async function updateFollowCats(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "updateFollowCats",
@@ -230,7 +230,7 @@ async function updateFollowCats(options) {
 async function vaccineOp(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "vaccineOp",
@@ -241,7 +241,7 @@ async function vaccineOp(options) {
 async function adoptionOp(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "adoptionOp",
@@ -252,7 +252,7 @@ async function adoptionOp(options) {
 async function medicalOp(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "medicalOp",
@@ -262,7 +262,7 @@ async function medicalOp(options) {
 // 成就数量排行榜
 async function getAchievementRank(options) {
   const app = getApp();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     unionAction: "getAchievementRank",
   })).result
@@ -272,7 +272,7 @@ async function getAchievementRank(options) {
 async function catRelationOp(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "catRelationOp",
@@ -283,7 +283,7 @@ async function catRelationOp(options) {
 async function manageRelationRules(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "manageRelationRules",
@@ -294,7 +294,7 @@ async function manageRelationRules(options) {
 async function initVaccineTypes(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "initVaccineTypes",
@@ -305,7 +305,7 @@ async function initVaccineTypes(options) {
 async function getURL(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "getURL",
@@ -315,7 +315,7 @@ async function getURL(options) {
 async function getTempCOS(options) {
   const app = getApp();
   console.log("getTempCOS", options, app);
-  return (await app.mpServerless.function.invoke('unionOp', {
+  return (await app.cloud.function.invoke('unionOp', {
     ...options,
     unionAction: "getTempCOS",
   })).result;
@@ -327,11 +327,11 @@ async function getTempCOS(options) {
 async function catFace(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  const transport = app.mpServerless.transport;
+  const transport = app.cloud.transport;
   const oldTimeout = transport.timeoutOption;
   transport.setTimeout(30000);
   try {
-    return (await app.mpServerless.function.invoke('catFace', {
+    return (await app.cloud.function.invoke('catFace', {
       ...options,
       openid: openid,
     })).result;

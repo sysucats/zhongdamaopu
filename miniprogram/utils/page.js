@@ -16,7 +16,7 @@ async function _getSetting(_id, options) {
   if (cacheItem !== undefined) {
     return cacheItem;
   }
-  const { result } = await app.mpServerless.db.collection('setting').findOne({ _id: _id });
+  const { result } = await app.cloud.db.collection('setting').findOne({ _id: _id });
   cacheItem = result
 
   setCacheItem(cacheKey, cacheItem, cacheTime.pageSetting);

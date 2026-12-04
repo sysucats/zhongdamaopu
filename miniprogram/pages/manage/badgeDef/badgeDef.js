@@ -65,7 +65,7 @@ Page({
 
   async loadUserCatalog() {
     try {
-      const response = await app.mpServerless.function.invoke('unionOp', {
+      const response = await app.cloud.function.invoke('unionOp', {
         unionAction: 'manageAchievementCatalog', action: 'list',
       });
       const result = response.result;
@@ -144,7 +144,7 @@ Page({
     if (this.data.savingDisplaySettings) return;
     this.setData({ savingDisplaySettings: true });
     try {
-      const { result } = await app.mpServerless.function.invoke('unionOp', {
+      const { result } = await app.cloud.function.invoke('unionOp', {
         unionAction: 'manageAchievementCatalog', action: 'saveDisplaySettings', data: { thicknessMm: this.data.thicknessMm },
       });
       if (!result?.ok) throw new Error(result?.error || '保存失败');
@@ -181,7 +181,7 @@ Page({
         try {
           let pending;
           do {
-            const { result } = await app.mpServerless.function.invoke('unionOp', {
+            const { result } = await app.cloud.function.invoke('unionOp', {
               unionAction: 'manageAchievementCatalog', action: 'prepareBadge', data: { key: badges[index].key, generationId, force: true },
             });
             if (!result?.ok) throw new Error(result?.error || '生成失败');
@@ -209,7 +209,7 @@ Page({
   // 生成完扫一遍 COS：列出没有任何徽章引用的旧素材，管理员确认后再删
   async reviewOrphanAssets() {
     const call = async (action, data) => {
-      const { result } = await app.mpServerless.function.invoke('unionOp', { unionAction: 'manageAchievementCatalog', action, data });
+      const { result } = await app.cloud.function.invoke('unionOp', { unionAction: 'manageAchievementCatalog', action, data });
       if (!result?.ok) throw new Error(result?.error || '操作失败');
       return result;
     };
@@ -249,7 +249,7 @@ Page({
     if (!confirmed) return;
     this.setData({ activating: true, catalogError: '' });
     try {
-      const { result } = await app.mpServerless.function.invoke('unionOp', {
+      const { result } = await app.cloud.function.invoke('unionOp', {
         unionAction: 'manageAchievementCatalog', action: 'activateAll',
       });
       if (!result?.ok) throw new Error(result?.error || '上线失败');
@@ -292,17 +292,17 @@ Page({
     if (this.data.catLoading) return;
     this.setData({ catLoading: true, catError: '' });
     try {
-      const { result: total } = await app.mpServerless.db.collection('badge_def').count({});
+      const { result: total } = await app.cloud.db.collection('badge_def').count({});
       const rows = [];
       while (rows.length < total) {
-        const { result: batch } = await app.mpServerless.db.collection('badge_def').find({}, { skip: rows.length, limit: 100 });
+        const { result: batch } = await app.cloud.db.collection('badge_def').find({}, { skip: rows.length, limit: 100 });
         if (!batch?.length) break;
         rows.push(...batch);
       }
       const badgeDefs = await Promise.all(rows.map(async badge => ({
         ...badge,
         img: badge.img ? await signCosUrl(badge.img) : '',
-        count: (await app.mpServerless.db.collection('badge').count({ badgeDef: badge._id })).result || 0,
+        count: (await app.cloud.db.collection('badge').count({ badgeDef: badge._id })).result || 0,
       })));
       const levels = [...new Set([...Object.keys(levelOrderMap), ...badgeDefs.map(badge => badge.level)])];
       this.setData({

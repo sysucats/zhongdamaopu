@@ -92,7 +92,7 @@ Page({
   async loadReward() {
     this.setData({ rewardLoading: true, rewardLoadError: '' });
     try {
-      const { result: rewardRes } = await app.mpServerless.db.collection('reward').find({}, { sort: { mdate: -1 } });
+      const { result: rewardRes } = await app.cloud.db.collection('reward').find({}, { sort: { mdate: -1 } });
       const reward = rewardRes.map(buildRewardMonth).sort((a, b) => b.timestamp - a.timestamp);
       if (reward.length) reward[0].expanded = true;
       this.setData({ reward });
