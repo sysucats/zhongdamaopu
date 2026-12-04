@@ -128,7 +128,7 @@
           </view>
         </view>
         <view class="rec-reason {{item.reasonTone}}">{{item.reasonText}}</view>
-        <view class="rec-btn {{item.followed ? 'followed' : ''}}"
+        <view class="form-button compact rec-btn {{item.followed ? '' : 'primary'}}"
           hover-class="rec-btn-hover"
           catchtap="followFromRecommend"
           data-catid="{{item._id}}"
