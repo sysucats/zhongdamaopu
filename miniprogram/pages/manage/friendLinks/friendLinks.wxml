@@ -6,9 +6,9 @@
       <view class="section-title">中心连接</view>
 
       <view wx:if="{{!configured}}" class="hub-tip">
-        还没接入友链中心。在云函数 <text class="hub-mono">timeTrigger</text> 的环境变量里配置
-        <text class="hub-mono">HUB_URL</text>、<text class="hub-mono">HUB_PRIVATE_KEY</text>、<text class="hub-mono">HUB_APP_ID</text>
-        后回来刷新即可（私钥用 <text class="hub-mono">npm run genkey</text> 生成）。
+        还没启用友链上报。点下面的按钮会自动生成一对密钥存进数据库，
+        <text class="hub-mono">不需要</text>去控制台配任何环境变量。启用后会立即上报一次，
+        中心审核通过即出现在友链墙。
       </view>
 
       <block wx:else>
@@ -21,10 +21,19 @@
         <view class="field-hint" wx:if="{{state.stats}}">
           本机统计：{{state.stats.cats || 0}} 只猫 / {{state.stats.photos || 0}} 张照片 / {{state.stats.notes || 0}} 张便利贴
         </view>
+        <view class="field-hint hub-appid">中心地址 {{hubUrl}}</view>
         <button class="form-button primary hub-report-btn" bindtap="reportNow" disabled="{{reporting}}">
           {{reporting ? '上报中…' : '立即上报'}}
         </button>
       </block>
+
+      <button wx:if="{{!configured}}" class="form-button primary hub-report-btn" bindtap="enableHub"
+              disabled="{{enabling}}">
+        {{enabling ? '启用中…' : '启用友链上报'}}
+      </button>
+      <button wx:else class="form-button hub-report-btn hub-disable-btn" bindtap="disableHub" disabled="{{enabling}}">
+        {{enabling ? '处理中…' : '停用上报'}}
+      </button>
     </view>
 
     <!-- 本机信息（会同步给中心，其他小程序看到的就是这些） -->

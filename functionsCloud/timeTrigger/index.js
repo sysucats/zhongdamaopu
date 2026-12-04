@@ -17,7 +17,8 @@
 //   v1.13 去掉 jimp，改 jpeg-js + pngjs 纯 JS 管线（jimp 在支付宝云里 Jimp.read 会同步卡死）
 //   v1.14 水印渲染从独立的 watermark 函数并回本函数（wmRender.js）：真凶是 jimp 不是 opentype
 //   v1.15 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条，榜单一直算不出来）
-//   v1.16 新增友链中心上报（hubReport.js，每日一次，未配置 HUB_URL 时静默跳过）
+//   v1.16 新增友链中心上报（hubReport.js，每日一次）
+//   v1.17 友链配置改存数据库 setting.hubConfig，不再依赖云函数环境变量
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
@@ -32,7 +33,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.16'
+const FUNCTION_VERSION = 'v1.17'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -53,7 +54,7 @@ async function markRankRan(ctx, today) {
     )
 }
 
-exports.main = async (event) => {
+exports.main = async (event, context) => {
     const args = (event && typeof event === 'object') ? event : {}
 
     // 控制台试运行传 JSON 布尔，CLI 的 -p deploy_test=true 传的是字符串，两种都认
@@ -77,6 +78,8 @@ exports.main = async (event) => {
             },
         },
         httpclient: createHttpClient(),
+        // 平台上下文里的 appId（友链上报拿不到 env 时用它兜底）
+        appId: String((context && context.appId) || ''),
     }
 
     // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s

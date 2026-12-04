@@ -35,6 +35,16 @@ const SORT_OPTIONS = [
   { key: "name", label: "名称" },
 ];
 
+// 报自己的 appid 用：云函数侧据此生成密钥、绑身份，前端不用手填
+function currentAppId() {
+  try {
+    const info = typeof wx.getAccountInfoSync === "function" ? wx.getAccountInfoSync() : null;
+    return (info && info.miniProgram && info.miniProgram.appId) || "";
+  } catch (e) {
+    return "";
+  }
+}
+
 // wxml 里不能可靠地调用 indexOf，选中态在这里算好
 function decorateDisplay(display) {
   const fields = display.fields || [];
@@ -74,6 +84,8 @@ Page({
     tipText: "正在鉴权...",
     configured: false,
     appid: "",
+    hubUrl: "",
+    enabling: false,
     state: null,
     lastReportText: "",
     stateText: "",
@@ -117,10 +129,10 @@ Page({
       const display = Object.assign({}, DEFAULT_DISPLAY, res.display || {});
       const state = res.state || null;
 
-      let stateText = "尚未上报";
+      let stateText = "已启用，待上报";
       let stateTagClass = "pending";
       if (!res.configured) {
-        stateText = "未接入中心";
+        stateText = res.hasKey || res.appid ? "已停用" : "未启用";
         stateTagClass = "off";
       } else if (state && state.status === "pending") {
         stateText = "等待审核";
@@ -131,6 +143,9 @@ Page({
       } else if (state && state.status === "needProfile") {
         stateText = "缺名称";
         stateTagClass = "pending";
+      } else if (state && state.status === "unconfigured") {
+        stateText = "未启用";
+        stateTagClass = "off";
       } else if (state && (state.status === "rejected" || state.status === "error")) {
         stateText = "上报异常";
         stateTagClass = "error";
@@ -138,7 +153,8 @@ Page({
 
       this.setData({
         configured: !!res.configured,
-        appid: res.appid || "",
+        appid: res.appid || currentAppId(),
+        hubUrl: res.hubUrl || "",
         state,
         stateText,
         stateTagClass,
@@ -427,6 +443,60 @@ Page({
       await this.reload();
     } finally {
       this.setData({ reporting: false });
+    }
+  },
+
+  // 启用：云函数侧生成密钥并存库，前端只需把自己的 appid 交上去
+  async enableHub() {
+    const appid = currentAppId();
+    if (!appid) {
+      wx.showToast({ title: "读不到本机 appid，请用真机或开发者工具打开", icon: "none" });
+      return;
+    }
+    this.setData({ enabling: true });
+    wx.showLoading({ title: "启用中..." });
+    try {
+      const res = await api.friendLinkOp({ op: "enable", appid });
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || "启用失败");
+      // 启用后立刻上报一次，省得等定时任务
+      await this.save({ silent: true });
+      const rep = await api.friendLinkOp({ op: "report" });
+      wx.hideLoading();
+      const tip = rep && rep.ok
+        ? (rep.status === "pending" ? "已启用，等待中心审核" : "已启用并上报")
+        : ((rep && rep.errMsg) || "已启用，稍后自动上报");
+      wx.showToast({ title: tip, icon: "none" });
+      await this.reload();
+    } catch (e) {
+      wx.hideLoading();
+      wx.showToast({ title: (e && e.message) || "启用失败", icon: "none" });
+      await this.reload();
+    } finally {
+      this.setData({ enabling: false });
+    }
+  },
+
+  async disableHub() {
+    const confirm = await new Promise((resolve) => {
+      wx.showModal({
+        title: "停用友链上报",
+        content: "停用后本机不再向中心上报，已选友链的本地展示不受影响。密钥会保留，重新启用不会变。",
+        success: (r) => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!confirm) return;
+
+    this.setData({ enabling: true });
+    try {
+      const res = await api.friendLinkOp({ op: "disable" });
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || "停用失败");
+      wx.showToast({ title: "已停用", icon: "none" });
+      await this.reload();
+    } catch (e) {
+      wx.showToast({ title: (e && e.message) || "停用失败", icon: "none" });
+    } finally {
+      this.setData({ enabling: false });
     }
   },
 

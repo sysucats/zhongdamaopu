@@ -5,31 +5,88 @@
 //   2. 从中心拉取本机已选友链的最新信息，回写 setting.friendLink.apps
 //      → info 页仍然只读本地 setting，不依赖中心可用性
 //
-// 环境变量（云函数 → 环境变量）：
-//   HUB_URL          中心入口地址，如 https://sysucats.com/api（单入口 RPC，不带子路径）
-//   HUB_PRIVATE_KEY  本实例的 Ed25519 私钥（base64 PKCS8 DER，npm run genkey 生成）
-//   HUB_APP_ID       本实例 appid，缺省读 MP_APPID
+// 环境变量（可选，只为兼容早期部署；新部署什么都不用配）：
+//   HUB_URL          覆盖中心地址，缺省 https://api.sysucats.com/api
+//   HUB_PRIVATE_KEY  覆盖本实例私钥（base64 PKCS8 DER）
+//   HUB_APP_ID       覆盖本实例 appid，缺省读 MP_APPID / 平台上下文
+//
+// 正式配置存在数据库 setting._id='hubConfig'：
+//   { appid, url, privateKey, publicKey, enabled }
+// 由管理页「启用上报」写入；库里没有且能拿到 appid 时，首次上报会自动生成密钥对落库。
+// 这样 fork 的人不用进控制台配环境变量，密钥也不会随代码进入 git。
 //
 // 中心是 JSON-RPC：POST { action, appid, ts, sig, data }，data 是 JSON 字符串，
 // 签名只看 data 的字节，所以外层怎么序列化都不影响验签。
 //
-// 没配齐就静默跳过：老部署不应因为没接中心而报错。
+// 没配置就静默跳过：老部署不应因为没接中心而报错。
 
 const crypto = require('crypto')
 
 const GATE_ID = 'hubDailyGate'
 const STATE_ID = 'hubState'
 const LINK_ID = 'friendLink'
+const CONFIG_ID = 'hubConfig'
+const DEFAULT_HUB_URL = 'https://api.sysucats.com/api'
 
 function beijingToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
 }
 
-function readConfig() {
-  const url = String(process.env.HUB_URL || '').replace(/\/+$/, '')
-  const privateKey = String(process.env.HUB_PRIVATE_KEY || '').trim()
-  const appid = String(process.env.HUB_APP_ID || process.env.MP_APPID || '').trim()
-  return { url, privateKey, appid, ready: !!(url && privateKey && appid) }
+function generateKeyPair() {
+  const pair = crypto.generateKeyPairSync('ed25519')
+  return {
+    privateKey: pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
+    publicKey: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+  }
+}
+
+/**
+ * 读配置：数据库优先，环境变量兜底。
+ * 库里没有密钥但拿得到 appid 时自动生成一把并落库（零配置路径）。
+ */
+async function loadConfig(db, ctx) {
+  const collection = db.collection('setting')
+  const { result } = await collection.findOne({ _id: CONFIG_ID })
+  const stored = result || {}
+
+  const envUrl = String(process.env.HUB_URL || '').trim()
+  const envKey = String(process.env.HUB_PRIVATE_KEY || '').trim()
+  const envAppid = String(process.env.HUB_APP_ID || process.env.MP_APPID || '').trim()
+
+  const url = String(stored.url || envUrl || DEFAULT_HUB_URL).replace(/\/+$/, '')
+  const appid = String(stored.appid || envAppid || (ctx && ctx.appId) || '').trim()
+  let privateKey = String(stored.privateKey || envKey).trim()
+
+  if (!privateKey && appid) {
+    const pair = generateKeyPair()
+    privateKey = pair.privateKey
+    await collection.findOneAndUpdate(
+      { _id: CONFIG_ID },
+      {
+        $set: {
+          appid, url,
+          privateKey: pair.privateKey,
+          publicKey: pair.publicKey,
+          enabled: true,
+          source: 'auto',
+          updatedAt: new Date(),
+        },
+      },
+      { upsert: true }
+    )
+  }
+
+  const disabled = stored.enabled === false && !envKey
+
+  return {
+    url,
+    appid,
+    privateKey,
+    ready: !disabled && !!(url && privateKey && appid),
+    reason: disabled
+      ? '已在管理页关闭友链上报'
+      : (!appid ? '拿不到 appid，去「友链管理」点一次启用' : ''),
+  }
 }
 
 // ---- 签名：与中心 lib/sign.js 必须逐字节一致 ----
@@ -170,13 +227,22 @@ async function syncFriendApps(ctx, cfg, apps) {
 }
 
 module.exports = async (ctx, functionVersion) => {
-  const cfg = readConfig()
-  if (!cfg.ready) {
-    return 'hub skipped: 未配置 HUB_URL / HUB_PRIVATE_KEY / HUB_APP_ID'
-  }
-
   const db = ctx.cloud.db
   const args = ctx.args || {}
+  const cfg = await loadConfig(db, ctx)
+  if (!cfg.ready) {
+    // 只有管理页主动触发时才回写状态，日常定时不写库
+    if (args.only === 'hub') {
+      await saveState(db, {
+        appid: cfg.appid || '',
+        status: 'unconfigured',
+        message: cfg.reason || '未配置友链上报',
+        lastReportAt: new Date(),
+      })
+    }
+    return 'hub skipped: ' + (cfg.reason || '未配置')
+  }
+
   const force = args.force_hub === true || args.force_hub === 'true' || args.only === 'hub'
   const today = beijingToday()
 

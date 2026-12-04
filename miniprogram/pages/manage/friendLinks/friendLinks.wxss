@@ -48,6 +48,13 @@
 .hub-tag.error { background: #fdeaea; color: #b42318; }
 
 .hub-report-btn { margin-top: 18rpx; }
+/* 停用是破坏性较小的次要操作，弱化成描边按钮，避免和「立即上报」抢注意力 */
+.hub-disable-btn {
+  background: transparent;
+  color: var(--color-gray-max);
+  border: 1rpx solid var(--color-gray-normal);
+  font-size: 26rpx;
+}
 
 .hub-two-col { display: flex; gap: 16rpx; }
 .hub-col { flex: 1; min-width: 0; }

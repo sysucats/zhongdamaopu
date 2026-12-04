@@ -46,7 +46,8 @@ const {
 
 // v1.18 updateCat / medicalOp 写日期改用 Date 对象（原写 ISO 字符串，与历史数据混类型）
 // v1.19 新增 friendLinkOp：友链中心代理（state / list / save / report）
-const FUNCTION_VERSION = 'v1.19'
+// v1.20 friendLinkOp 新增 enable / disable，密钥由云函数生成并存库
+const FUNCTION_VERSION = 'v1.20'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -131,6 +132,8 @@ exports.main = async (event, context) => {
         },
         httpclient: createHttpClient(),
         openid: null,
+        // 平台上下文里的 appId（友链上报拿不到 env 时用它兜底）
+        appId: String((context && context.appId) || ''),
     }
 
     // ===== 登录：唯一不需要 token 的动作 =====
