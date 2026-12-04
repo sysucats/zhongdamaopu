@@ -7,11 +7,12 @@
 //
 // op：
 //   state   读本机上报状态（含 HUB_URL 是否已配，前端看不到环境变量）
-//   list    代理 GET /apps（挑选友链 / 校验 appid）
+//   list    代理中心的 apps 动作（挑选友链 / 校验 appid）
 //   save    写 setting.friendLink（apps / profile / display，服务端做白名单清洗）
 //   report  立即上报一次（可带 logo base64），内部转给 timeTrigger{only:'hub'}
 //
-// 权限：state/list 要求 manager>=1，save/report 要求 manager>=99（会写库或写中心数据）。
+// 中心是单入口 JSON-RPC（支付宝云的 HTTP 访问只传请求体），所以一律 POST
+// { action, data }，没有子路径也没有 GET。
 
 const { getCallerOpenid } = require('./_helper.js')
 
@@ -128,16 +129,17 @@ async function listFromHub(ctx) {
 
     const ids = String(ctx.args.ids || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 50)
     const query = ids.length
-        ? '?ids=' + encodeURIComponent(ids.join(','))
-        : '?days=' + encodeURIComponent(String(Number(ctx.args.days) || 7))
-          + '&limit=' + encodeURIComponent(String(Number(ctx.args.limit) || 30))
+        ? { ids }
+        : { days: Number(ctx.args.days) || 7, limit: Number(ctx.args.limit) || 30 }
 
-    const res = await ctx.httpclient.request(url + '/apps' + query, {
-        method: 'GET',
+    const res = await ctx.httpclient.request(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        data: { action: 'apps', data: JSON.stringify(query) },
         dataType: 'json',
         timeout: 15000,
     })
-    if (res.status !== 200 || !res.data || res.data.ok !== true) {
+    if (!res.data || res.data.ok !== true) {
         const msg = (res.data && res.data.error && res.data.error.message) || ('HTTP ' + res.status)
         return { ok: false, errMsg: '友链中心返回异常: ' + msg }
     }

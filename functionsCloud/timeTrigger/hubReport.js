@@ -6,9 +6,12 @@
 //      → info 页仍然只读本地 setting，不依赖中心可用性
 //
 // 环境变量（云函数 → 环境变量）：
-//   HUB_URL          中心地址，含 /http 前缀
+//   HUB_URL          中心入口地址，如 https://sysucats.com/api（单入口 RPC，不带子路径）
 //   HUB_PRIVATE_KEY  本实例的 Ed25519 私钥（base64 PKCS8 DER，npm run genkey 生成）
 //   HUB_APP_ID       本实例 appid，缺省读 MP_APPID
+//
+// 中心是 JSON-RPC：POST { action, appid, ts, sig, data }，data 是 JSON 字符串，
+// 签名只看 data 的字节，所以外层怎么序列化都不影响验签。
 //
 // 没配齐就静默跳过：老部署不应因为没接中心而报错。
 
@@ -108,20 +111,18 @@ async function postReport(ctx, cfg, payload, key, appid) {
   const signature = signWith(key, {
     method: 'POST', path: '/report', appid, timestamp, rawBody,
   })
-  const res = await ctx.httpclient.request(cfg.url + '/report', {
+  const res = await ctx.httpclient.request(cfg.url, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-App-Id': appid,
-      'X-Timestamp': String(timestamp),
-      'X-Signature': signature,
-    },
-    data: rawBody,
+    headers: { 'Content-Type': 'application/json' },
+    // data 是字符串，签名覆盖的就是它的字节；外层 JSON 结构不参与验签
+    data: { action: 'report', appid, ts: timestamp, sig: signature, data: rawBody },
     dataType: 'json',
     timeout: 15000,
   })
   const body = res.data || {}
-  return { status: res.status, body }
+  // 平台恒回 HTTP 200，真实状态在 body.status / body.ok 里
+  const status = typeof body.status === 'number' ? body.status : (body.ok ? 200 : 500)
+  return { status, body }
 }
 
 /**
@@ -135,10 +136,13 @@ async function syncFriendApps(ctx, cfg, apps) {
     .map((a) => String(a.appid))
   if (!ids.length) return { apps, changed: false }
 
-  const res = await ctx.httpclient.request(
-    cfg.url + '/apps?ids=' + encodeURIComponent(ids.join(',')),
-    { method: 'GET', dataType: 'json', timeout: 15000 }
-  )
+  const res = await ctx.httpclient.request(cfg.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: { action: 'apps', data: JSON.stringify({ ids }) },
+    dataType: 'json',
+    timeout: 15000,
+  })
   const list = (res.data && res.data.data && res.data.data.apps) || []
   const map = new Map(list.map((item) => [item.appid, item]))
 
