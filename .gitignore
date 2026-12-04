@@ -54,3 +54,4 @@ release-notes-*.md
 # 测试辅助函数（由 maintenance/test-cloud 的 --deploy 同步，勿手改）
 functionsCloud/testRunner/
 functionsCloud/migrate/secret.js
+.secrets/
