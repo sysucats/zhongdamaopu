@@ -57,7 +57,8 @@ const {
 //       enable 不再生成密钥；登录只登记 appid，不自动配钥
 // v1.31 display 增加 autoFill / autoFillSkip（每日上报后自动补充活跃友链）
 // v1.32 display 增加 displayV=2：「不限制个数」「自动补充」默认开，隐藏整块不再清掉不限制
-const FUNCTION_VERSION = 'v1.32'
+// v1.33 medicalOp 删除照片只清理本猫目录下的文件
+const FUNCTION_VERSION = 'v1.33'
 
 const actionMap = {
     curdOp: curdOpHandler,

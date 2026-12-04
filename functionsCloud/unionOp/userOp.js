@@ -92,7 +92,8 @@ module.exports = async (ctx) => {
       // 管理员在医疗记录里选「主导人」用：按昵称搜索用户（只返回昵称/头像，供勾选）
       const { result: me } = await ctx.cloud.db.collection('user').findOne({ openid });
       const myLevel = (me && me.manager) ? me.manager : 0;
-      if (myLevel < 1) {
+      // 与医疗记录编辑同级
+      if (myLevel < 2) {
         return { ok: false, errMsg: 'not a manager', result: [] };
       }
       const keyword = String(ctx.args.keyword || '').trim().slice(0, 20);
