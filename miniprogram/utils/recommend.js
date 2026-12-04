@@ -143,10 +143,11 @@ function scoreOf(cat, ctx) {
 
 const REASON_ORDER = ["fresh", "newCat", "notes", "pop", "affinity"];
 
-// 取加权贡献最大的维度作为推荐理由，让用户知道「为什么推荐它」
+// 取加权贡献最大的维度作为推荐理由，让用户知道「为什么推荐它」。
+// 卡片很窄，理由写成「图标 + 短词」：相机=新照片，星=新来的，便签=便利贴数，火=人气，定位=所在校区。
 function reasonOf(cat, scored, ctx) {
   if (cat.to_star) {
-    return { text: "已去喵星 · 记得它", tone: "gray" };
+    return { text: "已去喵星 · 记得它" };
   }
   let best = null;
   REASON_ORDER.forEach(key => {
@@ -154,24 +155,30 @@ function reasonOf(cat, scored, ctx) {
     if (!best || weighted > best.weighted + 1e-6) best = { key, weighted };
   });
   if (!best || best.weighted <= 0.01) {
-    return { text: cat.campus ? `同在${cat.campus}` : "推荐给你", tone: "gray" };
+    return campusReason(cat);
   }
   switch (best.key) {
     case "fresh": {
       const d = Math.max(0, Math.round(scored.dFresh || 0));
-      return { text: d <= 0 ? "今天有新照片" : `${d} 天前有新照片`, tone: "green" };
+      return { icon: "icon-camera", text: d <= 0 ? "今天" : `${d} 天前` };
     }
     case "newCat": {
       const d = Math.max(0, Math.round(scored.dNew || 0));
-      return { text: d <= 7 ? "新来的猫" : `刚建档 ${d} 天`, tone: "green" };
+      return { icon: "icon-star", text: d <= 7 ? "新来的" : `建档 ${d} 天` };
     }
     case "notes":
-      return { text: `${cat.notes || 0} 张便利贴`, tone: "pink" };
+      return { icon: "icon-checklist", text: `${cat.notes || 0}` };
     case "pop":
-      return { text: `人气 ${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}`, tone: "amber" };
+      return { icon: "icon-fire", text: `${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}` };
     default:
-      return { text: cat.campus ? `同在${cat.campus}` : "同校猫猫", tone: "gray" };
+      return campusReason(cat);
   }
+}
+
+// 校区理由：定位图标 + 猫所在的校区名，只陈述猫在哪，不说「同校」（冷启动用户没有主校区）。
+// 猫没填校区时不出图标，只写「推荐」
+function campusReason(cat) {
+  return cat.campus ? { icon: "icon-map-pin", text: cat.campus } : { icon: "", text: "推荐" };
 }
 
 // 多样性：同一校区先按 2 只上限选；凑不满再放宽到 3 只，仍不够才完全不限。
@@ -246,7 +253,7 @@ async function loadPool(force) {
  * @param {number} options.limit 返回条数，默认 6
  * @param {boolean} options.rotate 「换一批」，排除近 24 小时展示过的
  * @param {boolean} options.force 忽略缓存重新拉取
- * @returns {Promise<Array>} [{_id,name,campus,area,to_star,avatar,reasonText,reasonTone}]
+ * @returns {Promise<Array>} [{_id,name,campus,area,to_star,avatar,reasonIcon,reasonText,followed}]
  */
 async function getRecommendedCats(options = {}) {
   const limit = options.limit || 6;
@@ -299,8 +306,8 @@ async function getRecommendedCats(options = {}) {
       area: cat.area || "",
       to_star: !!cat.to_star,
       avatar: avatars[index] || null,
+      reasonIcon: reason.icon,
       reasonText: reason.text,
-      reasonTone: reason.tone,
       followed: false,
     };
   });

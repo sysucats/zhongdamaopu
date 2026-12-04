@@ -34,9 +34,10 @@ const loadCount = 13;
 const maxNDaysAgo = 30;
 // 与 detailCat.js 的 max_follow_cats 保持一致
 const maxFollowCats = 30;
-// 关注少于这个数量时，顶部继续给推荐
+// 推荐关注：还没关注时在页面主体放整块两列；关注了 1 到 recommendThreshold-1 只时放在头像栏下面横滑；
+// 达到阈值就不再推荐（下次进入或刷新时生效，当场不收起，免得页面跳动）
 const recommendThreshold = 10;
-// 空态/低关注时一屏推荐几只
+// 一次推荐几只
 const recommendCount = 6;
 
 
@@ -320,7 +321,7 @@ Page({
     this.setData({ followCatsList: followCatsList });
   },
 
-  // 加载「推荐关注」：关注 < recommendThreshold 只时才展示
+  // 加载「推荐关注」：关注少于 recommendThreshold 只时才展示
   async loadRecommend(options = {}) {
     const { followCats } = this.data;
     if (followCats && followCats.length >= recommendThreshold) {
@@ -418,10 +419,7 @@ Page({
         this.resetFeedData();
       });
 
-      // 关注数到阈值后，推荐区会自动隐藏
-      if (this.data.followCats.length >= recommendThreshold) {
-        this.setData({ recommendCats: [] });
-      }
+      // 关注数到了阈值也先不收起推荐区：卡片留着「已关注」，下次进入或刷新时再隐藏，避免下面的动态整体跳动
     } catch (err) {
       wx.hideLoading();
       console.error('推荐关注失败:', err);
@@ -429,11 +427,6 @@ Page({
     } finally {
       this.jsData.followingFromRecommend = false;
     }
-  },
-
-  // 去猫谱逛逛
-  toGenealogy() {
-    wx.switchTab({ url: '/pages/genealogy/genealogy' });
   },
 
   async _loadData(coll, catId = null) {
