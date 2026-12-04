@@ -3,6 +3,7 @@
 // 打分维度：新照片(mphoto) / 新猫(create_time) / 人气(popularity+照片数) / 便利贴(comment 计数) / 亲和(同校区、关系猫)
 import { getAvatar } from "./cat";
 import { gte } from "./dateQuery";
+import { getCatCommentCounts } from "./comment";
 
 const app = getApp();
 
@@ -12,8 +13,6 @@ const DORMANT_DAYS = 365;
 // 池子结构变过（整池补便利贴数）时换个 key，避免旧缓存里未计数的猫被复用
 const POOL_KEY = "cat-recommend-pool-v3";
 const POOL_TTL = 10 * 60 * 1000;
-// 便利贴分批查，单批 cat 数，避免一次 $in 的结果被 limit 截断
-const NOTE_BATCH = 20;
 const SHOWN_KEY = "cat-recommend-shown";
 const SHOWN_TTL = 24 * 60 * 60 * 1000;
 
@@ -102,29 +101,12 @@ async function fetchPool() {
   return Array.from(map.values());
 }
 
-// 便利贴计数：整池分批并发查询，单批 limit 1000 避免截断
-// 口径与 followFeed 一致：排除已删除、待审核、带照片的评论
+// 便利贴计数：整池批量统计，口径见 utils/comment.js
 async function fillNotes(cats) {
   if (!cats.length) return cats;
-  const tally = new Map();
+  let tally = new Map();
   try {
-    const batches = Array.from(
-      { length: Math.ceil(cats.length / NOTE_BATCH) },
-      (_, i) => cats.slice(i * NOTE_BATCH, (i + 1) * NOTE_BATCH).map(c => c._id)
-    );
-    const results = await Promise.all(batches.map(ids =>
-      app.cloud.db.collection("comment").find(
-        { cat_id: { $in: ids }, deleted: { $ne: true }, needVerify: { $ne: true } },
-        { projection: { cat_id: 1, photo_id: 1 }, limit: 1000 }
-      )
-    ));
-    results.forEach(res => {
-      // $exists 语义不可靠，带图评论在客户端排除（同 utils/comment.js）
-      ((res && res.result) || []).forEach(c => {
-        if (!c || c.photo_id) return;
-        tally.set(c.cat_id, (tally.get(c.cat_id) || 0) + 1);
-      });
-    });
+    tally = await getCatCommentCounts(cats.map(c => c._id));
   } catch (err) {
     console.warn("[recommend] 便利贴计数失败:", err);
   }

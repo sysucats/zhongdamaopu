@@ -11,7 +11,8 @@ import {
   getVisitedDate
 } from "../../utils/cat";
 import {
-  getCatCommentCount
+  getCatCommentCount,
+  getCatCommentCounts
 } from "../../utils/comment";
 import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
@@ -581,21 +582,8 @@ Page({
     // 1) 取回所有符合筛选条件的猫（只取排序列），量大时分批
     const cats = await this.fetchAllCatsForOrder(query, { _id: 1, mphoto: 1 });
 
-    // 2) 统计便利贴数。一批 40 只、单批上限 1000 条，足够覆盖单批留言量而不被截断
-    const db = app.cloud.db;
-    const tally = new Map();
-    const CHUNK = 40;
-    for (let i = 0; i < cats.length; i += CHUNK) {
-      const ids = cats.slice(i, i + CHUNK).map(c => c._id);
-      const { result } = await db.collection('comment').find(
-        { cat_id: { $in: ids }, deleted: { $ne: true } },
-        { projection: { cat_id: 1, photo_id: 1 }, limit: 1000 }
-      );
-      (result || []).forEach(c => {
-        if (!c || c.photo_id) return; // 照片评论不算便利贴
-        tally.set(c.cat_id, (tally.get(c.cat_id) || 0) + 1);
-      });
-    }
+    // 2) 统计便利贴数，口径与卡片上显示的数字一致
+    const tally = await getCatCommentCounts(cats.map(c => c._id));
 
     // 3) 留言多的在前，同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
     const scored = cats.map(c => ({
