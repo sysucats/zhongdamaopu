@@ -10,7 +10,7 @@ Page({
     text_cfg: text_cfg,
     github_link: "https://github.com/sysucats/zhongdamaopu",
     update_log: [{
-      version: "v2.1.0",
+      version: "v2.1.1",
       content: [
         "猫谱宇宙启动，友链功能升级"
       ],
