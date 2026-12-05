@@ -48,7 +48,7 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
-    var { result } = await app.mpServerless.db.collection('news').find({}, { sort: { date: -1 } });
+    var { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 } });
 
     // 签名 coverPath 字段
     for (let i = 0; i < result.length; i++) {
@@ -106,7 +106,7 @@ Page({
 
   // 重新载入数据库
   async getData() {
-    var { result } = await app.mpServerless.db.collection('news').find({}, { sort: { date: -1 } });
+    var { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 } });
 
     // 签名 coverPath 字段
     for (let i = 0; i < result.length; i++) {

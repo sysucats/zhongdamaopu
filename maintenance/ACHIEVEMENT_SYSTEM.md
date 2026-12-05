@@ -16,12 +16,12 @@
 
 | 部分 | 位置 | 作用 |
 |---|---|---|
-| 规则与统计 | `functionsEMAS/unionOp/achievementRules.js` | 统计项注册表、规则校验、按规则计数、时间窗口 |
-| 发放与同步 | `functionsEMAS/unionOp/achievement.js` | 目录读取、事件触发发放、兜底同步、浏览记录 |
-| 后台管理 | `functionsEMAS/unionOp/manageAchievementCatalog.js` | 徽章与材质的增删改、批量生成与上线、素材清理 |
-| 素材生成 | `functionsEMAS/unionOp/achievementBack.js`、`achievementGeometry.js` | 背面图合成、3D 轮廓、COS 读写 |
-| 编号 | `functionsEMAS/unionOp/achievementSerial.js` | 每枚徽章的获得序号（第几位获得者） |
-| 成就榜 | `functionsEMAS/unionOp/getAchievementRank.js` | 按获得数量排出前 200 名 |
+| 规则与统计 | `functionsCloud/unionOp/achievementRules.js` | 统计项注册表、规则校验、按规则计数、时间窗口 |
+| 发放与同步 | `functionsCloud/unionOp/achievement.js` | 目录读取、事件触发发放、兜底同步、浏览记录 |
+| 后台管理 | `functionsCloud/unionOp/manageAchievementCatalog.js` | 徽章与材质的增删改、批量生成与上线、素材清理 |
+| 素材生成 | `functionsCloud/unionOp/achievementBack.js`、`achievementGeometry.js` | 背面图合成、3D 轮廓、COS 读写 |
+| 编号 | `functionsCloud/unionOp/achievementSerial.js` | 每枚徽章的获得序号（第几位获得者） |
+| 成就榜 | `functionsCloud/unionOp/getAchievementRank.js` | 按获得数量排出前 200 名 |
 | 前端 | `miniprogram/utils/achievement.js` | 同步缓存、阶梯 / 平铺分组、时间状态、展示位 |
 | 页面 | `pages/info/myAchievement`、`pages/manage/badgeDef` 等 | 我的成就、后台管理；解锁弹窗组件 `components/achievementUnlock` |
 
@@ -275,10 +275,10 @@ rule: {
 
 ### 部署
 
-后端改动都在 `unionOp` 一个云函数内。在 `functionsEMAS/unionOp` 目录打包整个目录（含 `node_modules`）为 `functionsEMAS/unionOp.zip` 上传：
+后端改动都在 `unionOp` 一个云函数内。在 `functionsCloud/unionOp` 目录打包整个目录（含 `node_modules`）为 `functionsCloud/unionOp.zip` 上传：
 
 ```bash
-cd functionsEMAS/unionOp && rm -f ../unionOp.zip && zip -qr ../unionOp.zip . -x ".DS_Store" -x "*/.DS_Store"
+cd functionsCloud/unionOp && rm -f ../unionOp.zip && zip -qr ../unionOp.zip . -x ".DS_Store" -x "*/.DS_Store"
 ```
 
 ### 索引
@@ -297,7 +297,7 @@ cd functionsEMAS/unionOp && rm -f ../unionOp.zip && zip -qr ../unionOp.zip . -x 
 
 ### 批量导入
 
-一次要建很多枚徽章时（如整套 24 节气），可以用一次性云函数 `functionsEMAS/temp/importBadges/` 代替后台逐枚录入。本地没有 COS 密钥，也不能直连数据库，所以把素材打包进函数，在云端完成上传正面图、写入徽章、生成背面与 3D。
+一次要建很多枚徽章时（如整套 24 节气），可以用一次性云函数 `functionsCloud/temp/importBadges/` 代替后台逐枚录入。本地没有 COS 密钥，也不能直连数据库，所以把素材打包进函数，在云端完成上传正面图、写入徽章、生成背面与 3D。
 
 **准备数据**：函数读取同目录的 `data.js`（已在 `.gitignore` 中排除，需自己生成），图片以 base64 内嵌，运行时不读本地文件：
 
@@ -319,7 +319,7 @@ module.exports = {
 **步骤**：
 
 1. 把 `unionOp` 里的 `achievementBack.js`、`achievementGeometry.js`、`achievementSerial.js` 复制到函数目录，保证与生产一致。
-2. 生成 `data.js`，在函数目录 `npm install` 后整体打包，在 EMAS 控制台新建云函数 `importBadges` 上传，超时设为 60 秒、内存 512 MB。
+2. 生成 `data.js`，在函数目录 `npm install` 后整体打包，在支付宝云控制台新建云函数 `importBadges` 上传，超时设为 60 秒、内存 512 MB。
 3. 依次调用：
 
 | 参数 | 作用 |

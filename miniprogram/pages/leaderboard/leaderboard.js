@@ -212,11 +212,11 @@ Page({
     const curCount = this.data.columns[0].length + this.data.columns[1].length;
     const timeRange = this.getTimeRange();
     const oneMonth = getDateWithDiffHours(-timeRange);
-    var { result: photos } = await app.mpServerless.db.collection('photo').find({
-      $or: [
-        { mdate: { $gte: oneMonth } },
-        { mdate: { $gte: oneMonth.toISOString() } }
-      ],
+    var { result: photos } = await app.cloud.db.collection('photo').find({
+      // photo.mdate 在库里是 date 类型，范围查询必须用 {$date: ISO} 形式。
+      // 传 Date 对象或 ISO 字符串会被服务端按 string 比较，静默返回 0 条，
+      // 结果就是「照片点赞」榜永远是空的。
+      mdate: { $gte: { $date: oneMonth.toISOString() } },
       like_count: { $gte: 1 },
     }, { sort: { like_count: -1 }, skip: curCount, limit: 7 })
 

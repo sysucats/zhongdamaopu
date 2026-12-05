@@ -96,7 +96,7 @@ Page({
       query["mapAccess.status"] = "approved"
     }
     console.log("query", query);
-    var { result: userRes } = await app.mpServerless.db.collection('user').find(query, { skip: users.length, limit: 10 })
+    var { result: userRes } = await app.cloud.db.collection('user').find(query, { skip: users.length, limit: 10 })
     await this.signUserAvatars(userRes);
     console.log(userRes);
     wx.hideLoading();
@@ -285,12 +285,12 @@ Page({
   async loadApplications() {
     this.setData({ appsLoading: true });
     try {
-      const { result: users } = await app.mpServerless.db.collection('user')
+      const { result: users } = await app.cloud.db.collection('user')
         .find({ 'mapAccess.status': 'pending' }, { sort: { 'mapAccess.applyDate': -1 } });
       const apps = await Promise.all((users || []).map(async u => {
         const [photoRes, commentRes] = await Promise.all([
-          app.mpServerless.db.collection('photo').count({ _openid: u.openid, verified: true }),
-          app.mpServerless.db.collection('comment').count({ user_openid: u.openid, deleted: { $ne: true }, needVerify: { $ne: true } })
+          app.cloud.db.collection('photo').count({ _openid: u.openid, verified: true }),
+          app.cloud.db.collection('comment').count({ user_openid: u.openid, deleted: { $ne: true }, needVerify: { $ne: true } })
         ]);
         return {
           _id: u._id,

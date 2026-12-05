@@ -41,7 +41,7 @@ Page({
   async loadRewards() {
     this.setData({ loading: true, loadError: '' });
     try {
-      const { result } = await app.mpServerless.db.collection('reward').find({}, { sort: { mdate: -1, recordDate: -1 } });
+      const { result } = await app.cloud.db.collection('reward').find({}, { sort: { mdate: -1, recordDate: -1 } });
       this.setData({ rewards: result.map(presentReward).sort((a, b) => b.timestamp - a.timestamp) });
     } catch (error) {
       console.error('加载投喂记录失败', error);

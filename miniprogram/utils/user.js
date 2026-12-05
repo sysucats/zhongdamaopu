@@ -58,7 +58,7 @@ async function getUserInfo(openid, options) {
   }
 
   // 重新获取
-  const { result } = await app.mpServerless.db.collection('user').findOne({ openid: openid });
+  const { result } = await app.cloud.db.collection('user').findOne({ openid: openid });
   if (!result) {
     console.log("user " + openid + " not existed.");
     return null;
@@ -93,7 +93,7 @@ async function getUserInfoMulti(openids, cacheOptions, retMap) {
 
   // 请求没有的
   if (not_found.length) {
-    var { result: db_res } = await app.mpServerless.db.collection('user').find({ openid: { $in: not_found } });
+    var { result: db_res } = await app.cloud.db.collection('user').find({ openid: { $in: not_found } });
     const score = record => Number(Boolean(record?.userInfo?.nickName)) * 2 + Number(Boolean(record?.userInfo?.avatarUrl));
     for (var user of db_res) {
       const previous = res[user.openid];

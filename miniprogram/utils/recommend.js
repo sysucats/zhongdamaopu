@@ -2,6 +2,7 @@
 // 纯前端实现：数据全部来自 cat / comment 集合现成字段，不依赖云函数。
 // 打分维度：新照片(mphoto) / 新猫(create_time) / 人气(popularity+照片数) / 便利贴(comment 计数) / 亲和(同校区、关系猫)
 import { getAvatar } from "./cat";
+import { gte } from "./dateQuery";
 
 const app = getApp();
 
@@ -68,20 +69,20 @@ function isDormant(cat) {
 // 人气榜单独加「一年内有新照片」的限制，否则前 24 名可能全是没人打理的旧档案；
 // 喵星猫不参与该限制，单独取一小批，保证置底那 1 个位置一直有猫
 async function fetchPool() {
-  const db = app.mpServerless.db.collection("cat");
+  const db = app.cloud.db.collection("cat");
   const base = { deleted: { $ne: 1 } };
   const newSince = new Date(Date.now() - 60 * DAY);
   const freshSince = new Date(Date.now() - 21 * DAY);
   const activeSince = new Date(Date.now() - DORMANT_DAYS * DAY);
 
   const [created, photographed, popular, star] = await Promise.all([
-    db.find({ ...base, create_time: { $gte: newSince } }, {
+    db.find({ ...base, create_time: gte(newSince) }, {
       sort: { create_time: -1 }, projection: PROJECTION, limit: 24,
     }),
-    db.find({ ...base, mphoto: { $gte: freshSince } }, {
+    db.find({ ...base, mphoto: gte(freshSince) }, {
       sort: { mphoto: -1 }, projection: PROJECTION, limit: 24,
     }),
-    db.find({ ...base, mphoto: { $gte: activeSince } }, {
+    db.find({ ...base, mphoto: gte(activeSince) }, {
       sort: { popularity: -1 }, projection: PROJECTION, limit: 24,
     }),
     // to_star 历史上存过 0/1，也可能有布尔值，两种都收
@@ -112,13 +113,13 @@ async function fillNotes(cats) {
       (_, i) => cats.slice(i * NOTE_BATCH, (i + 1) * NOTE_BATCH).map(c => c._id)
     );
     const results = await Promise.all(batches.map(ids =>
-      app.mpServerless.db.collection("comment").find(
+      app.cloud.db.collection("comment").find(
         { cat_id: { $in: ids }, deleted: { $ne: true }, needVerify: { $ne: true } },
         { projection: { cat_id: 1, photo_id: 1 }, limit: 1000 }
       )
     ));
     results.forEach(res => {
-      // EMAS 客户端查询不认 $exists，带图评论在客户端排除（同 utils/comment.js）
+      // $exists 语义不可靠，带图评论在客户端排除（同 utils/comment.js）
       ((res && res.result) || []).forEach(c => {
         if (!c || c.photo_id) return;
         tally.set(c.cat_id, (tally.get(c.cat_id) || 0) + 1);

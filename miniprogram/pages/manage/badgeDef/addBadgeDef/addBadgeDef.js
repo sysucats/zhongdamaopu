@@ -38,7 +38,7 @@ Page({
   retryLoad() { this.onLoad(this.editorOptions || {}); },
 
   async loadBadgeDef(id) {
-    const { result } = await app.mpServerless.db.collection('badge_def').findOne({ _id: id });
+    const { result } = await app.cloud.db.collection('badge_def').findOne({ _id: id });
     if (!result) throw new Error('未找到这个徽章');
     const img = (result.img || '').split('?')[0];
     this.setData({

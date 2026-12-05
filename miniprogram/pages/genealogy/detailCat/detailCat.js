@@ -227,7 +227,7 @@ Page({
     this.setData({
       medicalTimeline: [],
     });
-    app.mpServerless.db.collection('cat').findOne({ _id: this.jsData.cat_id }).then(({ result: cat }) => {
+    app.cloud.db.collection('cat').findOne({ _id: this.jsData.cat_id }).then(({ result: cat }) => {
       if (cat) this.setData({
         'cat.sterilized': cat.sterilized,
         'cat.sterilized_time': cat.sterilized_time || null
@@ -282,7 +282,7 @@ Page({
   },
 
   async loadCat() {
-    let { result: cat } = await app.mpServerless.db.collection('cat').findOne({
+    let { result: cat } = await app.cloud.db.collection('cat').findOne({
       _id: this.jsData.cat_id,
       deleted: { $ne: 1 }
     });
@@ -372,7 +372,7 @@ Page({
       verified: true,
       best: true
     };
-    this.jsData.photoMax = (await app.mpServerless.db.collection('photo').count(qf)).result;
+    this.jsData.photoMax = (await app.cloud.db.collection('photo').count(qf)).result;
     await Promise.all([
       this.loadMorePhotos(),
       this.reloadAlbum(),
@@ -387,7 +387,7 @@ Page({
 
   async loadFollowCount() {
     const { cat_id } = this.jsData;
-    const { result: total } = await app.mpServerless.db.collection('user').count({
+    const { result: total } = await app.cloud.db.collection('user').count({
       followCats: cat_id
     });
 
@@ -402,7 +402,7 @@ Page({
       cat_id: this.jsData.cat_id,
       verified: true
     };
-    this.jsData.albumMax = (await app.mpServerless.db.collection('photo').count(qf_album)).result;
+    this.jsData.albumMax = (await app.cloud.db.collection('photo').count(qf_album)).result;
     this.jsData.album_raw = [];
     await this.loadMoreAlbum();
     this.setData({
@@ -429,7 +429,7 @@ Page({
     //   mask: true
     // })
 
-    let { result: res } = await app.mpServerless.db.collection('photo').find(
+    let { result: res } = await app.cloud.db.collection('photo').find(
       qf,
       { sort: { mdate: -1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
     )
@@ -567,7 +567,7 @@ Page({
     // 使用聚合查询来排序(同一月份内按收录时间倒序)
     if (orderItem.key === 'shooting_date') {
       const sortOrder = orderItem.order === 'asc' ? 1 : -1;
-      res = (await app.mpServerless.db.collection('photo').aggregate([
+      res = (await app.cloud.db.collection('photo').aggregate([
         { $match: qf },
         // 提取月份 (YYYY-MM)
         { $addFields: { month: { $substr: ["$shooting_date", 0, 7] } } },
@@ -579,7 +579,7 @@ Page({
     } else {
       // 按收录时间排序
       const sortOrder = orderItem.order === 'asc' ? 1 : -1;
-      res = (await app.mpServerless.db.collection('photo').find(
+      res = (await app.cloud.db.collection('photo').find(
         qf, 
         { 
           sort: { mdate: sortOrder }, 

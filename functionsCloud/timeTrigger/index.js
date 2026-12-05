@@ -1,0 +1,104 @@
+// timeTrigger 云函数统一入口（支付宝云版）
+// 5 个子 handler：
+//   - countPhoto + getTempCOS + photoProcess：保持原频率（定时触发，约 5 分钟一次）
+//   - getBadgeRank（徽章收集榜）+ getPhotoRank（拍照月榜）：每日 0 点更新（北京时间）
+//     通过 setting 集合 rankDailyGate 记录上次运行日期，每天 0 点后第一次触发时执行
+// 手动强制刷新榜单：控制台试运行，参数 {"force_rank": true}
+//
+// 历史版本：
+//   v1.4 守门模式（runPhotoProcess 显式触发，前端测试用）— 已废弃
+//   v1.5 移除守门，photoProcess 始终跑
+//   v1.6 徽章榜/拍照榜改为每日 0 点（北京时间）更新
+//   v1.8 迁移到支付宝云
+//   v1.9 photoProcess 时间预算 60s → 45s（云函数硬超时就是 60s，原来贴着上限会被砍）
+//   v1.10 配置改读环境变量
+//   v1.11 函数间调用改走 _adapter（云函数间调用不带 openid）
+//   v1.12 照片水印渲染改由 watermark 函数完成（opentype 与 jimp 同进程会卡死 60s）
+//   v1.13 去掉 jimp，改 jpeg-js + pngjs 纯 JS 管线（jimp 在支付宝云里 Jimp.read 会同步卡死）
+//   v1.14 水印渲染从独立的 watermark 函数并回本函数（wmRender.js）：真凶是 jimp 不是 opentype
+//   v1.15 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条，榜单一直算不出来）
+
+const countPhotoHandler = require('./countPhoto.js')
+const getBadgeRankHandler = require('./getBadgeRank.js')
+const getPhotoRankHandler = require('./getPhotoRank.js')
+const getTempCOSHandler = require('./getTempCOS.js')
+const photoProcessHandler = require('./photoProcess.js')
+const {
+    createDb,
+    createFileAdapter,
+    createFunctionAdapter,
+    createHttpClient,
+} = require('./_adapter.js')
+
+const FUNCTION_VERSION = 'v1.15'
+const RANK_GATE_ID = 'rankDailyGate'
+
+// 北京时间今日日期串（如 2026-09-18）
+function beijingToday() {
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+async function rankAlreadyRanToday(ctx, today) {
+    const { result: gate } = await ctx.cloud.db.collection('setting').findOne({ _id: RANK_GATE_ID })
+    return !!(gate && gate.lastRunDate === today)
+}
+
+async function markRankRan(ctx, today) {
+    await ctx.cloud.db.collection('setting').findOneAndUpdate(
+        { _id: RANK_GATE_ID },
+        { $set: { lastRunDate: today, lastRunAt: new Date() } },
+        { upsert: true }
+    )
+}
+
+exports.main = async (event) => {
+    const args = (event && typeof event === 'object') ? event : {}
+
+    // 控制台试运行传 JSON 布尔，CLI 的 -p deploy_test=true 传的是字符串，两种都认
+    if (args.deploy_test === true || args.deploy_test === 'true') {
+        return FUNCTION_VERSION
+    }
+
+
+    // 定时触发没有用户身份，openid 恒为 null，子 handler 依赖这一点（见 Readme）
+    const ctx = {
+        args,
+        openid: null,
+        cloud: {
+            db: createDb(),
+            function: createFunctionAdapter(),
+            file: createFileAdapter(),
+            user: {
+                async getInfo() {
+                    return { success: false, result: { user: { oAuthUserId: null } } }
+                },
+            },
+        },
+        httpclient: createHttpClient(),
+    }
+
+
+    const tasks = [
+        countPhotoHandler(ctx),
+        getTempCOSHandler(ctx),
+        photoProcessHandler(ctx),
+    ]
+
+    const today = beijingToday()
+    const force = ctx.args && ctx.args.force_rank === true
+    if (force || !(await rankAlreadyRanToday(ctx, today))) {
+        // 今天还没算过（或被强制触发）：算榜 → 成功后才盖章，失败则下次触发自动重试
+        tasks.push((async () => {
+            const res = await Promise.all([
+                getBadgeRankHandler(ctx),
+                getPhotoRankHandler(ctx),
+            ])
+            await markRankRan(ctx, today)
+            return res
+        })())
+    } else {
+        tasks.push(Promise.resolve('rank skipped: already updated today'))
+    }
+
+    return await Promise.all(tasks)
+}

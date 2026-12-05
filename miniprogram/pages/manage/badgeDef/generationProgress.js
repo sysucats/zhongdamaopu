@@ -6,7 +6,7 @@ export function watchGeneration(page, key, generationId) {
   const watch = page._generationWatch = {};
   const poll = async () => {
     try {
-      const { result } = await app.mpServerless.function.invoke('unionOp', {
+      const { result } = await app.cloud.function.invoke('unionOp', {
         unionAction: 'manageAchievementCatalog', action: 'generationStatus', data: { key },
       });
       if (page._generationWatch !== watch) return;

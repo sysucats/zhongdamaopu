@@ -3,6 +3,7 @@ import {
   deepcopy,
   getDateWithDiffHours
 } from "../../utils/utils";
+import { gt } from "../../utils/dateQuery";
 import {
   fillUserInfo,
   getUser
@@ -218,7 +219,7 @@ Page({
   async loadFollowCats() {
     let { openid } = this.data.user;
     // 获取用户的关注列表
-    const followCats = (await app.mpServerless.db.collection('user').findOne({
+    const followCats = (await app.cloud.db.collection('user').findOne({
       openid: openid
     }, {
       projection: {
@@ -255,20 +256,20 @@ Page({
     const maxCreateDate = getDateWithDiffHours(-1 * maxNDaysAgo * 24);
 
     // 批量获取所有关注猫的最新照片（一次查询）
-    const latestPhotosQuery = await app.mpServerless.db.collection('photo').find({
+    const latestPhotosQuery = await app.cloud.db.collection('photo').find({
       cat_id: { $in: followCats },
       verified: true,
-      create_date: { $gt: maxCreateDate },
+      create_date: gt(maxCreateDate),
     }, {
       sort: { create_date: -1 },
     })
 
     // 批量获取所有关注猫的最新评论（一次查询）
-    const latestCommentsQuery = await app.mpServerless.db.collection('comment').find({
+    const latestCommentsQuery = await app.cloud.db.collection('comment').find({
       cat_id: { $in: followCats },
       deleted: { $ne: true },
       photo_id: { $exists: false },
-      create_date: { $gt: maxCreateDate },
+      create_date: gt(maxCreateDate),
     }, {
       sort: { create_date: -1 },
     })
@@ -447,13 +448,13 @@ Page({
     if (coll === 'photo') {
       whereField = {
         verified: true,
-        create_date: { $gt: maxCreateDate },
+        create_date: gt(maxCreateDate),
       }
     } else if (coll === 'comment') {
       whereField = {
         deleted: { $ne: true },
         needVerify: false,
-        create_date: { $gt: maxCreateDate },
+        create_date: gt(maxCreateDate),
       };
     }
 
@@ -466,7 +467,7 @@ Page({
     }
 
     // 查询数据
-    let { result: res } = await app.mpServerless.db.collection(coll).find(whereField, {
+    let { result: res } = await app.cloud.db.collection(coll).find(whereField, {
       sort: { create_date: -1 },
       skip: loadedCount[coll],
       limit: limit,
@@ -592,7 +593,7 @@ Page({
       }
       if (commentRes.length > 0) {
         loadedCount.comment += commentRes.length;  // 分页计数按原始拉取数对齐
-        // 照片评论不进动态流（客户端过滤，EMAS 不认 $exists）
+        // 照片评论不进动态流（客户端过滤，$exists 语义不可靠）
         waitingList.comment.push(...commentRes.filter(c => !c.photo_id));
       }
 
@@ -1067,16 +1068,16 @@ Page({
 
       if (currentCatId) {
         // 查询指定猫的最新照片
-        photoQuery = app.mpServerless.db.collection('photo').find({ cat_id: currentCatId, verified: true, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        photoQuery = app.cloud.db.collection('photo').find({ cat_id: currentCatId, verified: true, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
 
         // 查询指定猫的最新评论
-        commentQuery = app.mpServerless.db.collection('comment').find({ cat_id: currentCatId, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        commentQuery = app.cloud.db.collection('comment').find({ cat_id: currentCatId, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
       } else {
         // 查询所有关注猫的最新照片
-        photoQuery = app.mpServerless.db.collection('photo').find({ cat_id: { $in: followCats }, verified: true, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        photoQuery = app.cloud.db.collection('photo').find({ cat_id: { $in: followCats }, verified: true, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
 
         // 查询所有关注猫的最新评论
-        commentQuery = app.mpServerless.db.collection('comment').find({ cat_id: { $in: followCats }, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: { $gt: latestDate } }, { sort: { create_date: -1 } });
+        commentQuery = app.cloud.db.collection('comment').find({ cat_id: { $in: followCats }, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
       }
 
       // 并行执行查询

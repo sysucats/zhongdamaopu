@@ -191,20 +191,27 @@ Page({
       title: '上传中...',
     })
 
-    const { settings } = this.data;
-
-    const res = await api.curdOp({
-      operation: "update",
-      collection: "setting",
-      item_id: "pages",
-      data: settings
-    })
-    if (res.ok) {
+    try {
+      const { settings } = this.data;
+      const res = await api.curdOp({
+        operation: "update",
+        collection: "setting",
+        item_id: "pages",
+        data: settings
+      })
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || '保存失败');
       wx.showToast({
         title: '保存成功',
         icon: "success"
       });
       await this.reloadSettings();
+    } catch (error) {
+      // 失败时没人关 loading，用户会一直看到「上传中」
+      wx.hideLoading();
+      wx.showToast({
+        title: '保存失败，请重试',
+        icon: "none"
+      });
     }
   },
 

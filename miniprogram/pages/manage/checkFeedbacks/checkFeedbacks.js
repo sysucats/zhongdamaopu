@@ -56,14 +56,14 @@ Page({
 
   async loadFeedbacks() {
     const nowLoaded = this.data.feedbacks.length;
-    var { result: feedbacks } = await app.mpServerless.db.collection('feedback').find({ dealed: this.data.checkHistory }, { sort: { openDate: -1 }, skip: nowLoaded, limit: step })
+    var { result: feedbacks } = await app.cloud.db.collection('feedback').find({ dealed: this.data.checkHistory }, { sort: { openDate: -1 }, skip: nowLoaded, limit: step })
     console.log("[loadFeedbacks] -", feedbacks);
     // 填充userInfo
     await fillUserInfo(feedbacks, "openid", "userInfo");
     // 获取对应猫猫信息；将Date对象转化为字符串；判断是否已回复
     for (let i = 0; i < feedbacks.length; ++i) {
       if (feedbacks[i].cat_id != undefined) {
-        const { result: cat } = await app.mpServerless.db.collection('cat').findOne({ _id: feedbacks[i].cat_id }, {
+        const { result: cat } = await app.cloud.db.collection('cat').findOne({ _id: feedbacks[i].cat_id }, {
           projection: { name: 1, campus: 1, area: 1 }
         })
         feedbacks[i].cat = cat;
@@ -95,8 +95,8 @@ Page({
     this.setData({ loading: true, loadError: '' });
     try {
       const [pending, processed] = await Promise.all([
-        app.mpServerless.db.collection('feedback').count({ dealed: false }),
-        app.mpServerless.db.collection('feedback').count({ dealed: true }),
+        app.cloud.db.collection('feedback').count({ dealed: false }),
+        app.cloud.db.collection('feedback').count({ dealed: true }),
       ]);
       const count = value => typeof value === 'number' ? value : (value?.total ?? value?.count ?? 0);
       this.setData({ pendingCount: count(pending.result), total: count(this.data.checkHistory ? processed.result : pending.result), feedbacks: [] });

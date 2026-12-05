@@ -57,7 +57,7 @@ Page({
         canUpload: true,
       });
     } else {
-      var catRes = (await app.mpServerless.db.collection('cat').findOne({ _id: cat_id }, { projection: { birthday: 1, name: 1, campus: 1 } })).result;
+      var catRes = (await app.cloud.db.collection('cat').findOne({ _id: cat_id }, { projection: { birthday: 1, name: 1, campus: 1 } })).result;
       this.setData({
         cat: catRes,
         birth_date: catRes.birthday || ''
@@ -408,11 +408,11 @@ Page({
 
   async ifSendNotifyVeriftMsg() {
     try {
-      const subMsgSetting = (await app.mpServerless.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
+      const subMsgSetting = (await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
       if (!subMsgSetting) return;
       const triggerNum = subMsgSetting.verifyPhoto?.triggerNum;
       if (!triggerNum) return;
-      var numUnchkPhotos = (await app.mpServerless.db.collection('photo').count({
+      var numUnchkPhotos = (await app.cloud.db.collection('photo').count({
         verified: false
       })).result;
 

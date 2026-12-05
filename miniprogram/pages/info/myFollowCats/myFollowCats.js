@@ -89,7 +89,7 @@ Page({
   async loadFollowCats() {
     let { openid } = this.data.user;
     // 获取用户的关注列表
-    const followCatIds = (await app.mpServerless.db.collection('user').findOne({
+    const followCatIds = (await app.cloud.db.collection('user').findOne({
       openid: openid
     }, {
       projection: {
@@ -100,7 +100,7 @@ Page({
     console.log(followCatIds);
 
     // 加载猫猫的信息
-    const { result: followCats } = await app.mpServerless.db.collection('cat').find({ _id: { $in: followCatIds } })
+    const { result: followCats } = await app.cloud.db.collection('cat').find({ _id: { $in: followCatIds } })
     console.log(followCats);
 
     // 批量查询头像，减少数据库请求次数

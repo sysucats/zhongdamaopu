@@ -6,15 +6,12 @@
 
 module.exports = {
   // 版本号
-  app_version: "v1.20.6",
+  app_version: "v2.0.1",
   // 小程序appid
   app_id: "wx5bd705b2bc91c73b",
-  // EMAS空间ID
-  space_id: "mp-4bc42af8-4abd-490d-85dd-7cb5b9e58f5b",
-  // 服务空间 secret key
-  space_secret: (() => { try { return require('./appSecret').space_secret; } catch(e) { return ''; } })(),
-  // 服务空间地址Api Endpoint
-  space_endpoint: "https://api.next.bspapp.com",
+
+  // 云环境参数，实际值放在 gitignore 掉的 appSecret.js 里
+  alipay_cloud: (() => { try { return require('./appSecret').alipay_cloud || {}; } catch(e) { return {}; } })(),
   use_private_tencent_cos: true,
   // 私有的腾讯云cos签名过期时间（秒）
   sign_expires_tencent_cos: 3600 * 2,

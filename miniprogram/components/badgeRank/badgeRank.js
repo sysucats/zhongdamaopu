@@ -53,7 +53,7 @@ Component({
       })
       // 获取榜单和标签定义
       let [rankRes, badgeDefMap] = await Promise.all([
-        app.mpServerless.db.collection('badge_rank').findOne({}, { sort: { mdate: -1 } }),
+        app.cloud.db.collection('badge_rank').findOne({}, { sort: { mdate: -1 } }),
         loadBadgeDefMap(),
       ]);
       rankRes = rankRes.result;
@@ -98,17 +98,25 @@ Component({
       // 补充每个榜单的内容，并排序
       let dispContent = {};
       for (const rankKey in rankRes) {
+        // 徽章定义可能已被删除，但历史 badge 记录还在，rankV2 里仍会出现这个 key。
+        // 前端拿不到它的图标和名称（badgeDefMap[key] 为 undefined），跳过整个分组
+        if (rankKey !== 'count' && rankKey !== 'score' && !badgeDefMap[rankKey]) continue;
         dispContent[rankKey] = {
           info: await this._getRankInfo(rankKey, badgeDefMap),
           items: [],
         };
         for (const catId in rankRes[rankKey]) {
+          // 猫可能已被删除，但挂在它身上的 badge 记录不会级联删，榜单里仍会统计到；
+          // 这里必须跳过，否则 catInfoMap[catId] 是 null，取 ._id 直接抛 TypeError，
+          // 整个 reloadData 中断，页面停在 loading 状态（表现为「榜单没算出来」）
+          const catInfoItem = catInfoMap[catId];
+          if (!catInfoItem) continue;
           let item = {
-            _id: catInfoMap[catId]._id,
-            name: catInfoMap[catId].name,
-            campus: catInfoMap[catId].campus,
-            habit: catInfoMap[catId].habit,
-            area: catInfoMap[catId].area,
+            _id: catInfoItem._id,
+            name: catInfoItem.name,
+            campus: catInfoItem.campus,
+            habit: catInfoItem.habit,
+            area: catInfoItem.area,
             count: rankRes[rankKey][catId],
           };
           dispContent[rankKey].items.push(item);

@@ -5,7 +5,7 @@ const path = require('path');
 const assert = require('assert');
 
 const ROOT = path.resolve(__dirname, '..');
-const TARGET = path.join(ROOT, 'functionsEMAS/unionOp/manageAchievementCatalog.js');
+const TARGET = path.join(ROOT, 'functionsCloud/unionOp/manageAchievementCatalog.js');
 
 // ---- 假数据 ----
 let failKeys = new Set();
