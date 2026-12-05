@@ -180,14 +180,17 @@ page {
   color: inherit;
 }
 
-/* 结果容器已有内边距，猫猫列表项不重复添加。 */
-.cat-card {
-  padding: 0;
+/* 按下效果见公共 .press-row；相邻两张之间不再另加间距 */
+.cat-card + .cat-card {
+  margin-top: 0;
 }
 
-.cat-card:active {
-  background: var(--color-gray-light);
+/* 头像和右侧三行信息（名字、花色、位置）等高，约 134rpx */
+.cat-card .cat-avatar {
+  width: 136rpx;
+  height: 136rpx;
 }
+
 
 .cat-card .line {
   display: flex;
@@ -205,7 +208,6 @@ page {
   min-width: 0;
   max-width: 100%;
 }
-
 .cat-card .gender {
   flex-shrink: 0;
   width: 27rpx;
