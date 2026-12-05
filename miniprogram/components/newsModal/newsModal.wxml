@@ -15,7 +15,8 @@
     </view>
   </view>
   <view class='wx-modal'>
-    <view class='wx-modal-content {{imagePath == "" ? "full-height" : ""}}' wx:if="{{content.length != 0}}">{{ content }}</view>
+    <!-- 正文可长按选择复制 -->
+    <view class='wx-modal-content {{imagePath == "" ? "full-height" : ""}}' wx:if="{{content.length != 0}}"><text user-select>{{ content }}</text></view>
     <block wx:if="{{ imagePath != '' }}">
       <image class="wx-modal-image" mode='widthFix' src='{{ imagePath }}'></image>
     </block>

@@ -63,9 +63,9 @@ page,
   line-height: 1.6;
 }
 
-.news-management-actions .form-button {
-  flex: 1;
-  min-width: 0;
+/* 管理员有固定底栏，给正文底部留出位置 */
+.news-page.has-action-bar {
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
 }
 
 .loading image {
@@ -166,9 +166,8 @@ page,
   color: var(--color-text-muted);
 }
 
-.news-cat-card-arrow {
-  font-size: 36rpx;
-  line-height: 1;
+.iconfont.news-cat-card-arrow {
+  font-size: 32rpx;
   color: var(--color-gray-mid);
   flex-shrink: 0;
 }

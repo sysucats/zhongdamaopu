@@ -79,6 +79,18 @@ Page({
     };
   },
 
+  // 下拉刷新：重新拉公告内容，结束后收起刷新动画（之前没有处理函数，动画会一直转）
+  async onPullDownRefresh() {
+    try {
+      await this.loadNews();
+    } catch (error) {
+      console.error('[detailNews] 刷新失败', error);
+      wx.showToast({ title: '刷新失败', icon: 'none' });
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
+
   async loadNews() {
     const that = this;
     var { result } = await app.cloud.db.collection('news').findOne({

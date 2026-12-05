@@ -17,7 +17,7 @@
           <button class="chip news-choice {{item.checked ? 'active' : ''}}" wx:for="{{buttons}}" wx:key="id" data-id="{{item.id}}" bindtap="radioButtonTap">{{item.name}}</button>
         </view>
         <view class="field-label spaced-label">关联猫猫（选填）</view>
-        <view class="field-hint news-media-hint">关联后公告会展示这只猫的名字和头像，点击头像可进入猫咪主页</view>
+        <view class="field-hint news-media-hint">公告里会附上这只猫，点头像可进它的主页</view>
         <view wx:if="{{cat_id}}" class="news-cat-selected" bindtap="openCatPicker" hover-class="news-cat-hover">
           <image wx:if="{{cat_avatar}}" class="news-cat-avatar" mode="aspectFill" src="{{cat_avatar}}" />
           <view wx:else class="news-cat-avatar news-cat-avatar-empty">{{cat_initial}}</view>
@@ -25,10 +25,10 @@
             <view class="news-cat-name">{{cat_name}}</view>
             <view class="news-cat-sub">点击可更换</view>
           </view>
-          <view class="news-cat-clear" catchtap="clearCat">×</view>
+          <view class="news-cat-clear" catchtap="clearCat" aria-role="button" aria-label="取消关联"><text class="iconfont icon-close"></text></view>
         </view>
         <view wx:else class="news-cat-add" bindtap="openCatPicker" hover-class="news-cat-hover">
-          <text class="news-cat-add-icon">＋</text>
+          <text class="iconfont icon-circle-plus news-cat-add-icon"></text>
           <text>选择猫猫</text>
         </view>
         <view class="field-label spaced-label">正文（选填）</view>
