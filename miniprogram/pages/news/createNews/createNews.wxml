@@ -14,13 +14,8 @@
       </view>
       <view class="field-label spaced-label">关联猫猫（选填）</view>
       <view class="field-hint news-media-hint">公告里会附上这只猫，点头像可进它的主页</view>
-      <view wx:if="{{cat_id}}" class="news-cat-selected" bindtap="openCatPicker" hover-class="news-cat-hover">
-        <image wx:if="{{cat_avatar}}" class="news-cat-avatar" mode="aspectFill" src="{{cat_avatar}}" />
-        <view wx:else class="news-cat-avatar news-cat-avatar-empty">{{cat_initial}}</view>
-        <view class="news-cat-meta">
-          <view class="news-cat-name">{{cat_name}}</view>
-          <view class="news-cat-sub">点击可更换</view>
-        </view>
+      <view wx:if="{{cat}}" class="news-cat-selected" bindtap="openCatPicker" hover-class="news-cat-hover" aria-role="button" aria-label="更换关联的猫猫">
+        <cat-chip cat="{{cat}}" link="{{false}}" arrow="{{false}}" size="lg" />
         <view class="news-cat-clear" catchtap="clearCat" aria-role="button" aria-label="取消关联"><text class="iconfont icon-close"></text></view>
       </view>
       <view wx:else class="news-cat-add" bindtap="openCatPicker" hover-class="news-cat-hover">

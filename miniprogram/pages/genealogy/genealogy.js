@@ -7,7 +7,7 @@ import {
 } from "../../utils/utils";
 import {
   getAvatar,
-  getCatItem,
+  getCatBrief,
   getVisitedDate
 } from "../../utils/cat";
 import {
@@ -1400,21 +1400,14 @@ Page({
     }
   },
 
-  // 弹窗里的关联猫猫：名称 + 随机精选头像
+  // 弹窗里的关联猫猫：名字和头像
   async loadNewsCat(news) {
     if (!news || !news.cat_id) {
       return;
     }
-    try {
-      const [cat, avatar] = await Promise.all([getCatItem(news.cat_id), getAvatar(news.cat_id)]);
-      if (!cat) return;
-      this.setData({
-        'newsList[0].catName': cat.name || '',
-        'newsList[0].catAvatar': avatar ? (avatar.photo_compressed || avatar.photo_id) : '',
-        'newsList[0].catInitial': cat.name ? String(cat.name).slice(0, 1) : '',
-      });
-    } catch (err) {
-      console.warn('[loadNewsCat] - 读取关联猫猫失败:', err);
+    const cat = (await getCatBrief(news.cat_id))[news.cat_id];
+    if (cat) {
+      this.setData({ 'newsList[0].cat': cat });
     }
   },
 

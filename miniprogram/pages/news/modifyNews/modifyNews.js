@@ -4,7 +4,7 @@ import {
 } from "../../../utils/user";
 import api from "../../../utils/cloudApi";
 import { signCosUrl } from "../../../utils/common";
-import { getAvatar, getCatItem } from "../../../utils/cat";
+import { getCatBrief, toCatBrief } from "../../../utils/cat";
 const app = getApp();
 Page({
 
@@ -26,9 +26,7 @@ Page({
     photos_path: [],
     // 关联猫猫（选填）
     cat_id: "",
-    cat_name: "",
-    cat_avatar: "",
-    cat_initial: "",
+    cat: null,
     showCatPicker: false,
     buttons: [{
       id: 0,
@@ -124,40 +122,10 @@ Page({
     await that.loadCatInfo(result.cat_id);
   },
 
-  // 读取已有公告关联的猫猫信息（名称 + 随机精选头像）
+  // 读取已有公告关联的猫猫；猫已删除或不存在时静默取消关联
   async loadCatInfo(cat_id) {
-    if (!cat_id) {
-      this.setData({
-        cat_id: "",
-        cat_name: "",
-        cat_avatar: "",
-        cat_initial: "",
-      });
-      return;
-    }
-    let cat = null;
-    let avatar = null;
-    try {
-      [cat, avatar] = await Promise.all([getCatItem(cat_id), getAvatar(cat_id)]);
-    } catch (err) {
-      console.warn("[loadCatInfo] - 读取关联猫猫失败:", err);
-    }
-    if (!cat) {
-      // 猫猫已删除或不存在，静默清空
-      this.setData({
-        cat_id: "",
-        cat_name: "",
-        cat_avatar: "",
-        cat_initial: "",
-      });
-      return;
-    }
-    this.setData({
-      cat_id: cat._id,
-      cat_name: cat.name || "",
-      cat_avatar: avatar ? (avatar.photo_compressed || avatar.photo_id) : "",
-      cat_initial: cat.name ? String(cat.name).slice(0, 1) : "",
-    });
+    const cat = (cat_id && (await getCatBrief(cat_id))[cat_id]) || null;
+    this.setData({ cat_id: cat ? cat._id : "", cat });
   },
 
   openCatPicker() {
@@ -173,12 +141,9 @@ Page({
     if (!cat._id) {
       return;
     }
-    const avatar = cat.avatar || {};
     this.setData({
       cat_id: cat._id,
-      cat_name: cat.name || "",
-      cat_avatar: avatar.photo_compressed || avatar.photo_id || "",
-      cat_initial: cat.name ? String(cat.name).slice(0, 1) : "",
+      cat: toCatBrief(cat, cat.avatar),
       showCatPicker: false,
     });
     const picker = this.selectComponent("#newsCatPicker");
@@ -188,12 +153,7 @@ Page({
   },
 
   clearCat() {
-    this.setData({
-      cat_id: "",
-      cat_name: "",
-      cat_avatar: "",
-      cat_initial: "",
-    });
+    this.setData({ cat_id: "", cat: null });
   },
 
   previewImg: function (event) {

@@ -8,10 +8,9 @@
       <view class='wx-modal-user'>{{ user }}</view>
       <view class='wx-modal-time'>{{ time }}</view>
     </view>
-    <view class="wx-modal-cat-chip" wx:if="{{catName}}" catchtap="_catTap" hover-class="wx-modal-cat-chip-hover">
-      <image wx:if="{{catAvatar}}" class="wx-modal-cat-avatar" mode="aspectFill" src="{{catAvatar}}"></image>
-      <view wx:else class="wx-modal-cat-avatar wx-modal-cat-empty">{{catInitial}}</view>
-      <text class="wx-modal-cat-name">{{catName}}</text>
+    <!-- 点猫猫：由首页关闭弹窗、记为已读，再进猫咪主页 -->
+    <view class="wx-modal-cat" wx:if="{{cat}}" catchtap="_catTap" hover-class="wx-modal-cat-hover">
+      <cat-chip cat="{{cat}}" link="{{false}}" />
     </view>
   </view>
   <view class='wx-modal'>

@@ -1,3 +1,4 @@
+import { toCatBrief } from "../../../utils/cat";
 import {
   generateUUID
 } from "../../../utils/utils";
@@ -33,9 +34,7 @@ Page({
     uploading: false,
     // 关联猫猫（选填）
     cat_id: "",
-    cat_name: "",
-    cat_avatar: "",
-    cat_initial: "",
+    cat: null,
     showCatPicker: false,
     buttons: [{
       id: 0,
@@ -317,12 +316,9 @@ Page({
     if (!cat._id) {
       return;
     }
-    const avatar = cat.avatar || {};
     this.setData({
       cat_id: cat._id,
-      cat_name: cat.name || "",
-      cat_avatar: avatar.photo_compressed || avatar.photo_id || "",
-      cat_initial: cat.name ? String(cat.name).slice(0, 1) : "",
+      cat: toCatBrief(cat, cat.avatar),
       showCatPicker: false,
     });
     const picker = this.selectComponent("#newsCatPicker");
@@ -332,12 +328,7 @@ Page({
   },
 
   clearCat() {
-    this.setData({
-      cat_id: "",
-      cat_name: "",
-      cat_avatar: "",
-      cat_initial: "",
-    });
+    this.setData({ cat_id: "", cat: null });
   },
 
   async bindSubmit(e) {

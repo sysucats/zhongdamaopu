@@ -1,6 +1,7 @@
 {
   "component": true,
   "usingComponents": {
+    "cat-chip": "/components/catChip/catChip",
     "popup": "../popup/popup",
     "popup-header": "/components/popupHeader/popupHeader"
   }

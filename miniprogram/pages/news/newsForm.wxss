@@ -28,7 +28,7 @@
   margin-top: var(--space-md);
 }
 
-/* 关联猫猫（选填） */
+/* 关联猫猫 */
 .news-cat-add {
   display: flex;
   align-items: center;
@@ -47,52 +47,17 @@
   color: inherit;
 }
 
+/* 已选：整行点了换一只，右边 × 取消关联 */
 .news-cat-selected {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  justify-content: space-between;
+  gap: var(--space-sm);
+  box-sizing: border-box;
+  min-height: 96rpx;
+  padding: 0 var(--space-sm) 0 12rpx;
   border-radius: var(--radius-md);
-  background: var(--color-primary-bg);
-  border: 2rpx solid var(--color-primary-light);
-}
-
-.news-cat-avatar {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 50%;
-  background: var(--color-gray-normal);
-  flex-shrink: 0;
-}
-
-.news-cat-avatar-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-inverse);
-  font-size: 34rpx;
-  font-weight: 600;
-  background: var(--color-primary);
-}
-
-.news-cat-meta {
-  flex: 1;
-  min-width: 0;
-}
-
-.news-cat-name {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--color-text-main);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.news-cat-sub {
-  margin-top: var(--space-xxs);
-  font-size: 22rpx;
-  color: var(--color-text-muted);
+  background: var(--color-gray-light);
 }
 
 .news-cat-clear {

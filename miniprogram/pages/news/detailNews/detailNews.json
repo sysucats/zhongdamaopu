@@ -1,5 +1,7 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "cat-chip": "/components/catChip/catChip"
+  },
   "navigationBarTitleText": "公告详情",
   "enablePullDownRefresh": true,
   "backgroundColor": "#ffffff",

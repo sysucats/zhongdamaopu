@@ -225,11 +225,50 @@ async function getCatItemMulti(cat_ids, options) {
   return cat_ids.map(x => res[x]);
 }
 
+// 公告等处展示一只猫用的精简信息：名字、头像（精选照片）、首字（没有头像时显示）
+function toCatBrief(cat, avatar) {
+  if (!cat || !cat._id) {
+    return null;
+  }
+  const name = cat.name || "";
+  return {
+    _id: cat._id,
+    name,
+    avatar: avatar ? (avatar.photo_compressed || avatar.photo_id || "") : "",
+    initial: name ? String(name).slice(0, 1) : "",
+  };
+}
+
+// 批量取猫的精简信息，返回 { [cat_id]: brief }，猫已删除的不在结果里。
+// 关联猫只是附加信息，读取失败时返回空对象，调用方照常显示
+async function getCatBrief(ids) {
+  const unique = [...new Set((Array.isArray(ids) ? ids : [ids]).filter(Boolean))];
+  if (!unique.length) {
+    return {};
+  }
+  try {
+    const [cats, avatars] = await Promise.all([getCatItemMulti(unique), getAvatar(unique)]);
+    const map = {};
+    unique.forEach((id, i) => {
+      const brief = toCatBrief(cats && cats[i], avatars && avatars[i]);
+      if (brief) {
+        map[id] = brief;
+      }
+    });
+    return map;
+  } catch (err) {
+    console.warn("[getCatBrief] 读取猫猫信息失败", err);
+    return {};
+  }
+}
+
 export {
   getAvatar,
   getVisitedDate,
   setVisitedDate,
   getCatItem,
   getCatItemMulti,
+  getCatBrief,
+  toCatBrief,
   signPhotoUrls
 }

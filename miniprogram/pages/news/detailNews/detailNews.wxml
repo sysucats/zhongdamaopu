@@ -16,15 +16,7 @@
         </view>
 
         <!-- 关联猫猫 -->
-        <view wx:if="{{catName}}" class="news-cat-card" bindtap="clickCat" hover-class="news-cat-card-hover">
-            <image wx:if="{{catAvatar}}" class="news-cat-card-avatar" mode="aspectFill" src="{{catAvatar}}"></image>
-            <view wx:else class="news-cat-card-avatar news-cat-card-empty">{{catInitial}}</view>
-            <view class="news-cat-card-main">
-                <view class="news-cat-card-name">{{catName}}</view>
-                <view class="news-cat-card-sub">本篇公告关联的猫猫</view>
-            </view>
-            <text class="iconfont icon-chevron-right news-cat-card-arrow"></text>
-        </view>
+        <view wx:if="{{cat}}" class="news-cat-row"><cat-chip cat="{{cat}}" /></view>
 
         <!-- 正文可长按选择复制 -->
         <view class='news content'><text user-select>{{news.mainContent}}</text></view>
