@@ -23,6 +23,12 @@
   background: var(--color-gray-light);
 }
 
+/* 正面是选图入口，和其他上传框一样用虚线；背面自动生成、不可点，保持无框 */
+.front-tile {
+  box-sizing: border-box;
+  border: 2rpx dashed var(--color-gray);
+}
+
 .face-image {
   display: block;
   width: 200rpx;

@@ -390,7 +390,8 @@ Page({
       const path = picked.tempFiles?.[0]?.tempFilePath;
       if (!path) return;
       const info = await wx.getImageInfo({ src: path });
-      if (info.type !== 'png') throw new Error('请选择透明 PNG 图片');
+      // 后端用 pngjs 解码，两种图都只能是 PNG；正面要抠图所以必须透明，材质图不需要
+      if (info.type !== 'png') throw new Error(field === 'image' ? '材质图请选择 PNG 格式' : '请选择透明 PNG 图片');
       if (picked.tempFiles[0].size > 5 * 1024 * 1024 || info.width > 2048 || info.height > 2048) throw new Error('图片需小于等于 5 MB，宽高不超过 2048 像素');
       this.setData({ uploading: true });
       const folder = field === 'image' ? 'materials' : 'fronts';
