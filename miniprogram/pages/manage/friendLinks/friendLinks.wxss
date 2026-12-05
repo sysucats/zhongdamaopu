@@ -201,6 +201,13 @@
 /* 活跃度标签单独一行，避免和名称挤在一起 */
 .hub-link-state { margin-top: 8rpx; }
 
+/* 挑选列表里标签说「活跃 / 沉默」，右边补精确时间，方便判断要不要选 */
+.hub-link-time {
+  margin-left: 10rpx;
+  color: var(--color-gray-max);
+  font-size: 21rpx;
+}
+
 .hub-link-state .hub-tag {
   padding: 2rpx 12rpx;
   font-size: 21rpx;
@@ -299,6 +306,7 @@
 .hub-sheet-body { flex: 1; min-height: 0; }
 .hub-scroll { height: 52vh; }
 .hub-sheet-refresh { margin-top: 16rpx; }
+.hub-sheet-note { margin-bottom: 4rpx; }
 .hub-manual-confirm { margin-top: 28rpx; }
 
 .hub-pick-row {

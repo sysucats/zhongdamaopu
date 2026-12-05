@@ -255,18 +255,23 @@
   <view class="hub-mask" wx:if="{{hubVisible}}" bindtap="closeHub"></view>
   <view class="hub-sheet" wx:if="{{hubVisible}}">
     <view class="hub-sheet-head">
-      <view class="hub-sheet-title">最近 7 天活跃的小程序</view>
+      <view class="hub-sheet-title">猫谱宇宙的全部实例</view>
       <text class="iconfont icon-close hub-sheet-close" bindtap="closeHub"></text>
     </view>
     <scroll-view scroll-y class="hub-sheet-body hub-scroll">
+      <view class="field-hint hub-sheet-note">按最近上报排序，沉寂久的排在后面</view>
       <view class="field-hint" wx:if="{{hubLoading}}">加载中…</view>
       <view class="field-hint" wx:if="{{hubError}}">{{hubError}}</view>
-      <view class="field-hint" wx:if="{{!hubLoading && !hubError && !hubApps.length}}">暂时没有别的实例上报。</view>
+      <view class="field-hint" wx:if="{{!hubLoading && !hubError && !hubApps.length}}">中心还没有别的实例。</view>
       <view class="hub-pick-row" wx:for="{{hubApps}}" wx:key="appid">
         <image class="hub-link-logo" mode="aspectFit" src="{{item.logoSrc || item.logo}}" />
         <view class="hub-link-copy">
           <view class="hub-link-name">{{item.name}}</view>
           <view class="field-hint">{{item.statsText || item.campus || item.appid}}</view>
+          <view class="hub-link-state" wx:if="{{item.statusText}}">
+            <text class="hub-tag {{item.statusClass}}">{{item.statusText}}</text>
+            <text class="hub-link-time" wx:if="{{item.lastReportText}}">{{item.lastReportText}}</text>
+          </view>
         </view>
         <button class="form-button compact {{item.added ? '' : 'primary'}}"
                 data-appid="{{item.appid}}" bindtap="addFromHub" disabled="{{item.added}}">

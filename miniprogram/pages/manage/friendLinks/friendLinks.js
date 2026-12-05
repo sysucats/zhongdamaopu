@@ -846,12 +846,15 @@ Page({
   async loadHub() {
     this.setData({ hubLoading: true, hubError: "" });
     try {
-      const res = await api.friendLinkOp({ op: "list", days: 7, limit: 30 });
+      // 不限时间窗：沉寂很久的实例也得能挑到，靠每条下面的「最近上报」自己判断
+      const res = await api.friendLinkOp({ op: "list", all: 1, limit: 100 });
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "加载失败");
       const exist = {};
       this.data.apps.forEach((a) => { exist[a.appid] = true; });
       this.setData({
-        hubApps: (res.apps || []).map((a) => Object.assign(decorate(a), {
+        // 这批一定是中心来的：source 显式给 hub，否则「审核通过但还没上报过」的条目
+        // 会被 isManual 判成手动，连活跃度标签都不显示
+        hubApps: (res.apps || []).map((a) => Object.assign(decorate(Object.assign({ source: "hub" }, a)), {
           added: !!exist[a.appid],
         })),
         hubLoading: false,

@@ -441,9 +441,13 @@ async function listFromHub(ctx) {
     if (!url) return { ok: false, errMsg: '未配置中心地址' }
 
     const ids = String(ctx.args.ids || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 50)
+    // all: 1 不限时间窗。管理页挑友链要看得到沉寂很久的实例，否则永远只能挑到最近活跃的
+    const all = String(ctx.args.all) === '1' || ctx.args.all === 1
     const query = ids.length
         ? { ids }
-        : { days: Number(ctx.args.days) || 7, limit: Number(ctx.args.limit) || 30 }
+        : all
+            ? { all: 1, limit: Number(ctx.args.limit) || 100 }
+            : { days: Number(ctx.args.days) || 7, limit: Number(ctx.args.limit) || 30 }
 
     const res = await ctx.httpclient.request(url, {
         method: 'POST',
