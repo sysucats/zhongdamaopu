@@ -25,7 +25,11 @@ miniprogram/appSecret.js
 docs/
 private.*.key
 .cpt-login.json
-preview-qrcode.png
+# 预览二维码：npm run preview 会按页面名生成不同文件名，统一忽略
+preview-qrcode*.png
+# 本地调试产物：截图与浏览器自动化的工作目录
+/shots/
+/.playwright-mcp/
 badgeAssets/*
 functionsCloud/*.zip
 functionsCloud/**/*.zip

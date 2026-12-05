@@ -19,6 +19,10 @@
 //   v1.15 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条，榜单一直算不出来）
 //   v1.16 新增友链中心上报（hubReport.js，每日一次）
 //   v1.17 友链配置改存数据库 setting.hubConfig，不再依赖云函数环境变量
+//   v1.18 友链上报间隔可配（HUB_REPORT_INTERVAL_MIN，默认 1440 分钟＝每天一次，
+//         原来是按「日期是否相同」守门，改后按「距上次上报的真实间隔」守门）
+//   v1.19 回报同步不再把中心签发的临时 logo 链接写进 apps[].logo（只放 logoUrl），
+//         历史脏数据顺手清掉；间隔常量注释与实现对齐
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
@@ -33,7 +37,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.17'
+const FUNCTION_VERSION = 'v1.19'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）

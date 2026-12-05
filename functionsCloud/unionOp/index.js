@@ -47,7 +47,13 @@ const {
 // v1.18 updateCat / medicalOp 写日期改用 Date 对象（原写 ISO 字符串，与历史数据混类型）
 // v1.19 新增 friendLinkOp：友链中心代理（state / list / save / report）
 // v1.20 friendLinkOp 新增 enable / disable，密钥由云函数生成并存库
-const FUNCTION_VERSION = 'v1.20'
+// v1.21 friendLinkOp 新增账号通道（register / login / submit / upload）
+// v1.22 中心实例带回 desc / campus / city / adminNote，小程序登录后自动回填资料并显示审核状态
+// v1.23 friendLinkOp 新增 op=logos：展示时现取中心 logo 临时链接（10 分钟就过期，不能存库里）
+// v1.24–v1.28 账号通道与友链展示的同批本地迭代，未逐条记录
+// v1.29 修 review 问题：中心 token 加密落库、logo 现取加 5 分钟进程内缓存、
+//       隐藏整块时 maxCount 落 0 以兼容老客户端
+const FUNCTION_VERSION = 'v1.29'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -179,7 +185,9 @@ exports.main = async (event, context) => {
 
     // 需要身份的动作：没有登录态直接拒绝，避免出现「匿名调用以 null 身份写库」这种半吊子状态。
     // dbOp 只读且走白名单，公开页面首屏可能先于登录完成，故放行。
-    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action]) {
+    // friendLinkOp 的 logos 同理：关于页对未登录用户也展示友链，它只取图片链接、不写库。
+    const isPublicLogos = action === 'friendLinkOp' && String(args.op || '') === 'logos'
+    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !isPublicLogos) {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 

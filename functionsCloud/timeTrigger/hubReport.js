@@ -9,6 +9,10 @@
 //   HUB_URL          覆盖中心地址，缺省 https://api.sysucats.com/api
 //   HUB_PRIVATE_KEY  覆盖本实例私钥（base64 PKCS8 DER）
 //   HUB_APP_ID       覆盖本实例 appid，缺省读 MP_APPID / 平台上下文
+//   HUB_REPORT_INTERVAL_MIN  上报间隔（分钟），缺省 1440 即每天一次。
+//                     临时排查时设 10 → 每 10 分钟报一次；注意中心侧限流
+//                     单实例每日 100 次，10 分钟 × 16 小时 = 96 次已贴上限，
+//                     观察完务必删掉这个变量。
 //
 // 正式配置存在数据库 setting._id='hubConfig'：
 //   { appid, url, privateKey, publicKey, enabled }
@@ -27,9 +31,19 @@ const STATE_ID = 'hubState'
 const LINK_ID = 'friendLink'
 const CONFIG_ID = 'hubConfig'
 const DEFAULT_HUB_URL = 'https://api.sysucats.com/api'
+// 上报间隔（分钟），1440＝每天一次。
+// 排查时用环境变量 HUB_REPORT_INTERVAL_MIN 临时调频，不要改这个常量：
+// 中心侧单实例每日上限 100 次，10 分钟 × 16 小时（8:00–23:55）= 96 次已贴上限。
+const DEFAULT_INTERVAL_MIN = 1440
 
 function beijingToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+// 上报间隔（分钟）。默认一天一次；改环境变量即可临时调频，不用改代码重部署。
+function reportIntervalMinutes() {
+  const n = Number(process.env.HUB_REPORT_INTERVAL_MIN)
+  return Number.isFinite(n) && n >= 1 ? n : DEFAULT_INTERVAL_MIN
 }
 
 function generateKeyPair() {
@@ -107,9 +121,14 @@ function canonicalString({ method, path, appid, timestamp, rawBody }) {
   ].join('\n')
 }
 
-function createKey(privateKeyB64) {
+function createKey(privateKey) {
+  const raw = String(privateKey || '').trim()
+  // 中心 keygen 发出来的是 PEM，本机自建的是 base64 PKCS8 DER，两种都要能读
+  if (raw.indexOf('-----BEGIN') === 0) {
+    return crypto.createPrivateKey(raw)
+  }
   return crypto.createPrivateKey({
-    key: Buffer.from(privateKeyB64, 'base64'),
+    key: Buffer.from(raw, 'base64'),
     format: 'der',
     type: 'pkcs8',
   })
@@ -212,10 +231,14 @@ async function syncFriendApps(ctx, cfg, apps) {
       changed = true
       return Object.assign({}, a, { missing: true })
     }
+    // logo 不能存中心给的临时签名链接（10 分钟就过期，存下来就是永久裂图）。
+    // 这里保留本机已有的稳定地址，展示时由 friendLinkOp 的 logos 现取；
+    // 历史快照里如果已经存过中心链接，顺手清空自愈。
+    const staleLogo = /^https?:/i.test(a.logo || '') && String(a.logo).indexOf('myqcloud.com') < 0
     const merged = Object.assign({}, a, {
       name: hit.name || a.name,
       desc: hit.desc || '',
-      logo: hit.logoUrl || a.logo,
+      logo: staleLogo ? '' : a.logo,
       stats: hit.stats || {},
       lastReportAt: hit.lastReportAt || null,
       missing: false,
@@ -245,11 +268,14 @@ module.exports = async (ctx, functionVersion) => {
 
   const force = args.force_hub === true || args.force_hub === 'true' || args.only === 'hub'
   const today = beijingToday()
+  const intervalMin = reportIntervalMinutes()
 
   if (!force) {
     const { result: gate } = await db.collection('setting').findOne({ _id: GATE_ID })
-    if (gate && gate.lastRunDate === today) {
-      return 'hub skipped: 今天已上报'
+    const lastAt = gate && gate.lastRunAt ? new Date(gate.lastRunAt).getTime() : 0
+    const elapsedMin = lastAt ? (Date.now() - lastAt) / 60000 : Infinity
+    if (elapsedMin < intervalMin) {
+      return `hub skipped: 距上次上报 ${Math.round(elapsedMin)} 分钟，未到 ${intervalMin} 分钟`
     }
   }
 
@@ -324,6 +350,7 @@ module.exports = async (ctx, functionVersion) => {
       : ((body.error && body.error.message) || '上报被拒绝'),
     errorCode: (body.error && body.error.code) || '',
     stats,
+    intervalMin,
     lastReportAt: new Date(),
     syncedCount: syncInfo.apps ? syncInfo.apps.length : 0,
   })

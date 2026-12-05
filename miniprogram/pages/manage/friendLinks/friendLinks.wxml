@@ -1,156 +1,250 @@
 <block wx:if="{{auth}}">
   <view class="form-page">
 
-    <!-- 中心连接状态 -->
-    <view class="form-section">
-      <view class="section-title">中心连接</view>
-
-      <view wx:if="{{!configured}}" class="hub-tip">
-        还没启用友链上报。点下面的按钮会自动生成一对密钥存进数据库，
-        <text class="hub-mono">不需要</text>去控制台配任何环境变量。启用后会立即上报一次，
-        中心审核通过即出现在友链墙。
-      </view>
-
-      <block wx:else>
-        <view class="hub-status-row">
-          <text class="hub-tag {{stateTagClass}}">{{stateText}}</text>
-          <text class="field-hint hub-appid">{{appid}}</text>
-        </view>
-        <view class="field-hint" wx:if="{{state.message}}">{{state.message}}</view>
-        <view class="field-hint" wx:if="{{lastReportText}}">最近上报：{{lastReportText}}</view>
-        <view class="field-hint" wx:if="{{state.stats}}">
-          本机统计：{{state.stats.cats || 0}} 只猫 / {{state.stats.photos || 0}} 张照片 / {{state.stats.notes || 0}} 张便利贴
-        </view>
-        <view class="field-hint hub-appid">中心地址 {{hubUrl}}</view>
-        <button class="form-button primary hub-report-btn" bindtap="reportNow" disabled="{{reporting}}">
-          {{reporting ? '上报中…' : '立即上报'}}
-        </button>
-      </block>
-
-      <button wx:if="{{!configured}}" class="form-button primary hub-report-btn" bindtap="enableHub"
-              disabled="{{enabling}}">
-        {{enabling ? '启用中…' : '启用友链上报'}}
-      </button>
-      <button wx:else class="form-button hub-report-btn hub-disable-btn" bindtap="disableHub" disabled="{{enabling}}">
-        {{enabling ? '处理中…' : '停用上报'}}
-      </button>
+    <!-- 顶部 Tab：复用照片审核页的 admin-segments -->
+    <view class="admin-segments">
+      <view class="admin-segment {{tab === 'hub' ? 'active' : ''}}" data-tab="hub" bindtap="switchTab">猫谱宇宙</view>
+      <view class="admin-segment {{tab === 'links' ? 'active' : ''}} {{account.logged ? '' : 'is-locked'}}"
+            data-tab="links" bindtap="switchTab">友链<text class="segment-count" wx:if="{{apps.length}}">{{apps.length}}</text></view>
+      <view class="admin-segment {{tab === 'display' ? 'active' : ''}} {{account.logged ? '' : 'is-locked'}}"
+            data-tab="display" bindtap="switchTab">展示设置</view>
     </view>
 
-    <!-- 本机信息（会同步给中心，其他小程序看到的就是这些） -->
-    <view class="form-section">
-      <view class="section-title">本机信息</view>
+    <!-- ========== Tab 1 猫谱宇宙：登录前只有账号 ========== -->
+    <block wx:if="{{tab === 'hub'}}">
+      <view class="form-section">
+        <view class="section-title">猫谱宇宙账号</view>
 
-      <view class="field-label field-required">小程序名称</view>
-      <input class="field-input" value="{{profile.name}}" data-field="name" bindinput="onProfileInput"
-             maxlength="20" placeholder="例如：笃行猫谱" />
+        <block wx:if="{{account.logged}}">
+          <view class="hub-status-row">
+            <text class="hub-tag active">已登录</text>
+            <text class="field-hint hub-appid">@{{account.username}}</text>
+          </view>
+          <view class="field-hint" wx:if="{{center && center.ok}}">
+            名下实例 {{center.used || 0}} 个<block wx:if="{{centerAppsText}}">：{{centerAppsText}}</block>
+          </view>
+          <view class="field-hint hub-err" wx:if="{{center && !center.ok}}">{{center.errMsg}}</view>
+          <button class="form-button compact hub-account-btn" bindtap="logoutAccount">退出登录</button>
+        </block>
 
-      <view class="field-label">一句话简介</view>
-      <input class="field-input" value="{{profile.desc}}" data-field="desc" bindinput="onProfileInput"
-             maxlength="60" placeholder="例如：中山大学校园猫档案" />
+        <block wx:else>
+          <view class="hub-tip">
+            注册后就能提交实例资料与图片。<text class="hub-mono">密码没有找回入口</text>，请记好。
+          </view>
 
-      <view class="hub-two-col">
-        <view class="hub-col">
-          <view class="field-label">校区</view>
-          <input class="field-input" value="{{profile.campus}}" data-field="campus" bindinput="onProfileInput"
-                 maxlength="20" placeholder="选填" />
-        </view>
-        <view class="hub-col">
-          <view class="field-label">城市</view>
-          <input class="field-input" value="{{profile.city}}" data-field="city" bindinput="onProfileInput"
-                 maxlength="20" placeholder="选填" />
-        </view>
+          <view class="hub-seg">
+            <view class="hub-seg-item {{accountMode === 'register' ? 'on' : ''}}"
+                  data-mode="register" bindtap="switchAccountMode">注册</view>
+            <view class="hub-seg-item {{accountMode === 'login' ? 'on' : ''}}"
+                  data-mode="login" bindtap="switchAccountMode">登录</view>
+          </view>
+
+          <view class="field-label field-required">用户名</view>
+          <input class="field-input" value="{{accountForm.username}}" data-field="username"
+                 bindinput="onAccountInput" maxlength="24" placeholder="小写字母、数字、下划线" />
+
+          <view class="field-label field-required">密码</view>
+          <input class="field-input" value="{{accountForm.password}}" data-field="password"
+                 bindinput="onAccountInput" password maxlength="64" placeholder="至少 8 位" />
+
+          <block wx:if="{{accountMode === 'register'}}">
+            <view class="field-label field-required">确认密码</view>
+            <input class="field-input" value="{{accountForm.password2}}" data-field="password2"
+                   bindinput="onAccountInput" password maxlength="64" placeholder="再输一遍" />
+          </block>
+
+          <view class="field-hint hub-err" wx:if="{{accountError}}">{{accountError}}</view>
+
+          <button class="form-button primary hub-report-btn" bindtap="submitAccount" disabled="{{accountBusy}}">
+            {{accountBusy ? '处理中…' : (accountMode === 'register' ? '注册并登录' : '登录')}}
+          </button>
+
+          <view class="hub-gate">
+            登录后才会出现实例资料与上报开关。
+          </view>
+        </block>
       </view>
 
-      <view class="field-label">小程序 logo</view>
-      <view class="hub-logo-row">
-        <image class="hub-logo-preview" mode="aspectFit" src="{{profile.logoUrl || '/pages/public/images/system/zdmp.png'}}" />
-        <view class="hub-logo-copy">
-          <view class="field-hint">方形图片，建议 200×200，不超过 100KB。上传后会同步到友链中心。</view>
-          <button class="form-button compact" bindtap="chooseLogo" disabled="{{logoUploading}}">
-            {{logoUploading ? '上传中…' : '选择图片'}}
+      <!-- 登录之后才显示：实例资料 + 上报开关 -->
+      <block wx:if="{{account.logged}}">
+        <view class="form-section">
+          <view class="section-heading">
+            <view class="section-title">实例资料</view>
+            <text class="hub-tag {{centerStatusClass}}" wx:if="{{centerStatusText}}">{{centerStatusText}}</text>
+          </view>
+
+          <view class="field-hint hub-center-hint" wx:if="{{centerHint}}">{{centerHint}}</view>
+          <view class="field-hint {{centerStatusClass === 'error' ? 'hub-err' : ''}}" wx:if="{{centerNote}}">审核备注：{{centerNote}}</view>
+          <view class="field-hint" wx:if="{{centerSubmittedText}}">首次提交：{{centerSubmittedText}}</view>
+
+          <view class="field-label field-required">小程序名称</view>
+          <input class="field-input" value="{{profile.name}}" data-field="name" bindinput="onProfileInput"
+                 maxlength="20" placeholder="例如：笃行猫谱" />
+
+          <view class="field-label">一句话简介</view>
+          <input class="field-input" value="{{profile.desc}}" data-field="desc" bindinput="onProfileInput"
+                 maxlength="60" placeholder="例如：中山大学校园猫档案" />
+
+          <view class="hub-two-col">
+            <view class="hub-col">
+              <view class="field-label">学校或校区</view>
+              <input class="field-input" value="{{profile.campus}}" data-field="campus" bindinput="onProfileInput"
+                     maxlength="20" placeholder="选填" />
+            </view>
+            <view class="hub-col">
+              <view class="field-label">城市</view>
+              <input class="field-input" value="{{profile.city}}" data-field="city" bindinput="onProfileInput"
+                     maxlength="20" placeholder="选填" />
+            </view>
+          </view>
+
+          <view class="field-label">小程序图片</view>
+          <view class="hub-shot-row">
+            <view class="hub-shot">
+              <image class="hub-shot-box" mode="aspectFit" src="{{logoSrc}}"
+                     data-kind="logo" bindtap="chooseImage" />
+              <view class="hub-shot-tip">小程序 logo</view>
+              <view class="hub-shot-change">点击图片可更换</view>
+            </view>
+            <view class="hub-shot">
+              <image class="hub-shot-box is-qr" mode="aspectFit" src="{{qrSrc}}"
+                     data-kind="qr" bindtap="chooseImage" />
+              <view class="hub-shot-tip">小程序码</view>
+              <view class="hub-shot-change">点击图片可更换</view>
+            </view>
+            <view class="hub-shot-copy">
+              <view class="field-hint">默认用本机配好的两张图，点图可换；PNG / JPG，单张 100KB 以内。</view>
+            </view>
+          </view>
+
+          <button class="form-button primary hub-report-btn" bindtap="submitCenter" disabled="{{centerBusy}}">
+            {{centerBusy ? '提交中…' : '保存并提交到猫谱宇宙'}}
+          </button>
+          <view class="field-hint">
+            提交后人工审核；改资料重新提交即可，不用再审。
+          </view>
+        </view>
+
+        <view class="form-section">
+          <view class="section-title">上报状态</view>
+
+          <view wx:if="{{!configured}}" class="hub-tip">
+            点下面的按钮会自动生成密钥并立即上报一次，<text class="hub-mono">不用</text>去控制台配环境变量。
+          </view>
+
+          <block wx:else>
+            <view class="hub-status-row">
+              <text class="hub-tag {{stateTagClass}}">{{stateText}}</text>
+              <text class="field-hint hub-appid">{{appid}}</text>
+            </view>
+            <view class="field-hint" wx:if="{{state.message}}">{{state.message}}</view>
+            <view class="field-hint" wx:if="{{lastReportText}}">最近上报：{{lastReportText}}</view>
+            <view class="field-hint" wx:if="{{stateStatsText}}">本机统计：{{stateStatsText}}</view>
+            <button class="form-button primary hub-report-btn" bindtap="reportNow" disabled="{{reporting}}">
+              {{reporting ? '上报中…' : '立即上报'}}
+            </button>
+          </block>
+
+          <button wx:if="{{!configured}}" class="form-button primary hub-report-btn" bindtap="enableHub"
+                  disabled="{{enabling}}">
+            {{enabling ? '启用中…' : '启用友链上报'}}
+          </button>
+          <button wx:else class="form-button hub-report-btn hub-disable-btn" bindtap="disableHub" disabled="{{enabling}}">
+            {{enabling ? '处理中…' : '停用上报'}}
           </button>
         </view>
-      </view>
-    </view>
+      </block>
+    </block>
 
-    <!-- 友链列表 -->
-    <view class="form-section">
-      <view class="section-title">我的友链（{{apps.length}}）</view>
-      <view class="field-hint hub-hint">
-        顺序即展示顺序（展示策略选「手动排序」时生效）。数据每天自动同步一次。
-      </view>
+    <!-- ========== Tab 2 友链：排序 + 新增 ========== -->
+    <block wx:elif="{{tab === 'links'}}">
+      <view class="form-section">
+        <view class="section-title">我的友链（{{apps.length}}）</view>
+        <view class="field-hint hub-hint">
+          ↑↓ 调整顺序，就是关于页的展示顺序；数据每天自动同步一次。
+        </view>
 
-      <view wx:if="{{!apps.length}}" class="hub-empty">还没有友链，从下面挑几个。</view>
+        <view wx:if="{{!apps.length}}" class="hub-empty">还没有友链，从下面挑几个。</view>
 
-      <view class="hub-link-row" wx:for="{{apps}}" wx:key="appid">
-        <image class="hub-link-logo" mode="aspectFit" src="{{item.logo}}" />
-        <view class="hub-link-copy">
-          <view class="hub-link-name">
-            {{item.name}}
-            <text class="hub-link-flag" wx:if="{{item.missing}}">已沉默</text>
+        <view class="hub-link-row" wx:for="{{apps}}" wx:key="appid">
+          <image class="hub-link-logo" mode="aspectFit" src="{{item.logoSrc || item.logo}}"
+                 data-index="{{index}}" binderror="onLogoError" />
+          <view class="hub-link-copy">
+            <view class="hub-link-name">
+              {{item.name}}
+              <text class="hub-link-src {{item.manual ? 'is-manual' : 'is-hub'}}">{{item.sourceTag}}</text>
+            </view>
+            <view class="field-hint" wx:if="{{item.statsText}}">{{item.statsText}}</view>
+            <view class="hub-link-state" wx:if="{{item.statusText}}">
+              <text class="hub-tag {{item.statusClass}}">{{item.statusText}}</text>
+            </view>
           </view>
-          <view class="field-hint">{{item.statsText || item.sourceText}}</view>
+          <view class="hub-link-actions">
+            <button class="form-button compact" data-index="{{index}}" data-direct="up" bindtap="moveApp"
+                    disabled="{{index === 0}}">↑</button>
+            <button class="form-button compact" data-index="{{index}}" data-direct="down" bindtap="moveApp"
+                    disabled="{{index === apps.length - 1}}">↓</button>
+            <button class="form-button compact danger" data-index="{{index}}" bindtap="removeApp">删除</button>
+          </view>
         </view>
-        <view class="hub-link-actions">
-          <button class="form-button compact" data-index="{{index}}" data-direct="up" bindtap="moveApp"
-                  disabled="{{index === 0}}">↑</button>
-          <button class="form-button compact" data-index="{{index}}" data-direct="down" bindtap="moveApp"
-                  disabled="{{index === apps.length - 1}}">↓</button>
-          <button class="form-button compact danger" data-index="{{index}}" bindtap="removeApp">删除</button>
+
+        <view class="hub-add-row">
+          <button class="form-button primary" bindtap="openHub">从友链中心添加</button>
+          <button class="form-button" bindtap="openManual">手动添加</button>
+        </view>
+        <view class="field-hint hub-hint">
+          中心里没有的小程序，用「手动添加」填 AppID 与图标。
         </view>
       </view>
+    </block>
 
-      <view class="hub-add-row">
-        <button class="form-button primary" bindtap="openHub">从友链中心添加</button>
-        <button class="form-button" bindtap="openManual">手动添加</button>
-      </view>
-    </view>
+    <!-- ========== Tab 3 展示设置 ========== -->
+    <block wx:elif="{{tab === 'display'}}">
+      <view class="form-section">
+        <view class="section-title">关于页的友链展示</view>
 
-    <!-- 展示策略：只影响本机 info 页怎么画，不影响中心 -->
-    <view class="form-section">
-      <view class="section-title">展示设置</view>
-      <view class="field-hint hub-hint">只影响本小程序「关于」页的友链区块，各实例可以配得不一样。</view>
-
-      <view class="field-label">每行几个</view>
-      <view class="chip-row">
-        <view class="hub-chip {{display.columns === 2 ? 'active' : ''}}" data-value="2" bindtap="onColumnsChange">2 个</view>
-        <view class="hub-chip {{display.columns === 3 ? 'active' : ''}}" data-value="3" bindtap="onColumnsChange">3 个</view>
-        <view class="hub-chip {{display.columns === 4 ? 'active' : ''}}" data-value="4" bindtap="onColumnsChange">4 个</view>
-      </view>
-
-      <view class="field-label">排序</view>
-      <view class="chip-row">
-        <view class="hub-chip {{item.active ? 'active' : ''}}" wx:for="{{sortOptions}}" wx:key="key"
-              data-value="{{item.key}}" bindtap="onSortChange">{{item.label}}</view>
-      </view>
-
-      <view class="field-label">显示条数：{{display.maxCount}}（0 = 隐藏整块）</view>
-      <slider min="0" max="20" step="1" value="{{display.maxCount}}" show-value bindchange="onMaxCountChange" />
-
-      <view class="field-label">额外展示</view>
-      <view class="chip-row">
-        <view class="hub-chip {{item.checked ? 'active' : ''}}" wx:for="{{fieldOptions}}" wx:key="key"
-              data-key="{{item.key}}" bindtap="toggleField">{{item.label}}</view>
-      </view>
-
-      <view class="hub-switch-row">
-        <view class="hub-switch-copy">
-          <view class="hub-switch-title">隐藏沉默的友链</view>
-          <view class="field-hint">超过 14 天没上报的不展示，避免点进去发现已经停更</view>
+        <view class="field-label">排序</view>
+        <view class="chip-row">
+          <view class="hub-chip {{item.active ? 'active' : ''}}" wx:for="{{sortOptions}}" wx:key="key"
+                data-value="{{item.key}}" bindtap="onSortChange">{{item.label}}</view>
         </view>
-        <switch checked="{{display.hideSilent}}" bindchange="toggleSilent" />
-      </view>
 
-      <view class="hub-switch-row">
-        <view class="hub-switch-copy">
-          <view class="hub-switch-title">在友链里显示自己</view>
-          <view class="field-hint">默认关掉，把自己排在最后更自然</view>
+        <view class="field-label">显示条数</view>
+        <view class="hub-switch-row">
+          <view class="hub-switch-copy">
+            <view class="hub-switch-title">隐藏友链</view>
+          </view>
+          <switch checked="{{display.hideAll}}" bindchange="toggleHideAll" />
         </view>
-        <switch checked="{{display.showSelf}}" bindchange="toggleSelf" />
-      </view>
-    </view>
+        <view class="hub-switch-row">
+          <view class="hub-switch-copy">
+            <view class="hub-switch-title">不限制个数</view>
+          </view>
+          <switch checked="{{display.unlimited}}" bindchange="toggleUnlimited" />
+        </view>
+        <block wx:if="{{!display.unlimited && !display.hideAll}}">
+          <view class="field-label">最多显示：{{display.maxCount}} 个</view>
+          <slider min="1" max="20" step="1" value="{{display.maxCount}}" show-value bindchange="onMaxCountChange" />
+        </block>
 
-    <view class="save-bar">
+        <view class="hub-switch-row">
+          <view class="hub-switch-copy">
+            <view class="hub-switch-title">隐藏 14 天没上报的友链</view>
+          </view>
+          <switch checked="{{display.hideSilent}}" bindchange="toggleSilent" />
+        </view>
+
+        <view class="hub-switch-row">
+          <view class="hub-switch-copy">
+            <view class="hub-switch-title">在友链里显示自己</view>
+          </view>
+          <switch checked="{{display.showSelf}}" bindchange="toggleSelf" />
+        </view>
+      </view>
+    </block>
+
+    <!-- 保存：友链与展示设置两个 Tab 共用 -->
+    <view class="save-bar" wx:if="{{tab !== 'hub'}}">
       <button class="form-button primary save-button" bindtap="onSave" disabled="{{saving}}">
         {{saving ? '保存中…' : '保存'}}
       </button>
@@ -169,7 +263,7 @@
       <view class="field-hint" wx:if="{{hubError}}">{{hubError}}</view>
       <view class="field-hint" wx:if="{{!hubLoading && !hubError && !hubApps.length}}">暂时没有别的实例上报。</view>
       <view class="hub-pick-row" wx:for="{{hubApps}}" wx:key="appid">
-        <image class="hub-link-logo" mode="aspectFit" src="{{item.logo}}" />
+        <image class="hub-link-logo" mode="aspectFit" src="{{item.logoSrc || item.logo}}" />
         <view class="hub-link-copy">
           <view class="hub-link-name">{{item.name}}</view>
           <view class="field-hint">{{item.statsText || item.campus || item.appid}}</view>
@@ -190,18 +284,32 @@
       <view class="hub-sheet-title">手动添加友链</view>
       <text class="iconfont icon-close hub-sheet-close" bindtap="closeManual"></text>
     </view>
-    <view class="hub-sheet-body">
+    <scroll-view scroll-y class="hub-sheet-body hub-manual-scroll">
       <view class="field-label field-required">小程序 AppID</view>
       <input class="field-input" value="{{manual.appid}}" data-field="appid" bindinput="onManualInput"
              placeholder="wx 开头，18 位" />
       <view class="field-label field-required">名称</view>
       <input class="field-input" value="{{manual.name}}" data-field="name" bindinput="onManualInput"
              maxlength="20" placeholder="展示用的名字" />
-      <view class="field-hint">如果这个 appid 也在友链中心，会自动补齐 logo 和统计。</view>
-      <button class="form-button primary hub-manual-confirm" bindtap="confirmManual" disabled="{{manualSaving}}">
+
+      <view class="field-label">图标</view>
+      <view class="hub-manual-logo">
+        <view class="hub-logo-slot" bindtap="chooseManualLogo">
+          <image wx:if="{{manual.logoSrc}}" class="hub-logo-img" mode="aspectFit" src="{{manual.logoSrc}}" />
+          <text wx:else class="hub-logo-plus">+</text>
+          <view class="hub-logo-busy" wx:if="{{manualLogoSaving}}">上传中</view>
+        </view>
+        <view class="hub-shot-copy">
+          <view class="field-hint">选填，方形图最好看；自动压到 300KB 内。</view>
+          <view class="field-hint hub-err" wx:if="{{manual.logoError}}">{{manual.logoError}}</view>
+        </view>
+      </view>
+
+      <view class="field-hint">中心里也有这个 appid 的话，会自动补齐简介与统计。</view>
+      <button class="form-button primary hub-manual-confirm" bindtap="confirmManual" disabled="{{manualSaving || manualLogoSaving}}">
         {{manualSaving ? '添加中…' : '添加'}}
       </button>
-    </view>
+    </scroll-view>
   </view>
 </block>
 <no-auth wx:else tip-text="{{tipText}}"></no-auth>

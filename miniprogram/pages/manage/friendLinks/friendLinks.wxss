@@ -1,7 +1,24 @@
+@import "../adminPage.wxss";
 @import "/pages/public/wxss/form.wxss";
 @import "/pages/public/wxss/card.wxss";
 @import "/pages/public/wxss/formControls.wxss";
 @import "/pages/public/wxss/button.wxss";
+
+/* 顶部 Tab：沿用照片审核页的分段控件，未登录时后两个置灰 */
+.admin-segment.is-locked {
+  opacity: 0.38;
+}
+
+/* 未登录时 Tab1 底部的说明 */
+.hub-gate {
+  margin-top: 24rpx;
+  padding: 20rpx;
+  border-radius: 14rpx;
+  background: var(--color-gray-normal);
+  color: var(--color-gray-max);
+  font-size: 25rpx;
+  line-height: 1.7;
+}
 
 .hub-tip {
   padding: 20rpx;
@@ -43,9 +60,9 @@
 }
 
 .hub-tag.off { background: var(--color-gray-normal); color: var(--color-gray-max); }
-.hub-tag.pending { background: #fff6d6; color: #8a6a00; }
-.hub-tag.active { background: #e6f7e9; color: #1c7a35; }
-.hub-tag.error { background: #fdeaea; color: #b42318; }
+.hub-tag.pending { background: var(--color-yellow-light); color: var(--color-yellow-deep); }
+.hub-tag.active { background: var(--color-green-light); color: var(--color-green-deep); }
+.hub-tag.error { background: var(--color-red-light); color: var(--color-red-deep); }
 
 .hub-report-btn { margin-top: 18rpx; }
 /* 停用是破坏性较小的次要操作，弱化成描边按钮，避免和「立即上报」抢注意力 */
@@ -59,17 +76,77 @@
 .hub-two-col { display: flex; gap: 16rpx; }
 .hub-col { flex: 1; min-width: 0; }
 
-.hub-logo-row { display: flex; gap: 20rpx; align-items: flex-start; }
+/* 账号：注册 / 登录切换 */
+.hub-seg {
+  display: flex;
+  gap: 8rpx;
+  padding: 6rpx;
+  margin: 20rpx 0 8rpx;
+  background: var(--color-gray-normal);
+  border-radius: 999rpx;
+}
 
-.hub-logo-preview {
-  flex-shrink: 0;
-  width: 140rpx;
-  height: 140rpx;
-  border-radius: 20rpx;
+.hub-seg-item {
+  flex: 1;
+  padding: 14rpx 0;
+  text-align: center;
+  font-size: 27rpx;
+  color: var(--color-gray-max);
+  border-radius: 999rpx;
+}
+
+.hub-seg-item.on {
+  background: var(--color-surface);
+  color: var(--color-black);
+  font-weight: 600;
+}
+
+.hub-err { color: var(--color-red-deep); }
+
+/* 审核状态说明：紧贴标题，和下面第一个字段拉开一点，别和字段标签粘在一起 */
+.hub-center-hint { margin-top: 8rpx; margin-bottom: 12rpx; }
+.hub-account-btn { margin-top: 16rpx; }
+
+/* 两张图：logo 方形，小程序码圆形 */
+.hub-shot-row {
+  display: flex;
+  gap: 20rpx;
+  align-items: flex-start;
+}
+
+.hub-shot { flex-shrink: 0; width: 150rpx; }
+
+.hub-shot-box {
+  display: block;
+  width: 150rpx;
+  height: 150rpx;
+  border-radius: 22rpx;
   background: var(--color-gray-normal);
 }
 
-.hub-logo-copy { flex: 1; min-width: 0; }
+.hub-shot-box.is-qr {
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1rpx solid var(--color-gray-light);
+}
+
+.hub-shot-tip {
+  margin-top: 10rpx;
+  text-align: center;
+  font-size: 23rpx;
+  color: var(--color-gray-max);
+}
+
+.hub-shot-copy { flex: 1; min-width: 0; }
+
+/* 图下方的「点击可更换」：比说明文字更淡，看到就行，不抢注意力 */
+.hub-shot-change {
+  margin-top: 4rpx;
+  text-align: center;
+  color: var(--color-gray-max);
+  font-size: 20rpx;
+  opacity: 0.75;
+}
 
 .hub-hint { margin-bottom: 12rpx; }
 .hub-empty { padding: 24rpx 0; color: var(--color-gray-max); font-size: 25rpx; }
@@ -108,6 +185,27 @@
   font-size: 21rpx;
 }
 
+/* 来源标签：贴在名字后面，区分「这个条目从哪来」 */
+.hub-link-src {
+  margin-left: 10rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  line-height: 1.6;
+  vertical-align: 2rpx;
+}
+
+.hub-link-src.is-hub { background: var(--color-green-light); color: var(--color-green-deep); }
+.hub-link-src.is-manual { background: var(--color-gray-normal); color: var(--color-gray-max); }
+
+/* 活跃度标签单独一行，避免和名称挤在一起 */
+.hub-link-state { margin-top: 8rpx; }
+
+.hub-link-state .hub-tag {
+  padding: 2rpx 12rpx;
+  font-size: 21rpx;
+}
+
 .hub-link-actions { display: flex; gap: 8rpx; flex-shrink: 0; }
 
 .hub-add-row { display: flex; gap: 16rpx; margin-top: 24rpx; }
@@ -125,9 +223,15 @@
 .hub-chip.active {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #3a2f00;
+  color: var(--color-primary-ink);
   font-weight: 600;
 }
+
+/* 分组小标题：和上一段内容拉开距离，贴着上面的输入框/开关会显得挤 */
+.field-label { margin-top: 32rpx; }
+.section-title + .field-label,
+.section-heading + .field-label,
+.hub-sheet-body > .field-label:first-child { margin-top: 0; }
 
 .hub-switch-row {
   display: flex;
@@ -136,6 +240,9 @@
   padding: 20rpx 0;
   border-bottom: 1rpx solid var(--color-gray-light);
 }
+
+/* 最后一项不用留分割线，下面就是卡片底边 */
+.hub-switch-row:last-child { border-bottom: none; }
 
 .hub-switch-copy { flex: 1; min-width: 0; }
 
@@ -170,7 +277,10 @@
   background: var(--color-surface);
 }
 
-.hub-sheet-small { max-height: 60vh; }
+.hub-sheet-small { max-height: 72vh; }
+
+/* 手动添加：内容比挑选列表长，滚起来 */
+.hub-manual-scroll { height: 52vh; }
 
 .hub-sheet-head {
   display: flex;
@@ -197,4 +307,50 @@
   gap: 16rpx;
   padding: 16rpx 0;
   border-bottom: 1rpx solid var(--color-gray-light);
+}
+
+/* 手动添加：图标上传槽 */
+.hub-manual-logo {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+  margin-bottom: 8rpx;
+}
+
+.hub-logo-slot {
+  position: relative;
+  flex-shrink: 0;
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 20rpx;
+  background: var(--color-gray-normal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hub-logo-img {
+  width: 120rpx;
+  height: 120rpx;
+}
+
+.hub-logo-plus {
+  color: var(--color-gray-max);
+  font-size: 44rpx;
+  line-height: 1;
+}
+
+.hub-logo-busy {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--color-text-inverse);
+  font-size: 22rpx;
 }
