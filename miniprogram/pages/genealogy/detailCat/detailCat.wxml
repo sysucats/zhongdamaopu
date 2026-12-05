@@ -170,7 +170,7 @@
           <view class="medical-summary">
             <view class="medical-summary-meta">
               <view class="iconfont icon-check medical-summary-check"></view>
-              <text class="tag medical-type-tag recent">{{medicalTypeName[medicalTimeline[0].type]}}</text>
+              <text class="tag medical-type-tag recent">{{medicalTimeline[0].typeName}}</text>
               <text class="medical-summary-title">{{medicalTimeline[0].title}}</text>
               <text class="medical-summary-date">{{medicalTimeline[0].record_date_formatted}}</text>
             </view>
@@ -344,23 +344,19 @@
     <view class="timeline-item" wx:for="{{medicalTimeline}}" wx:key="_id">
       <view class="timeline-node {{index === 0 ? 'recent iconfont icon-check' : ''}}"></view>
       <view class="timeline-connector" wx:if="{{index !== medicalTimeline.length - 1}}"></view>
-      <view class="timeline-content" bindtap="openMedicalRecord" data-id="{{item._id}}">
+      <!-- 固定两行：类型、标题、日期和箭头；地点、主导人、到期状态，照片数贴右 -->
+      <view class="timeline-content" bindtap="openMedicalRecord" data-id="{{item._id}}" aria-role="button" aria-label="{{item.typeName}}：{{item.title}}，{{item.record_date_formatted}}">
         <view class="timeline-meta">
-          <text class="tag medical-type-tag {{index === 0 ? 'recent' : ''}}">{{medicalTypeName[item.type]}}</text>
+          <text class="tag medical-type-tag {{index === 0 ? 'recent' : ''}}">{{item.typeName}}</text>
           <text class="timeline-title">{{item.title}}</text>
           <text class="timeline-date">{{item.record_date_formatted}}</text>
+          <view class="iconfont icon-chevron-right timeline-chevron"></view>
         </view>
-        <view class="timeline-body" wx:if="{{item.hospital || item.owner || item.expire_date_formatted || item.is_expired || item.next_vaccine_date_formatted || item.description}}">
-          <view class="timeline-info" wx:if="{{item.hospital}}">{{item.type === 'vaccine' ? '接种地点' : '医院/地点'}}：{{item.hospital}}</view>
-          <view class="timeline-info" wx:if="{{item.owner}}">主导人：{{item.owner}}</view>
-          <view class="timeline-info" wx:if="{{item.expire_date_formatted && !item.is_expired}}">有效期至：{{item.expire_date_formatted}}</view>
-          <view class="timeline-info expired" wx:if="{{item.is_expired}}">已过期</view>
-          <view class="timeline-info" wx:if="{{item.next_vaccine_date_formatted}}">{{item.type === 'deworm' ? '下次驱虫' : '下次接种'}}：{{item.next_vaccine_date_formatted}}</view>
-          <view class="timeline-info" wx:if="{{item.description}}">备注：{{item.description}}</view>
-        </view>
-        <view class="timeline-foot">
-          <text class="timeline-photo-tag" wx:if="{{item.photoCount}}">{{medicalTypeName[item.type]}}照片 {{item.photoCount}} 张</text>
-          <text class="timeline-open-hint">查看详情 ›</text>
+        <view class="timeline-body" wx:if="{{item.hospital || item.owner || item.status || item.photoCount}}">
+          <view class="timeline-info" wx:if="{{item.hospital}}"><view class="iconfont icon-map-pin"></view><text>{{item.hospital}}</text></view>
+          <view class="timeline-info" wx:if="{{item.owner}}"><view class="iconfont icon-user-check"></view><text>{{item.owner}}</text></view>
+          <view class="timeline-info {{item.status.expired ? 'expired' : ''}}" wx:if="{{item.status}}"><view class="iconfont icon-clock"></view><text>{{item.status.text}}</text></view>
+          <view class="timeline-info timeline-photos" wx:if="{{item.photoCount}}"><view class="iconfont icon-camera"></view><text>{{item.photoCount}}</text></view>
         </view>
       </view>
     </view>

@@ -934,44 +934,43 @@ one-rating-title {
   font-size: 26rpx;
 }
 
+.timeline-chevron {
+  flex: none;
+  margin-right: -8rpx;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+}
+
+/* 第二行：图标代替「医院/地点：」这类文字标签，照片数贴右 */
 .timeline-body {
-  margin-top: 14rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx solid var(--color-gray-light);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6rpx 20rpx;
+  margin-top: 10rpx;
   color: var(--color-gray-max);
   font-size: 24rpx;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 .timeline-info {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
   word-break: break-all;
-  margin-bottom: 6rpx;
+}
+
+.timeline-info .iconfont {
+  font-size: var(--font-size-caption);
 }
 
 .timeline-info.expired {
   color: var(--color-red-dark);
 }
 
-/* 时间线底部：照片张数 + 查看详情入口 */
-.timeline-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10rpx;
-}
-
-.timeline-photo-tag {
-  padding: 2rpx 14rpx;
-  border-radius: 999rpx;
-  font-size: 22rpx;
-  color: var(--color-vaccine);
-  background: var(--color-vaccine-light);
-}
-
-.timeline-open-hint {
+.timeline-photos {
   margin-left: auto;
-  font-size: 22rpx;
-  color: var(--color-gray-max);
 }
 
 /* 领养入口保留原来的浅橙渐变，内容居中。 */

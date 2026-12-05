@@ -1,90 +1,5 @@
 <view class="medical-manager">
-  <popup show="{{showEditor}}" position="bottom" max-height="78vh" bind:close="closeEditor">
-    <popup-header slot="header" title="{{editingId ? '编辑记录' : '添加记录'}}" close-position="left" confirm="{{true}}" disabled="{{!canSaveRecord}}" busy="{{submitting}}" bind:close="closeEditor" bind:confirm="saveRecord" />
-    <view class="editor-fields form-section">
-      <view class="medical-field">
-        <view class="field-label field-required">类型</view>
-        <picker range="{{types}}" range-key="name" value="{{form.typeIndex}}" bindchange="onTypeChange">
-          <view class="field-picker">{{types[form.typeIndex].name}}<view class="picker-arrow"></view></view>
-        </picker>
-      </view>
-
-      <view class="medical-field" wx:if="{{types[form.typeIndex].key !== 'sterilize'}}">
-        <view class="field-label field-required">{{types[form.typeIndex].key === 'vaccine' ? '疫苗名称' : '标题'}}</view>
-        <input class="field-input" value="{{form.title}}" data-field="title" bindinput="onInput" placeholder="{{types[form.typeIndex].key === 'vaccine' ? '如：猫三联' : '请输入标题'}}" />
-      </view>
-
-      <view class="medical-field">
-        <view class="field-label field-required">{{types[form.typeIndex].key === 'vaccine' ? '接种日期' : '日期'}}</view>
-        <picker mode="date" value="{{form.record_date}}" data-field="record_date" bindchange="onDateChange">
-          <view class="field-picker">{{form.record_date || '请选择日期'}}<view class="picker-arrow"></view></view>
-        </picker>
-      </view>
-
-      <block wx:if="{{types[form.typeIndex].key === 'vaccine'}}">
-        <view class="medical-field">
-          <view class="field-label">有效期至</view>
-          <picker mode="date" value="{{form.expire_date}}" data-field="expire_date" bindchange="onDateChange">
-            <view class="field-picker">{{form.expire_date || '请选择有效期'}}<view class="picker-arrow"></view></view>
-          </picker>
-        </view>
-        <view class="medical-field">
-          <view class="field-label">下次接种日期</view>
-          <picker mode="date" value="{{form.next_vaccine_date}}" data-field="next_vaccine_date" bindchange="onDateChange">
-            <view class="field-picker">{{form.next_vaccine_date || '请选择日期'}}<view class="picker-arrow"></view></view>
-          </picker>
-        </view>
-      </block>
-
-      <!-- 照片：所有医疗类型通用，1-3 张；列表不铺图，点开记录详情查看 -->
-      <view class="medical-field">
-        <view class="field-label">{{types[form.typeIndex].name}}照片（最多 3 张，可不填）</view>
-        <view class="photo-grid">
-          <view class="photo-cell" wx:for="{{form.photos}}" wx:key="*this">
-            <image class="photo-thumb" src="{{photoViews[index]}}" mode="aspectFill" data-index="{{index}}" bindtap="previewFormPhoto" />
-            <view class="photo-remove" data-index="{{index}}" catchtap="removeFormPhoto">×</view>
-          </view>
-          <view class="photo-add" wx:if="{{form.photos.length < 3}}" bindtap="chooseRecordPhotos">
-            <view class="photo-add-plus">＋</view>
-            <view class="photo-add-text">{{form.photos.length ? '再加一张' : '添加照片'}}</view>
-          </view>
-        </view>
-      </view>
-
-      <view class="medical-field">
-        <view class="field-label">{{types[form.typeIndex].key === 'vaccine' ? '接种地点' : '医院/地点'}}</view>
-        <input class="field-input" value="{{form.hospital}}" data-field="hospital" bindinput="onInput" placeholder="请输入地点" />
-      </view>
-
-      <view class="medical-field">
-        <view class="field-label">主导人</view>
-        <view class="owner-row">
-          <view class="owner-input-wrap">
-            <input class="field-input owner-input" value="{{form.owner}}" bindinput="onOwnerInput" maxlength="30" placeholder="可不填，直接输入用户名" />
-            <view class="owner-clear" wx:if="{{form.owner}}" catchtap="clearOwner">×</view>
-          </view>
-          <view class="owner-pick {{showUserPicker ? 'active' : ''}}" bindtap="openUserPicker">选择用户</view>
-        </view>
-        <view class="user-picker" wx:if="{{showUserPicker}}">
-          <input class="user-picker-search" value="{{pickerKeyword}}" bindinput="onPickerKeyword" confirm-type="search" placeholder="搜索用户的昵称" />
-          <view class="user-picker-tip" wx:if="{{pickerLoading}}">加载中...</view>
-          <scroll-view class="user-picker-list" scroll-y="1" wx:else>
-            <view class="user-picker-item" wx:for="{{pickerUsers}}" wx:key="openid"
-              data-openid="{{item.openid}}" data-name="{{item.name}}" bindtap="pickUser">
-              <image class="user-picker-avatar" src="{{item.avatar || '/pages/public/images/system/user.png'}}" mode="aspectFill" />
-              <text class="user-picker-name">{{item.name}}</text>
-            </view>
-            <view class="user-picker-tip" wx:if="{{!pickerUsers.length}}">没有匹配的用户</view>
-          </scroll-view>
-        </view>
-      </view>
-
-      <view class="medical-field">
-        <view class="field-label">备注</view>
-        <textarea class="description-input" value="{{form.description}}" data-field="description" bindinput="onInput" maxlength="300" placeholder="请输入相关信息"></textarea>
-      </view>
-    </view>
-  </popup>
+  <medical-editor id="medicalEditor" cat-id="{{catId}}" bind:saved="onSaved" />
 
   <!-- 旧绝育标记还没有对应医疗记录：提示管理员补一条，有原日期就带进来 -->
   <view class="sterilize-hint" wx:if="{{sterilizeHint}}">
@@ -98,30 +13,29 @@
 
   <view class="empty" wx:if="{{!loading && records.length === 0}}">暂无医疗记录</view>
 
+  <!-- 卡片：首行类型、标题，日期和箭头贴右；第二行地点、主导人、到期状态；第三行缩略图。点卡片编辑，左滑删除 -->
   <view class="record-list">
     <view class="record-item" wx:for="{{records}}" wx:key="_id">
-      <view class="swipe-actions">
-        <view class="action-edit" catchtap="editRecord" data-id="{{item._id}}">编辑</view>
-        <view class="action-delete" catchtap="deleteRecord" data-id="{{item._id}}">删除</view>
+      <!-- 只在左滑时渲染：常驻的话红底会从卡片圆角边缘透出一条细线 -->
+      <view class="swipe-actions" wx:if="{{item.offsetX}}">
+        <view class="action-delete" catchtap="deleteRecord" data-id="{{item._id}}" aria-role="button" aria-label="删除这条记录">删除</view>
       </view>
       <view class="record-content" style="transform: translateX({{item.offsetX || 0}}rpx)"
         bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd"
-        data-index="{{index}}" data-id="{{item._id}}" bindtap="tapRecord">
-        <view class="record-header">
-          <view class="tag record-type">{{typeNames[item.type]}}</view>
-          <view class="record-date">{{item.record_date_formatted}}</view>
+        data-index="{{index}}" data-id="{{item._id}}" bindtap="tapRecord" aria-role="button" aria-label="编辑{{item.typeName}}记录：{{item.title}}">
+        <view class="record-head">
+          <text class="tag record-type">{{item.typeName}}</text>
+          <text class="record-title">{{item.title}}</text>
+          <text class="record-date">{{item.record_date_formatted}}</text>
+          <view class="iconfont icon-chevron-right record-chevron"></view>
         </view>
-        <view class="record-title">{{item.title}}</view>
-        <view class="record-body">
-          <view wx:if="{{item.hospital}}">{{item.type === 'vaccine' ? '接种地点' : '医院/地点'}}：{{item.hospital}}</view>
-          <view wx:if="{{item.owner}}">主导人：{{item.owner}}</view>
-          <view wx:if="{{item.expire_date_formatted}}">有效期至：{{item.expire_date_formatted}}</view>
-          <view wx:if="{{item.next_vaccine_date_formatted}}">下次接种：{{item.next_vaccine_date_formatted}}</view>
-          <view wx:if="{{item.description}}">{{item.description}}</view>
+        <view class="record-meta" wx:if="{{item.hospital || item.owner || item.status}}">
+          <view class="meta-item" wx:if="{{item.hospital}}"><view class="iconfont icon-map-pin"></view><text>{{item.hospital}}</text></view>
+          <view class="meta-item" wx:if="{{item.owner}}"><view class="iconfont icon-user-check"></view><text>{{item.owner}}</text></view>
+          <view class="meta-item {{item.status.expired ? 'expired' : ''}}" wx:if="{{item.status}}"><view class="iconfont icon-clock"></view><text>{{item.status.text}}</text></view>
         </view>
-        <view class="record-footer">
-          <text class="record-photo-count" wx:if="{{item.photoCount}}">{{typeNames[item.type]}}照片 {{item.photoCount}} 张</text>
-          <text class="record-open-hint">查看详情 ›</text>
+        <view class="record-thumbs" wx:if="{{item.photoCount}}">
+          <image class="record-thumb" wx:for="{{item.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="*this" src="{{item.thumbs[pi]}}" mode="aspectFill" />
         </view>
       </view>
     </view>

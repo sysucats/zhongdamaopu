@@ -1,6 +1,6 @@
 <!--pages/genealogy/detailCat/medicalDetail/medicalDetail.wxml-->
-<view class="page">
-  <view class="state-tip" wx:if="{{loading}}">加载中...</view>
+<view class="page {{isManager && record ? 'has-action-bar' : ''}}">
+  <view class="state-tip" wx:if="{{loading && !record}}">加载中...</view>
 
   <view class="state-tip" wx:elif="{{!record}}">
     <view>{{errorText || '加载失败'}}</view>
@@ -10,7 +10,7 @@
   <block wx:else>
     <view class="record-card">
       <view class="record-head">
-        <view class="type-tag {{record.is_expired ? 'type-tag-expired' : ''}}">{{record.typeName}}</view>
+        <text class="tag">{{record.typeName}}</text>
         <view class="record-date">{{record.record_date_formatted}}</view>
       </view>
       <view class="record-title">{{record.title}}</view>
@@ -20,17 +20,18 @@
           <text class="info-label">{{record.type === 'vaccine' ? '接种地点' : '医院/地点'}}</text>
           <text class="info-value">{{record.hospital}}</text>
         </view>
-        <view class="info-row" wx:if="{{record.is_expired}}">
+        <!-- 疫苗：有效期，过期标红；驱虫：下次驱虫，灰色不算过期 -->
+        <view class="info-row" wx:if="{{record.type === 'vaccine' && record.expire_date_formatted}}">
           <text class="info-label">有效期至</text>
-          <text class="info-value info-expired">{{record.expire_date_formatted}}（已过期）</text>
+          <text class="info-value {{record.status.expired ? 'info-expired' : ''}}">{{record.expire_date_formatted}}{{record.status.expired ? '（已过期）' : ''}}</text>
         </view>
-        <view class="info-row" wx:elif="{{record.expire_date_formatted}}">
-          <text class="info-label">有效期至</text>
-          <text class="info-value">{{record.expire_date_formatted}}</text>
-        </view>
-        <view class="info-row" wx:if="{{record.next_vaccine_date_formatted}}">
-          <text class="info-label">{{record.type === 'deworm' ? '下次驱虫' : '下次接种'}}</text>
+        <view class="info-row" wx:if="{{record.type === 'vaccine' && record.next_vaccine_date_formatted}}">
+          <text class="info-label">下次接种</text>
           <text class="info-value">{{record.next_vaccine_date_formatted}}</text>
+        </view>
+        <view class="info-row" wx:if="{{record.type === 'deworm' && record.status}}">
+          <text class="info-label">下次驱虫</text>
+          <text class="info-value">{{record.expire_date_formatted || record.next_vaccine_date_formatted}}</text>
         </view>
         <view class="info-row" wx:if="{{record.owner}}">
           <text class="info-label">主导人</text>
@@ -43,19 +44,29 @@
       </view>
     </view>
 
+    <!-- 照片：普通用户没有照片时整块不显示；管理员看到虚线「添加」格，点它直接选照片 -->
     <view class="photo-card" wx:if="{{photos.length || isManager}}">
       <view class="photo-head">
-        <text class="photo-title">{{record.typeName}}照片</text>
-        <text class="photo-count" wx:if="{{photos.length}}">{{photos.length}}/3</text>
+        <text class="photo-title">照片</text>
+        <text class="photo-count">{{isManager ? photos.length + ' / ' + maxPhotos : photos.length}}</text>
       </view>
-      <view class="photo-grid" wx:if="{{photos.length}}">
-        <image class="photo-item" wx:for="{{photos}}" wx:key="*this" src="{{item}}" mode="aspectFill"
+      <view class="image-grid photo-grid">
+        <image class="image-thumb" wx:for="{{photos}}" wx:key="*this" src="{{item}}" mode="aspectFill"
           data-src="{{item}}" bindtap="previewPhoto"></image>
-      </view>
-      <view class="photo-empty" wx:else>
-        <view>暂无{{record.typeName}}照片</view>
-        <view class="photo-empty-tip">管理员可在「猫猫管理 → 医疗」左滑该条记录 → 编辑，补充照片</view>
+        <view class="image-upload image-upload-tile" wx:if="{{isManager && photos.length < maxPhotos}}" bindtap="addPhotos" aria-role="button" aria-label="添加照片">
+          <text class="iconfont icon-photo-up upload-icon"></text>
+          <view class="upload-label">添加照片</view>
+        </view>
       </view>
     </view>
+
+    <view class="fixed-action-bar" wx:if="{{isManager}}">
+      <button class="form-button danger with-icon action-delete" bindtap="deleteRecord"><text class="iconfont icon-clean"></text><text>删除</text></button>
+      <button class="form-button primary with-icon" bindtap="editRecord">
+        <view class="iconfont icon-edit"></view>编辑记录
+      </button>
+    </view>
+
+    <medical-editor wx:if="{{isManager}}" id="medicalEditor" cat-id="{{record.cat_id}}" bind:saved="onSaved" />
   </block>
 </view>

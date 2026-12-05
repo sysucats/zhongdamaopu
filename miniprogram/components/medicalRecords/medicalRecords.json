@@ -1,7 +1,6 @@
 {
   "component": true,
   "usingComponents": {
-    "popup": "/components/popup/popup",
-    "popup-header": "/components/popupHeader/popupHeader"
+    "medical-editor": "/components/medicalEditor/medicalEditor"
   }
 }

@@ -96,6 +96,12 @@ button.form-button[disabled],
   min-width: 0;
   margin: 0;
 }
+/* 底栏里的删除：删除是次要操作，窄一些，主按钮占满剩下的宽度 */
+.fixed-action-bar > .form-button.action-delete {
+  flex: none;
+  width: 200rpx;
+  color: var(--color-red-dark);
+}
 
 /* 选中操作：浅主题底深字；删除用浅红底红字。 */
 .form-button.review-option.marked {
