@@ -157,11 +157,11 @@
   flex: 1;
   min-width: 0;
 }
-.path-sep {
+.iconfont.path-sep {
   flex-shrink: 0;
   padding-bottom: 20rpx;
   color: var(--color-gray-max);
-  font-size: 36rpx;
+  font-size: var(--font-size-section);
   line-height: 48rpx;
 }
 .field-picker.locked,
