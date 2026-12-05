@@ -53,7 +53,10 @@ const {
 // v1.24–v1.28 账号通道与友链展示的同批本地迭代，未逐条记录
 // v1.29 修 review 问题：中心 token 加密落库、logo 现取加 5 分钟进程内缓存、
 //       隐藏整块时 maxCount 落 0 以兼容老客户端
-const FUNCTION_VERSION = 'v1.29'
+// v1.30 friendLinkOp 密钥改为只能从中心领取：新增 op=keygen / setkey，
+//       enable 不再生成密钥；登录只登记 appid，不自动配钥
+// v1.31 display 增加 autoFill / autoFillSkip（每日上报后自动补充活跃友链）
+const FUNCTION_VERSION = 'v1.31'
 
 const actionMap = {
     curdOp: curdOpHandler,

@@ -2,19 +2,25 @@
 //
 // 为什么不让小程序直接请求中心：
 //   1. 免去每个部署者去微信后台配 request 合法域名；
-//   2. 私钥只在云函数环境变量里，前端拿不到，也就无法伪造上报；
+//   2. 私钥只存在云函数侧，前端拿不到，也就无法伪造上报；
 //   3. 中心地址只配在一处（HUB_URL），小程序端零配置。
 //
 // op：
-//   state    读本机上报状态（是否已启用、中心地址、最近一次结果）
+//   state    读本机上报状态（是否已启用、中心地址、最近一次结果、密钥指纹）
 //   list     代理中心的 apps 动作（挑选友链 / 校验 appid）
 //   save     写 setting.friendLink（apps / profile / display，服务端做白名单清洗）
 //   report   立即上报一次（可带 logo base64），内部转给 timeTrigger{only:'hub'}
-//   enable   启用上报：库里没有密钥就生成一把并存库（零环境变量），已有则只改开关
+//   enable   打开上报开关（不生成密钥，密钥必须从中心领）
 //   disable  停用上报（不清密钥，避免重新启用时被中心判为换钥冒充）
+//   keygen   让中心生成 / 重置上传密钥，私钥只回这一次，不落库
+//   setkey   保存用户手动粘贴的私钥，落库后前端只能看到指纹
 //
-// 配置存在 setting._id='hubConfig'（appid / url / privateKey / publicKey / enabled），
+// 配置存在 setting._id='hubConfig'
+// （appid / url / privateKey / publicKey / fingerprint / keySource / enabled / disabledBy），
 // 所以 fork 的人不需要进控制台配任何环境变量。
+//
+// 密钥只有中心一个来源：网页端「我的实例 → 生成/重置密钥」或小程序同名按钮。
+// 本机自建的那把和中心库里的公钥对不上，上报只会拿到 409 KEY_CONFLICT。
 //
 // 中心是单入口 JSON-RPC（支付宝云的 HTTP 访问只传请求体），所以一律 POST
 // { action, data }，没有子路径也没有 GET。
@@ -30,14 +36,6 @@ const DEFAULT_HUB_URL = 'https://api.sysucats.com/api'
 const MAX_APPS = 30
 const APPID_RE = /^[A-Za-z0-9_-]{8,64}$/
 const SORT_BY = ["manual", "cats", "lastReportAt", "name"]
-
-function generateKeyPair() {
-  const pair = crypto.generateKeyPairSync('ed25519')
-  return {
-    privateKey: pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
-    publicKey: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
-  }
-}
 
 function text(value, max) {
   return String(value === undefined || value === null ? "" : value).trim().slice(0, max);
@@ -124,6 +122,11 @@ function sanitizeDisplay(display) {
     showSelf: !!d.showSelf,
     unlimited: !!d.unlimited && !hideAll,
     hideAll,
+    // 每日上报后自动补充活跃友链；skip 是用户删过的 appid，补的时候绕开
+    autoFill: !!d.autoFill,
+    autoFillSkip: Array.isArray(d.autoFillSkip)
+      ? d.autoFillSkip.map((x) => text(x, 64)).filter((x) => APPID_RE.test(x)).slice(0, 100)
+      : [],
   };
 }
 
@@ -134,11 +137,192 @@ async function loadHubConfig(ctx) {
         url: String(c.url || process.env.HUB_URL || DEFAULT_HUB_URL).replace(/\/+$/, ''),
         appid: String(c.appid || process.env.HUB_APP_ID || process.env.MP_APPID || ''),
         enabled: c.enabled !== false,
+        // 用户主动点过「停用」：自动启用流程要认这个标记，否则下次刷新又被开回来
+        disabledBy: c.disabledBy || '',
         hasKey: !!c.privateKey,
+        fingerprint: c.fingerprint || '',
+        keySource: c.keySource || '',
         publicKey: c.publicKey || '',
         createdAt: c.createdAt || null,
         updatedAt: c.updatedAt || null,
     }
+}
+
+/**
+ * 登录/注册后登记本机 appid。
+ *
+ * **只落 appid 和中心地址，不生成密钥。**
+ * 密钥统一由中心 keygen 发放（网页端或小程序「生成密钥」），本机自建的那把和中心库里
+ * 的公钥对不上，上报只会拿到 409 KEY_CONFLICT；而且已经有人在网页端生成过密钥，
+ * 再自建一套等于把别人的配置顶掉。
+ *
+ * 也不开 enabled：中心对「机器首报」和「账号提交」是两条互斥的路，都写 app 表、
+ * _id 都是 appid。先首报会建出一条没有 ownerId 的记录，账号再提交就被 409
+ * APPID_EXISTS 挡死（coreJoin.js）。顺序必须是：登录 → 提交资料 → 审核通过 → 才允许首报。
+ */
+async function ensureHubConfig(ctx, appid) {
+    if (!APPID_RE.test(appid)) return null
+    const collection = ctx.cloud.db.collection('setting')
+    const { result: exist } = await collection.findOne({ _id: CONFIG_ID })
+    const url = String((exist && exist.url) || process.env.HUB_URL || DEFAULT_HUB_URL)
+        .trim().replace(/\/+$/, '')
+
+    if (exist) {
+        if (exist.appid !== appid || exist.url !== url) {
+            await collection.findOneAndUpdate(
+                { _id: CONFIG_ID },
+                { $set: { appid, url, updatedAt: new Date() } },
+                { upsert: false }
+            )
+        }
+        return { appid, hubUrl: url, created: false, hasKey: !!exist.privateKey }
+    }
+
+    await collection.findOneAndUpdate(
+        { _id: CONFIG_ID },
+        {
+            $set: {
+                appid, url,
+                enabled: false,
+                disabledBy: '',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+        },
+        { upsert: true }
+    )
+    return { appid, hubUrl: url, created: true, hasKey: false }
+}
+
+/**
+ * 私钥解析：PEM（中心 keygen 发出来的）和 base64 PKCS8 DER（早期手搓的）都要能读。
+ * 只认 ed25519——别的算法中心验签过不了。
+ */
+function parsePrivateKey(raw) {
+    const s = String(raw || '').trim()
+    if (!s) throw new Error('空密钥')
+    const key = s.indexOf('-----BEGIN') === 0
+        ? crypto.createPrivateKey(s)
+        : crypto.createPrivateKey({ key: Buffer.from(s, 'base64'), format: 'der', type: 'pkcs8' })
+    if (key.asymmetricKeyType !== 'ed25519') throw new Error('不是 ed25519 密钥')
+    return key
+}
+
+function fingerprintOf(publicKeyB64) {
+    return crypto.createHash('sha256').update(publicKeyB64).digest('hex').slice(0, 12)
+}
+
+/**
+ * 让中心生成/重置上传密钥。
+ *
+ * 私钥只在这次响应里回给前端，**不落库、不写日志**——前端弹一次让用户自己保存。
+ * 重置会立刻让旧私钥失效，所以调用前要确认，调用后必须马上配置新密钥，
+ * 否则本机拿旧钥上报会一直 409。
+ */
+async function generateKeyAtCenter(ctx) {
+    const account = await readAccount(ctx)
+    if (!account.logged) return { ok: false, errMsg: '先登录猫谱宇宙账号', needLogin: true }
+
+    const cfg = await loadHubConfig(ctx)
+    const appid = String(ctx.args.appid || cfg.appid || '').trim()
+    if (!APPID_RE.test(appid)) return { ok: false, errMsg: '拿不到本机 appid，先登录一次账号' }
+
+    const raw = await rawAccount(ctx)
+    try {
+        const d = await hubRpc(ctx, 'join', { op: 'keygen', token: raw.token, appid })
+        // 重置后本机那把立刻作废：关上报 + 清掉本机私钥，逼着用户配置新的。
+        // 留着旧钥只会让定时任务一直撞 409，而中心那版也已经失效，没有保留价值。
+        // disabledBy 用 'reset' 而不是 'user'，配好新密钥后自动启用流程会重新打开。
+        await ctx.cloud.db.collection('setting').findOneAndUpdate(
+            { _id: CONFIG_ID },
+            {
+                $set: {
+                    enabled: false,
+                    disabledBy: 'reset',
+                    privateKey: '',
+                    publicKey: '',
+                    fingerprint: '',
+                    updatedAt: new Date(),
+                },
+            },
+            { upsert: false }
+        )
+        return {
+            ok: true,
+            appid,
+            privateKey: d.privateKey || '',
+            fingerprint: d.fingerprint || '',
+            keyVersion: d.keyVersion || 0,
+        }
+    } catch (e) {
+        return { ok: false, errMsg: e.message, code: e.code }
+    }
+}
+
+/**
+ * 保存用户手动粘贴的私钥。
+ *
+ * 落库后前端只能看到指纹，接口不再回传私钥。写入前拿中心那版的指纹比对一次：
+ * 对不上说明贴的是旧密钥（重置前那版），存进去上报必然 409，不如当场拦下。
+ */
+async function saveKeyFromInput(ctx) {
+    const raw = String(ctx.args.privateKey || '').trim()
+    if (!raw) return { ok: false, errMsg: '先粘贴私钥' }
+    if (raw.length > 2000) return { ok: false, errMsg: '这段内容太长了，私钥一般是几百个字符' }
+
+    let key
+    try {
+        key = parsePrivateKey(raw)
+    } catch (e) {
+        return { ok: false, errMsg: '私钥格式不对：需要 PEM（-----BEGIN PRIVATE KEY----- 开头）或 base64 PKCS8' }
+    }
+
+    const publicKey = crypto.createPublicKey(key).export({ type: 'spki', format: 'der' }).toString('base64')
+    const fingerprint = fingerprintOf(publicKey)
+
+    const collection = ctx.cloud.db.collection('setting')
+    const { result: exist } = await collection.findOne({ _id: CONFIG_ID })
+    const cfg = await loadHubConfig(ctx)
+    const appid = String(ctx.args.appid || cfg.appid || '').trim()
+
+    // 与中心当前那版比对；查不到（没登录/中心抖动）就放行，别把离线配置卡死
+    const account = await readAccount(ctx)
+    if (account.logged && APPID_RE.test(appid)) {
+        try {
+            const acc = await rawAccount(ctx)
+            const d = await hubRpc(ctx, 'join', { op: 'mine', token: acc.token })
+            const own = (d.apps || []).filter((a) => a.appid === appid)[0]
+            if (own && own.keyFingerprint && own.keyFingerprint !== fingerprint) {
+                return {
+                    ok: false,
+                    errMsg: `这把密钥和中心记录的不一致（中心第 ${own.keyVersion || '?'} 版指纹 ${own.keyFingerprint}）。刚重置过就用最新那版`,
+                    code: 'KEY_MISMATCH',
+                }
+            }
+        } catch (e) {
+            // 忽略：离线也能配置，下一次上报由中心验签兜底
+        }
+    }
+
+    const patch = {
+        privateKey: raw,
+        publicKey,
+        fingerprint,
+        keySource: 'manual',
+        updatedAt: new Date(),
+    }
+    // 首次创建必须显式关掉：loadHubConfig 把「没有 enabled 字段」当成 true，
+    // 不写的话配完密钥定时任务立刻开始上报
+    if (!exist) {
+        patch.appid = appid
+        patch.url = cfg.url
+        patch.enabled = false
+        patch.disabledBy = ''
+        patch.createdAt = new Date()
+    }
+    await collection.findOneAndUpdate({ _id: CONFIG_ID }, { $set: patch }, { upsert: true })
+
+    return { ok: true, fingerprint, hasKey: true, appid }
 }
 
 async function requireManager(ctx, level) {
@@ -160,7 +344,11 @@ async function readState(ctx) {
         ok: true,
         configured: cfg.enabled && cfg.hasKey,
         enabled: cfg.enabled,
+        disabledBy: cfg.disabledBy,
         hasKey: cfg.hasKey,
+        // 前端只认指纹，永远拿不到私钥
+        fingerprint: cfg.fingerprint,
+        keySource: cfg.keySource,
         appid: cfg.appid,
         hubUrl: cfg.url,
         // 只回指纹，不回公钥全文；前端不需要它
@@ -236,13 +424,29 @@ function decryptToken(stored) {
 async function hubRpc(ctx, action, data) {
     const cfg = await loadHubConfig(ctx)
     if (!cfg.url) throw new Error('未配置中心地址')
-    const res = await ctx.httpclient.request(cfg.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        data: { action, data: JSON.stringify(data || {}) },
-        dataType: 'json',
-        timeout: 15000,
-    })
+    let res
+    try {
+        res = await ctx.httpclient.request(cfg.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: { action, data: JSON.stringify(data || {}) },
+            dataType: 'json',
+            timeout: 15000,
+        })
+    } catch (e) {
+        // 容器刚部署时出网 DNS 还没就绪，axios 会直接抛 ENOTFOUND；超时/连接被拒也归这里。
+        // 原始错误（getaddrinfo ENOTFOUND xxx）用户看不懂，也分不清密钥到底有没有变，
+        // 所以统一翻译成一句能照着做的话。
+        const code = String((e && e.code) || '')
+        const dnsFail = /ENOTFOUND|EAI_AGAIN|EAI_NODATA/.test(code) || /getaddrinfo/i.test(String(e && e.message))
+        const netErr = new Error(
+            dnsFail
+                ? `云函数解析不了中心域名（${code || 'ENOTFOUND'}），这次请求没有发出去，密钥没有变动。等几秒再试一次`
+                : `云函数连不上中心（${code || '网络错误'}），请稍后重试`
+        )
+        netErr.code = 'HUB_NET'
+        throw netErr
+    }
     const body = res.data
     if (!body || body.ok !== true) {
         const err = (body && body.error) || {}
@@ -355,7 +559,9 @@ async function registerAccount(ctx) {
     try {
         const d = await hubRpc(ctx, 'auth', { op: 'register', username, password, confirmPassword: password })
         await writeAccount(ctx, d.token, d.expiresAt, d.account)
-        return { ok: true, username: (d.account && d.account.username) || username, role: 'owner' }
+        // 登录成功即把本机 appid 与密钥备好，省掉「先点启用才能提交资料」这一步
+        const hub = await ensureHubConfig(ctx, text(ctx.args.appid, 64))
+        return { ok: true, username: (d.account && d.account.username) || username, role: 'owner', hub }
     } catch (e) {
         return { ok: false, errMsg: e.message, code: e.code }
     }
@@ -368,7 +574,9 @@ async function loginAccount(ctx) {
     try {
         const d = await hubRpc(ctx, 'auth', { op: 'login', username, password })
         await writeAccount(ctx, d.token, d.expiresAt, d.account)
-        return { ok: true, username: (d.account && d.account.username) || username, role: (d.account && d.account.role) || 'owner' }
+        // 同 register：登录后立刻备好密钥，用户不用再点「启用上报」
+        const hub = await ensureHubConfig(ctx, text(ctx.args.appid, 64))
+        return { ok: true, username: (d.account && d.account.username) || username, role: (d.account && d.account.role) || 'owner', hub }
     } catch (e) {
         return { ok: false, errMsg: e.message, code: e.code }
     }
@@ -380,9 +588,10 @@ async function submitToCenter(ctx) {
     if (!account.logged) return { ok: false, errMsg: '先登录猫谱宇宙账号', needLogin: true }
 
     const cfg = await loadHubConfig(ctx)
-    const appid = String(cfg.appid || ctx.appId || '').trim()
+    // 前端传的微信 appid 优先：ctx.appId 是支付宝云的上下文，不保证等于小程序 appid
+    const appid = String(ctx.args.appid || cfg.appid || ctx.appId || '').trim()
     if (!APPID_RE.test(appid)) {
-        return { ok: false, errMsg: '拿不到本机 appid，先在「启用上报」里启用一次' }
+        return { ok: false, errMsg: '拿不到本机 appid，重新登录一次账号会自动备好' }
     }
 
     const profile = sanitizeProfile(ctx.args.profile)
@@ -417,7 +626,7 @@ async function uploadToCenter(ctx) {
     if (!account.logged) return { ok: false, errMsg: '先登录猫谱宇宙账号', needLogin: true }
 
     const cfg = await loadHubConfig(ctx)
-    const appid = String(cfg.appid || ctx.appId || '').trim()
+    const appid = String(ctx.args.appid || cfg.appid || ctx.appId || '').trim()
     if (!APPID_RE.test(appid)) return { ok: false, errMsg: '拿不到本机 appid' }
 
     const kind = String(ctx.args.kind || 'logo') === 'qr' ? 'qr' : 'logo'
@@ -463,11 +672,40 @@ async function listFromHub(ctx) {
     return { ok: true, apps: (res.data.data && res.data.data.apps) || [] }
 }
 
+/**
+ * 上报前的顺序守卫。
+ *
+ * 中心的机器通道和账号通道互斥：先首报会建一条没有 ownerId 的记录，
+ * 账号再提交资料就被 409 APPID_EXISTS 挡死，只能找管理员手工绑定。
+ * 所以已登录账号的实例必须等审核通过再首报；没登录的老部署不受影响。
+ *
+ * 中心抖一下不阻断上报：放行后由签名环节兜底，比「因为查不到状态就永远不报」好。
+ */
+async function reportGate(ctx, cfg) {
+    const account = await readAccount(ctx)
+    if (!account.logged) return { ok: true }
+    const raw = await rawAccount(ctx)
+    try {
+        const d = await hubRpc(ctx, 'join', { op: 'mine', token: raw.token })
+        const own = (d.apps || []).filter((a) => a.appid === cfg.appid)[0]
+        if (!own) return { ok: false, errMsg: '还没提交本机资料。先在「实例资料」里提交，审核通过后会自动开始上报' }
+        if (own.status === 'pending') return { ok: false, errMsg: '资料还在审核中，通过后会自动开始上报' }
+        if (own.status === 'rejected') return { ok: false, errMsg: '资料被驳回，按审核备注改完再提交' }
+        if (own.status === 'blocked') return { ok: false, errMsg: '实例已被中心屏蔽，不能上报' }
+        return { ok: true }
+    } catch (e) {
+        return { ok: true }
+    }
+}
+
 async function triggerReport(ctx) {
     const cfg = await loadHubConfig(ctx)
     if (!cfg.enabled) return { ok: false, errMsg: '友链上报已停用，先点「启用」' }
     if (!cfg.hasKey) return { ok: false, errMsg: '还没生成密钥，先点「启用」' }
     if (!cfg.url) return { ok: false, errMsg: '未配置中心地址' }
+
+    const gate = await reportGate(ctx, cfg)
+    if (!gate.ok) return { ok: false, errMsg: gate.errMsg }
 
     const args = { only: 'hub', force_hub: true }
     // logo 走参数透传：只在管理页主动上传时带，日常上报不带
@@ -509,47 +747,35 @@ async function saveLink(ctx) {
  * 启用上报。
  * 已有密钥时只改开关和 appid/url，绝不重新生成——换钥会被中心当成冒充（409）。
  */
+/**
+ * 打开上报开关。只改开关，**不生成密钥**——密钥必须是从中心领的，
+ * 本机自建会和中心库里的公钥对不上（409 KEY_CONFLICT）。
+ */
 async function enableHub(ctx) {
     const appid = text(ctx.args.appid, 64)
     if (!APPID_RE.test(appid)) return { ok: false, errMsg: 'appid 不合法，前端应从小程序基础库自动读取' }
 
     const collection = ctx.cloud.db.collection('setting')
     const { result: exist } = await collection.findOne({ _id: CONFIG_ID })
-    const url = String(ctx.args.url || (exist && exist.url) || process.env.HUB_URL || DEFAULT_HUB_URL)
-        .trim().replace(/\/+$/, '')
-
-    if (exist && exist.privateKey) {
-        await collection.findOneAndUpdate(
-            { _id: CONFIG_ID },
-            { $set: { appid, url, enabled: true, updatedAt: new Date() } },
-            { upsert: false }
-        )
-        return { ok: true, created: false, appid, hubUrl: url, publicKey: exist.publicKey || '' }
+    if (!exist || !exist.privateKey) {
+        return { ok: false, errMsg: '还没配置上传密钥，先在「上传密钥」里生成并配置' }
     }
 
-    const pair = generateKeyPair()
+    const url = String(ctx.args.url || exist.url || process.env.HUB_URL || DEFAULT_HUB_URL)
+        .trim().replace(/\/+$/, '')
     await collection.findOneAndUpdate(
         { _id: CONFIG_ID },
-        {
-            $set: {
-                appid, url,
-                privateKey: pair.privateKey,
-                publicKey: pair.publicKey,
-                enabled: true,
-                source: 'page',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-            },
-        },
-        { upsert: true }
+        { $set: { appid, url, enabled: true, disabledBy: '', updatedAt: new Date() } },
+        { upsert: false }
     )
-    return { ok: true, created: true, appid, hubUrl: url, publicKey: pair.publicKey }
+    return { ok: true, created: false, appid, hubUrl: url, fingerprint: exist.fingerprint || '' }
 }
 
 async function disableHub(ctx) {
     await ctx.cloud.db.collection('setting').findOneAndUpdate(
         { _id: CONFIG_ID },
-        { $set: { enabled: false, updatedAt: new Date() } },
+        // disabledBy 让「自动启用」认得这是用户主动关的，别刷新一次又开回来
+        { $set: { enabled: false, disabledBy: 'user', updatedAt: new Date() } },
         { upsert: false }
     )
     return { ok: true, enabled: false }
@@ -625,7 +851,7 @@ module.exports = async (ctx) => {
     // 下面几个会写库 / 写中心，要求超级管理员
     if (op === 'report' || op === 'save' || op === 'enable' || op === 'disable' ||
         op === 'register' || op === 'login' || op === 'logout' ||
-        op === 'submit' || op === 'upload') {
+        op === 'submit' || op === 'upload' || op === 'keygen' || op === 'setkey') {
         const adminAuth = await requireManager(ctx, LEVEL_ADMIN)
         if (!adminAuth.ok) return adminAuth
         if (op === 'save') return await saveLink(ctx)
@@ -636,6 +862,8 @@ module.exports = async (ctx) => {
         if (op === 'logout') return await clearAccount(ctx)
         if (op === 'submit') return await submitToCenter(ctx)
         if (op === 'upload') return await uploadToCenter(ctx)
+        if (op === 'keygen') return await generateKeyAtCenter(ctx)
+        if (op === 'setkey') return await saveKeyFromInput(ctx)
         return await triggerReport(ctx)
     }
 

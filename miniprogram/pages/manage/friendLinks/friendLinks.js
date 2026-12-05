@@ -21,6 +21,10 @@ const DEFAULT_DISPLAY = {
   // 两个互斥的开关：勾一个自动关掉另一个；都关着才轮得到 maxCount 说话
   unlimited: false,
   hideAll: false,
+  // 每日上报后，把中心里活跃、本机还没选的实例补到列表末尾（按 appid 去重）
+  autoFill: false,
+  // 用户手动删掉的 appid：补过一次又被删，说明不想要，别再补回来
+  autoFillSkip: [],
 };
 
 const DEFAULT_LOGO = fallbackLogo;
@@ -55,7 +59,8 @@ function centerHint(app) {
     case "pending":
       return "已提交到猫谱宇宙，等中心审核。通过后会自动出现在其他猫谱的友链里。";
     case "active":
-      return "已上线。资料改动重新提交即刻生效，不用再走一次审核。";
+      // 「已上线」由标题右侧的 Tag 表达，这里不再补一句解释
+      return "";
     case "hidden":
       return "已被中心隐藏，暂时不出现在友链墙。需要恢复就联系中心管理员。";
     case "blocked":
@@ -104,6 +109,9 @@ function normalizeDisplay(raw) {
   if (!d.hideAll) d.maxCount = Math.max(1, Number(d.maxCount) || DEFAULT_DISPLAY.maxCount);
   // 互斥优先：隐藏整块压过不限制，避免保存出「又全显示又全隐藏」的矛盾配置
   d.unlimited = !!d.unlimited && !d.hideAll;
+  d.autoFill = !!d.autoFill;
+  // 拷贝一份：Object.assign 只做浅合并，直接用会跟 DEFAULT_DISPLAY 共用同一个数组
+  d.autoFillSkip = Array.isArray(d.autoFillSkip) ? d.autoFillSkip.slice(0, 100) : [];
   return d;
 }
 
@@ -221,14 +229,29 @@ function daysSince(value) {
 /**
  * 只有「猫谱宇宙」来的实例才有活跃度可言：它的 lastReportAt 是每天上报刷新的。
  * 手动添加的条目没有上报通道，说「沉默多少天」等于骂人，所以只标来源。
+ *
+ * statusText 给挑选列表用（带「活跃」前缀，配标签底色）；
+ * updateText 给友链行用，只要「多久没动过」，越短越好，好跟来源标签挤一行。
  */
 function hubState(app, manual) {
-  if (manual) return { statusText: "", statusClass: "" };
+  if (manual) return { statusText: "", statusClass: "", updateText: "", silent: false };
   const days = daysSince(app.lastReportAt);
-  if (days === null) return { statusText: "还没上报过", statusClass: "off" };
-  if (days >= SILENT_DAYS) return { statusText: `已沉默 ${days} 天`, statusClass: "off" };
-  if (days <= 0) return { statusText: "活跃 · 今天有上报", statusClass: "active" };
-  return { statusText: `活跃 · ${days} 天前上报`, statusClass: "active" };
+  if (days === null) {
+    return { statusText: "还没上报过", statusClass: "off", updateText: "还没上报过", silent: true };
+  }
+  if (days >= SILENT_DAYS) {
+    const text = `已沉默 ${days} 天`;
+    return { statusText: text, statusClass: "off", updateText: text, silent: true };
+  }
+  if (days <= 0) {
+    return { statusText: "活跃 · 今天有上报", statusClass: "active", updateText: "今天更新", silent: false };
+  }
+  return {
+    statusText: `活跃 · ${days} 天前上报`,
+    statusClass: "active",
+    updateText: `${days} 天前更新`,
+    silent: false,
+  };
 }
 
 /**
@@ -333,10 +356,24 @@ Page({
   data: {
     auth: false,
     loading: true,
+    // 首屏：管理员校验 + 拉本机状态，弱网下要几秒，先占住屏幕
+    booting: true,
     tipText: "正在鉴权...",
     // 顶部 Tab：hub 登录前只放账号，links / display 需要登录后解锁
     tab: "hub",
     configured: false,
+    hasKey: false,
+    disabledBy: "",
+    fingerprint: "",
+    keySource: "",
+    keyBusy: false,
+    // 私钥只在「生成密钥」后弹一次，关闭即清空；配置后页面永远只显示指纹
+    keyShowVisible: false,
+    keyShowValue: "",
+    keyShowVersion: 0,
+    keyInputVisible: false,
+    keyInputValue: "",
+    keyError: "",
     appid: "",
     hubUrl: "",
     enabling: false,
@@ -348,6 +385,11 @@ Page({
 
     profile: { name: "", desc: "", campus: "", city: "" },
     apps: [],
+    // 拖拽排序：dragIndex 为 -1 表示没在拖；dragOffset 是手指位移（px），
+    // hoverIndex 是松手后会落到的位置，用来给目标行加底色
+    dragIndex: -1,
+    dragOffset: 0,
+    hoverIndex: -1,
     display: Object.assign({}, DEFAULT_DISPLAY),
 
     sortOptions: SORT_OPTIONS,
@@ -367,6 +409,7 @@ Page({
     // 中心实例的审核状态（跟「上报状态」是两件事，前者是人提交的审核，后者是机器上报的通道状态）
     centerStatusText: "",
     centerStatusClass: "",
+    reportReady: false,
     centerNote: "",
     centerHint: "",
     centerSubmittedText: "",
@@ -391,11 +434,19 @@ Page({
   },
 
   async onLoad() {
-    if (!(await checkAuth(this, 99))) {
-      this.setData({ loading: false });
-      return;
+    try {
+      if (!(await checkAuth(this, 99))) {
+        this.setData({ loading: false });
+        return;
+      }
+      await this.reload();
+    } finally {
+      this.finishBoot();
     }
-    await this.reload();
+  },
+
+  finishBoot() {
+    if (this.data.booting) this.setData({ booting: false });
   },
 
   // ---------- 顶部 Tab ----------
@@ -403,13 +454,20 @@ Page({
   switchTab(e) {
     const tab = e.currentTarget.dataset.tab;
     if (["hub", "links", "display"].indexOf(tab) < 0) return;
-    if (tab !== "hub" && !this.data.account.logged) {
-      wx.showToast({ title: "先注册或登录猫谱宇宙账号", icon: "none", duration: 2400 });
-      return;
-    }
     if (tab === this.data.tab) return;
-    this.setData({ tab });
+    // 拖到一半切走：把手势状态收干净，否则下次进来还挂着上一次的位移
+    this._drag = null;
+    this._dragRects = null;
+    this.stopAutoScroll();
+    this.setData({ tab, dragIndex: -1, dragOffset: 0, hoverIndex: -1 });
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+  },
+
+  onUnload() {
+    this._drag = null;
+    this._dragRects = null;
+    this.stopAutoScroll();
+    this.data.booting = false;
   },
 
   async reload() {
@@ -441,8 +499,18 @@ Page({
       let stateText = "已启用，待上报";
       let stateTagClass = "pending";
       if (!res.configured) {
-        stateText = res.hasKey || res.appid ? "已停用" : "未启用";
-        stateTagClass = "off";
+        // 登录时密钥已经自动备好（enabled=false），此时「已停用」会让人以为是手动关的
+        const ownStatus = cv.centerApp && cv.centerApp.status;
+        if (res.hasKey && ownStatus === "pending") {
+          stateText = "等待审核";
+          stateTagClass = "pending";
+        } else if (res.hasKey && ownStatus === "rejected") {
+          stateText = "待重新提交";
+          stateTagClass = "pending";
+        } else {
+          stateText = res.hasKey || res.appid ? "已停用" : "未启用";
+          stateTagClass = "off";
+        }
       } else if (state && state.status === "pending") {
         stateText = "等待审核";
         stateTagClass = "pending";
@@ -467,6 +535,10 @@ Page({
 
       this.setData({
         configured: !!res.configured,
+        hasKey: !!res.hasKey,
+        disabledBy: res.disabledBy || "",
+        fingerprint: res.fingerprint || "",
+        keySource: res.keySource || "",
         appid: res.appid || currentAppId(),
         hubUrl: res.hubUrl || "",
         state,
@@ -482,8 +554,13 @@ Page({
         ...cv,
       });
 
+      // 内容已经能看了就撤遮罩：后面的补图、自动启用还要再走几轮网络，
+      // 让它们挡在首屏上没有意义
+      this.finishBoot();
+
       // 图默认用本机那张：有实例就补传，没实例先挂在槽位里
       await this.ensureImages();
+      await this.maybeAutoEnable();
     } catch (e) {
       this.setData({ loading: false });
       alertResult("加载失败", (e && e.message) || "");
@@ -528,6 +605,9 @@ Page({
     // 只认本机自己的 appid。以前是 `|| list[0]`，换个 appid 跑过就会把上一个实例的
     // 状态、logo、二维码全带过来，看着像“资料串号”了。
     const own = list.filter((a) => a.appid === appid)[0] || null;
+    // 只有审核通过的实例才允许上报；其余状态直接让按钮变成「上报暂不可用」，
+    // 不再单独写一段文字解释（状态本身由 Tag 和按钮表达）
+    const reportReady = !!own && (own.status === "active" || own.status === "hidden");
 
     const text = list
       .map((a) => `${a.name || a.appid}（${CENTER_STATUS_TEXT[a.status] || a.status}）`)
@@ -541,6 +621,7 @@ Page({
       centerAppsText: text,
       centerStatusText: own ? CENTER_STATUS_TEXT[own.status] || own.status || "" : "",
       centerStatusClass: own ? CENTER_STATUS_CLASS[own.status] || "off" : "",
+      reportReady,
       centerNote: (own && own.adminNote) || "",
       centerHint: own ? centerHint(own) : "",
       centerSubmittedText: fmtTime(own && own.submittedAt),
@@ -576,7 +657,9 @@ Page({
     this.setData({ accountBusy: true, accountError: "" });
     try {
       const op = mode === "register" ? "register" : "login";
-      const res = await api.friendLinkOp({ op, username, password });
+      // 带上本机 appid：云函数登录成功后会自动备好密钥并落库，
+      // 用户不用再点一次「启用上报」才能提交资料
+      const res = await api.friendLinkOp({ op, username, password, appid: currentAppId() });
       if (!res || res.ok === false) {
         this.setData({ accountError: (res && res.errMsg) || "操作失败" });
         return;
@@ -602,6 +685,8 @@ Page({
       this._pushed = { logo: false, qr: false };
       // 换账号登录时要重新带回资料，别沿用上一次的“已带入”标记
       this._filledAppid = "";
+      // 换账号后审核状态可能不同，自动启用要重新判一次
+      this._autoEnabled = false;
       this.setData({
         account: { logged: false },
         center: null,
@@ -609,6 +694,7 @@ Page({
         centerAppsText: "",
         centerStatusText: "",
         centerStatusClass: "",
+        reportReady: false,
         centerNote: "",
         centerHint: "",
         centerSubmittedText: "",
@@ -643,8 +729,8 @@ Page({
     wx.showLoading({ title: "提交中..." });
     try {
       // 先存本地：即便这次提交失败，下次打开还在
-      await this.save({ silent: true });
-      const res = await api.friendLinkOp({ op: "submit", profile: this.data.profile });
+      await this.save({ silent: true, requireName: true });
+      const res = await api.friendLinkOp({ op: "submit", profile: this.data.profile, appid: currentAppId() });
       wx.hideLoading();
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "提交失败");
 
@@ -720,7 +806,7 @@ Page({
 
       wx.showLoading({ title: "上传中..." });
       const base64 = await imageWithinLimit(local, MAX_LOGO_BYTES);
-      const res = await api.friendLinkOp({ op: "upload", kind, image: base64 });
+      const res = await api.friendLinkOp({ op: "upload", kind, image: base64, appid: currentAppId() });
       wx.hideLoading();
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "上传失败");
       this.setData(kind === "qr" ? { qrSrc: res.url || "" } : { logoSrc: res.url || "" });
@@ -778,6 +864,37 @@ Page({
     }
   },
 
+  /**
+   * 审核通过后自动打开上报，用户全程不用点「启用」。
+   *
+   * 登录时云函数只备好了 appid 和密钥（enabled=false，见 ensureHubConfig），
+   * 必须等中心把带 ownerId 的记录审过才能首报——否则首报会建出一条无主记录，
+   * 账号再提交资料就被 409 挡死。这里就是那个「审过之后」的时机。
+   */
+  async maybeAutoEnable() {
+    const own = this.data.centerApp;
+    if (!this.data.account.logged || this._autoEnabled) return;
+    if (!own || (own.status !== "active" && own.status !== "hidden")) return;
+    if (this.data.configured || !this.data.hasKey) return;
+    // 用户自己点过「停用」就别再自动开回来
+    if (this.data.disabledBy === "user") return;
+
+    this._autoEnabled = true;
+    try {
+      const res = await api.friendLinkOp({ op: "enable", appid: currentAppId() });
+      if (!res || res.ok === false) {
+        this._autoEnabled = false;
+        return;
+      }
+      // 首报把本机公钥绑到这条已审核的记录上（中心对 active 且无公钥的放行）
+      await api.friendLinkOp({ op: "report" });
+      await this.reload();
+    } catch (e) {
+      // 自动流程失败不打扰用户：页面上「启用上报」按钮还在，可以手动点
+      this._autoEnabled = false;
+    }
+  },
+
   // 把待传队列里的图逐张送上去；单张失败不影响另一张，也不重试
   async flushPendingImages() {
     this._pushed = this._pushed || { logo: false, qr: false };
@@ -789,7 +906,7 @@ Page({
       try {
         const base64 = await this.imageBase64(kind, item);
         if (!base64) continue;
-        const res = await api.friendLinkOp({ op: "upload", kind, image: base64 });
+        const res = await api.friendLinkOp({ op: "upload", kind, image: base64, appid: currentAppId() });
         if (!res || res.ok === false) continue;
         this._pushed[kind] = true;
         this.setData(
@@ -835,6 +952,11 @@ Page({
   // ---------- 友链列表 ----------
 
   openHub() {
+    // 列表本身不登录也能编辑，但「从中心挑」要账号名下的实例
+    if (!this.data.account.logged) {
+      wx.showToast({ title: "登录猫谱宇宙后才能从中心挑选", icon: "none", duration: 2400 });
+      return;
+    }
     this.setData({ hubVisible: true });
     this.loadHub();
   },
@@ -886,6 +1008,8 @@ Page({
     this.setData({
       apps: this.data.apps.concat(decorate(entry)),
       hubApps: this.data.hubApps.map((a) => (a.appid === appid ? Object.assign({}, a, { added: true }) : a)),
+      // 手动加回来的就从跳过名单里摘掉，别再拦着自动补充
+      "display.autoFillSkip": (this.data.display.autoFillSkip || []).filter((id) => id !== appid),
     });
   },
 
@@ -994,22 +1118,151 @@ Page({
     wx.showToast({ title: "已添加，记得保存", icon: "none", duration: 2400 });
   },
 
-  moveApp(e) {
+  // ---------- 拖拽排序 ----------
+  // 只有左侧手柄能拖：整行可拖会和页面滚动抢手势，手指一竖着滑列表就滚走了。
+  // 行高不统一（有的带统计、有的带状态标签），所以按下时把每行位置量一次，
+  // 松手时按手指落在哪一行决定落点，不按固定行高推算。
+
+  onDragStart(e) {
     const index = Number(e.currentTarget.dataset.index);
-    const direct = e.currentTarget.dataset.direct;
+    const touch = e.touches && e.touches[0];
+    if (!touch || index < 0 || index >= this.data.apps.length) return;
+
+    this._drag = {
+      from: index,
+      startY: touch.clientY,
+      lastY: touch.clientY,
+      startScrollTop: this._scrollTop || 0,
+      scrollDelta: 0,
+      scrollStep: 0,
+    };
+    // 拖动期间页面不跟着手指滚（手柄上 catchtouchmove），量到的位置只在
+    // 自动滚动时才需要按位移修正，见 paintDrag
+    wx.createSelectorQuery()
+      .selectAll(".hub-link-row")
+      .boundingClientRect((rects) => {
+        if (this._drag) this._dragRects = rects || [];
+      })
+      .selectViewport()
+      .scrollOffset((res) => {
+        // 进页面后可能已经滚过一段，起点要以真实 scrollTop 为准，
+        // 否则自动滚动的第一次跳转会直接回到顶部
+        if (!this._drag || !res) return;
+        this._scrollTop = res.scrollTop;
+        this._drag.startScrollTop = res.scrollTop;
+      })
+      .exec();
+
+    this.setData({ dragIndex: index, dragOffset: 0, hoverIndex: index });
+  },
+
+  onDragMove(e) {
+    const drag = this._drag;
+    const touch = e.touches && e.touches[0];
+    if (!drag || !touch) return;
+    drag.lastY = touch.clientY;
+    this.autoScrollTo(touch.clientY);
+    // touchmove 每秒几十次，全部 setData 会掉帧；一帧一次就够跟手了。
+    // 落点用的是 drag.lastY，节流不影响松手结果。
+    const now = Date.now();
+    if (now - (drag.lastPaint || 0) < 16) return;
+    drag.lastPaint = now;
+    this.paintDrag(drag);
+  },
+
+  onDragEnd() {
+    const drag = this._drag;
+    if (!drag) return;
+    // 先算落点再清状态：landingIndex 读的是 this._dragRects
+    const to = this.landingIndex(drag.lastY + (drag.scrollDelta || 0), drag.from);
+    this._drag = null;
+    this._dragRects = null;
+    this.stopAutoScroll();
+
     const apps = this.data.apps.slice();
-    const to = direct === "up" ? index - 1 : index + 1;
-    if (to < 0 || to >= apps.length) return;
-    const [item] = apps.splice(index, 1);
-    apps.splice(to, 0, item);
-    this.setData({ apps });
+    if (to !== drag.from && to >= 0 && to < apps.length) {
+      const [item] = apps.splice(drag.from, 1);
+      apps.splice(to, 0, item);
+    }
+    this.setData({ apps, dragIndex: -1, dragOffset: 0, hoverIndex: -1 });
+  },
+
+  // 浮起的那行跟着手指走。页面自动滚动后元素本身会随页面往上移，
+  // 所以位移要补上 scrollDelta，否则手指一动行就飘走
+  paintDrag(drag) {
+    const delta = drag.scrollDelta || 0;
+    this.setData({
+      dragOffset: drag.lastY - drag.startY + delta,
+      hoverIndex: this.landingIndex(drag.lastY + delta, drag.from),
+    });
+  },
+
+  // 手指进到上下边缘区就匀速滚，越靠边越快；离开边缘立刻停
+  autoScrollTo(y) {
+    const win = this._win || (this._win = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()));
+    const edge = 120;
+    const height = win.windowHeight;
+    let step = 0;
+    if (y < edge) step = -Math.ceil((edge - y) / 6);
+    else if (y > height - edge) step = Math.ceil((y - (height - edge)) / 6);
+
+    const drag = this._drag;
+    if (!drag) return;
+    drag.scrollStep = step;
+    if (!step) return this.stopAutoScroll();
+    if (this._autoScrollTimer) return;
+
+    this._autoScrollTimer = setInterval(() => {
+      const d = this._drag;
+      if (!d || !d.scrollStep) return this.stopAutoScroll();
+      // 先乐观推进再滚，onPageScroll 回来会校正成真实值；
+      // 只靠事件推进的话，滚到顶/底时事件不再触发，循环会卡住
+      const target = Math.max(0, (this._scrollTop || 0) + d.scrollStep);
+      this._scrollTop = target;
+      wx.pageScrollTo({ scrollTop: target, duration: 0 });
+    }, 16);
+  },
+
+  stopAutoScroll() {
+    if (this._autoScrollTimer) {
+      clearInterval(this._autoScrollTimer);
+      this._autoScrollTimer = null;
+    }
+    if (this._drag) this._drag.scrollStep = 0;
+  },
+
+  // 页面滚动时同步位移：自动滚动期间手指不动，落点得跟着滚才对
+  onPageScroll(e) {
+    this._scrollTop = e.scrollTop;
+    const drag = this._drag;
+    if (!drag) return;
+    drag.scrollDelta = e.scrollTop - drag.startScrollTop;
+    this.paintDrag(drag);
+  },
+
+  // 手指落在第几行。量不到节点时保持原位，不至于把顺序弄乱。
+  // 行与行之间有一像素分割线，落在缝里算上面那行
+  landingIndex(y, fallback) {
+    const rects = this._dragRects;
+    if (!rects || !rects.length) return fallback;
+    for (let i = 0; i < rects.length; i++) {
+      if (y < rects[i].top + rects[i].height) return i;
+    }
+    return rects.length - 1;
   },
 
   removeApp(e) {
     const index = Number(e.currentTarget.dataset.index);
     const apps = this.data.apps.slice();
     const removed = apps.splice(index, 1)[0];
-    this.setData({ apps });
+    const patch = { apps };
+    // 删掉的 appid 记进跳过名单，否则每日自动补充会原样加回来
+    if (removed && removed.appid) {
+      const skip = (this.data.display.autoFillSkip || []).filter((id) => id !== removed.appid);
+      skip.push(removed.appid);
+      patch["display.autoFillSkip"] = skip.slice(-100);
+    }
+    this.setData(patch);
     wx.showToast({ title: `已移除 ${removed ? removed.name : ""}`, icon: "none", duration: 2400 });
   },
 
@@ -1056,14 +1309,19 @@ Page({
     this.setData({ "display.showSelf": !this.data.display.showSelf });
   },
 
+  toggleAutoFill() {
+    this.setData({ "display.autoFill": !this.data.display.autoFill });
+  },
+
   // ---------- 保存 / 上报 ----------
 
-  // 落库：服务端只认 apps / profile / display，并做长度与来源清洗
-  async save({ silent = false } = {}) {
+  // 落库：服务端只认 apps / profile / display，并做长度与来源清洗。
+  // 名称只有上报时才必须——「我的友链」「展示设置」两个 Tab 不登录也能改，
+  // 新部署还没填名称时不该被这里挡住。
+  async save({ silent = false, requireName = false } = {}) {
     const { apps, profile, display } = this.data;
     const name = String(profile.name || "").trim();
-    if (!name) {
-      // 「友链」「展示设置」两个 Tab 也能点保存，名称在第一个 Tab，提示里要说清去哪填
+    if (requireName && !name) {
       wx.showToast({ title: "先在「猫谱宇宙」填小程序名称", icon: "none", duration: 2400 });
       throw new Error("名称为空");
     }
@@ -1096,7 +1354,7 @@ Page({
     this.setData({ reporting: true });
     wx.showLoading({ title: "上报中..." });
     try {
-      await this.save({ silent: true });
+      await this.save({ silent: true, requireName: true });
       const res = await api.friendLinkOp({ op: "report" });
       wx.hideLoading();
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "上报失败");
@@ -1119,18 +1377,35 @@ Page({
       wx.showToast({ title: "读不到本机 appid，请用真机或开发者工具打开", icon: "none", duration: 2400 });
       return;
     }
+
+    /**
+     * 没审核通过就不许开。
+     * 一旦 enabled=true，定时任务下一轮就会首报；此时中心那条记录还没有 ownerId，
+     * 首报会把它变成「上报自动创建」，账号再提交资料就被 409 挡死。
+     * 审核通过后 maybeAutoEnable 会自动打开，这个按钮只是手动兜底。
+     */
+    const own = this.data.centerApp;
+    if (!own || (own.status !== "active" && own.status !== "hidden")) {
+      wx.showToast({
+        title: own ? "还在审核中，通过后会自动开启" : "先提交资料，审核通过后自动开启",
+        icon: "none",
+        duration: 2600,
+      });
+      return;
+    }
+
     this.setData({ enabling: true });
     wx.showLoading({ title: "启用中..." });
     try {
       const res = await api.friendLinkOp({ op: "enable", appid });
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "启用失败");
       // 启用后立刻上报一次，省得等定时任务
-      await this.save({ silent: true });
+      await this.save({ silent: true, requireName: true });
       const rep = await api.friendLinkOp({ op: "report" });
-      wx.hideLoading();
       const tip = rep && rep.ok
         ? (rep.status === "pending" ? "已启用，等待中心审核" : "已启用并上报")
         : ((rep && rep.errMsg) || "已启用，稍后自动上报");
+      wx.hideLoading();
       wx.showToast({ title: tip, icon: "none", duration: 2400 });
       await this.reload();
     } catch (e) {
@@ -1163,6 +1438,106 @@ Page({
       alertResult("停用失败", (e && e.message) || "");
     } finally {
       this.setData({ enabling: false });
+    }
+  },
+
+  // ---------- 上传密钥 ----------
+
+  /**
+   * 生成 / 重置密钥。密钥由中心 keygen 产出，私钥只在这一次弹窗里出现。
+   * 重置会让旧密钥立刻失效：配置新密钥之前上报会一直 409，所以必须先确认。
+   */
+  async genKey() {
+    const own = this.data.centerApp;
+    if (!own || (own.status !== "active" && own.status !== "hidden")) {
+      wx.showToast({ title: "审核通过后才能生成密钥", icon: "none", duration: 2400 });
+      return;
+    }
+
+    const hasKey = this.data.hasKey;
+    const confirm = await new Promise((resolve) => {
+      wx.showModal({
+        title: hasKey ? "重置上传密钥" : "生成上传密钥",
+        content: hasKey
+          ? `当前第 ${own.keyVersion || this.data.keyShowVersion || "?"} 版会立刻失效，上报会停到你配置好新密钥为止。新私钥只显示这一次。确定重置？`
+          : "私钥只显示这一次，关闭后无法再查看。",
+        confirmText: hasKey ? "重置" : "生成",
+        success: (r) => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!confirm) return;
+
+    this.setData({ keyBusy: true });
+    wx.showLoading({ title: hasKey ? "重置中..." : "生成中..." });
+    try {
+      const res = await api.friendLinkOp({ op: "keygen", appid: currentAppId() });
+      wx.hideLoading();
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || (hasKey ? "重置失败" : "生成失败"));
+      this.setData({
+        keyShowVisible: true,
+        keyShowValue: res.privateKey || "",
+        keyShowVersion: res.keyVersion || 0,
+      });
+      await this.reload();
+    } catch (e) {
+      wx.hideLoading();
+      alertResult(hasKey ? "重置失败" : "生成失败", (e && e.message) || "");
+    } finally {
+      this.setData({ keyBusy: false });
+    }
+  },
+
+  copyKey() {
+    if (!this.data.keyShowValue) return;
+    wx.setClipboardData({
+      data: this.data.keyShowValue,
+      success: () => wx.showToast({ title: "已复制", icon: "success" }),
+      fail: () => wx.showToast({ title: "复制失败，长按选中", icon: "none", duration: 2400 }),
+    });
+  },
+
+  closeKeyShow() {
+    // 关掉就把私钥从页面数据里抹掉，避免残留在内存和调试面板
+    this.setData({ keyShowVisible: false, keyShowValue: "" });
+  },
+
+  openKeyInput() {
+    this.setData({ keyInputVisible: true, keyInputValue: "", keyError: "" });
+  },
+
+  closeKeyInput() {
+    this.setData({ keyInputVisible: false, keyInputValue: "", keyError: "" });
+  },
+
+  onKeyInput(e) {
+    this.setData({ keyInputValue: e.detail.value, keyError: "" });
+  },
+
+  /**
+   * 保存手动粘贴的私钥。云函数校验 ed25519 格式并与中心那版比对指纹，
+   * 落库后接口不再回传私钥，页面只显示指纹。
+   */
+  async submitKey() {
+    const privateKey = String(this.data.keyInputValue || "").trim();
+    if (!privateKey) return this.setData({ keyError: "先粘贴私钥" });
+
+    this.setData({ keyBusy: true, keyError: "" });
+    try {
+      const res = await api.friendLinkOp({ op: "setkey", privateKey, appid: currentAppId() });
+      if (!res || res.ok === false) {
+        this.setData({ keyError: (res && res.errMsg) || "配置失败" });
+        return;
+      }
+      // 先清空输入框再提示：私钥不在页面上多留一秒
+      this.setData({ keyInputVisible: false, keyInputValue: "" });
+      wx.showToast({ title: "密钥已配置", icon: "success" });
+      // reload 里会自动判一次要不要开启上报，这里不重复调
+      await this.reload();
+    } catch (e) {
+      this.setData({ keyError: (e && e.message) || "配置失败" });
+    } finally {
+      this.setData({ keyBusy: false });
     }
   },
 

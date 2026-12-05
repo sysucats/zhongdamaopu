@@ -7,7 +7,7 @@
 //
 // 环境变量（可选，只为兼容早期部署；新部署什么都不用配）：
 //   HUB_URL          覆盖中心地址，缺省 https://api.sysucats.com/api
-//   HUB_PRIVATE_KEY  覆盖本实例私钥（base64 PKCS8 DER）
+//   HUB_PRIVATE_KEY  覆盖本实例私钥（PEM 或 base64 PKCS8 DER）
 //   HUB_APP_ID       覆盖本实例 appid，缺省读 MP_APPID / 平台上下文
 //   HUB_REPORT_INTERVAL_MIN  上报间隔（分钟），缺省 1440 即每天一次。
 //                     临时排查时设 10 → 每 10 分钟报一次；注意中心侧限流
@@ -15,9 +15,11 @@
 //                     观察完务必删掉这个变量。
 //
 // 正式配置存在数据库 setting._id='hubConfig'：
-//   { appid, url, privateKey, publicKey, enabled }
-// 由管理页「启用上报」写入；库里没有且能拿到 appid 时，首次上报会自动生成密钥对落库。
-// 这样 fork 的人不用进控制台配环境变量，密钥也不会随代码进入 git。
+//   { appid, url, privateKey, publicKey, fingerprint, keySource, enabled, disabledBy }
+// 密钥只有一个来源：中心 keygen（网页端「我的实例」或小程序「友链管理 → 上传密钥」），
+// 拿到私钥后在管理页「配置密钥」粘贴落库。
+// **本机不再自动生成密钥**——中心只认它自己签发的那把公钥，自建的一上报就是
+// 409 KEY_CONFLICT；已经有人在网页端生成过密钥，再自建一套等于把别人的配置顶掉。
 //
 // 中心是 JSON-RPC：POST { action, appid, ts, sig, data }，data 是 JSON 字符串，
 // 签名只看 data 的字节，所以外层怎么序列化都不影响验签。
@@ -36,6 +38,12 @@ const DEFAULT_HUB_URL = 'https://api.sysucats.com/api'
 // 中心侧单实例每日上限 100 次，10 分钟 × 16 小时（8:00–23:55）= 96 次已贴上限。
 const DEFAULT_INTERVAL_MIN = 1440
 
+// 自动补充活跃友链：只补中心 status=active 且在这个时间窗内上报过的，
+// 与前端「沉默 14 天」的判定对齐；总数上限与 unionOp saveLink 的 MAX_APPS 一致
+const AUTO_FILL_DAYS = 14
+const AUTO_FILL_LIMIT = 100
+const MAX_APPS = 30
+
 function beijingToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
 }
@@ -46,17 +54,11 @@ function reportIntervalMinutes() {
   return Number.isFinite(n) && n >= 1 ? n : DEFAULT_INTERVAL_MIN
 }
 
-function generateKeyPair() {
-  const pair = crypto.generateKeyPairSync('ed25519')
-  return {
-    privateKey: pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
-    publicKey: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
-  }
-}
-
 /**
  * 读配置：数据库优先，环境变量兜底。
- * 库里没有密钥但拿得到 appid 时自动生成一把并落库（零配置路径）。
+ * 没有密钥就静默跳过——**不再本机自动生成**。
+ * 中心只认它自己 keygen 出来的那把公钥，本机自建的一上报就是 409 KEY_CONFLICT，
+ * 所以密钥必须由用户在「友链管理 → 上传密钥」里生成并配置。
  */
 async function loadConfig(db, ctx) {
   const collection = db.collection('setting')
@@ -69,37 +71,21 @@ async function loadConfig(db, ctx) {
 
   const url = String(stored.url || envUrl || DEFAULT_HUB_URL).replace(/\/+$/, '')
   const appid = String(stored.appid || envAppid || (ctx && ctx.appId) || '').trim()
-  let privateKey = String(stored.privateKey || envKey).trim()
-
-  if (!privateKey && appid) {
-    const pair = generateKeyPair()
-    privateKey = pair.privateKey
-    await collection.findOneAndUpdate(
-      { _id: CONFIG_ID },
-      {
-        $set: {
-          appid, url,
-          privateKey: pair.privateKey,
-          publicKey: pair.publicKey,
-          enabled: true,
-          source: 'auto',
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    )
-  }
+  const privateKey = String(stored.privateKey || envKey).trim()
 
   const disabled = stored.enabled === false && !envKey
+  const reason = disabled
+    ? '已在管理页关闭友链上报'
+    : (!appid
+      ? '拿不到 appid，去「友链管理」登录一次账号'
+      : (!privateKey ? '还没配置上传密钥，去「友链管理 → 上传密钥」生成并配置' : ''))
 
   return {
     url,
     appid,
     privateKey,
     ready: !disabled && !!(url && privateKey && appid),
-    reason: disabled
-      ? '已在管理页关闭友链上报'
-      : (!appid ? '拿不到 appid，去「友链管理」点一次启用' : ''),
+    reason,
   }
 }
 
@@ -205,48 +191,108 @@ async function postReport(ctx, cfg, payload, key, appid) {
  * 拉取已选友链的最新信息并回写。
  * 中心没返回该 appid（被隐藏 / 被屏蔽）时打 missing 标记，不删条目——
  * 删不删由管理员在管理页决定，自动删除会造成「友链无故消失」。
+ *
+ * display.autoFill 打开时，顺带把中心里活跃、本机还没有的实例补到末尾。
+ * 只补不删、只按 appid 去重，删过的记在 display.autoFillSkip 里不再补。
  */
-async function syncFriendApps(ctx, cfg, apps) {
+async function syncFriendApps(ctx, cfg, apps, display) {
   const ids = apps
     .filter((a) => a && a.appid && a.source !== 'manual')
     .map((a) => String(a.appid))
-  if (!ids.length) return { apps, changed: false }
+
+  let changed = false
+  let next = apps.slice()
+  // 一条宇宙条目都没有时不用刷新，但自动补充还得跑——空列表正是它最该起作用的时候
+  if (ids.length) {
+    const res = await ctx.httpclient.request(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: { action: 'apps', data: JSON.stringify({ ids }) },
+      dataType: 'json',
+      timeout: 15000,
+    })
+    const list = (res.data && res.data.data && res.data.data.apps) || []
+    const map = new Map(list.map((item) => [item.appid, item]))
+
+    next = apps.map((a) => {
+      if (!a || !a.appid || a.source === 'manual') return a
+      const hit = map.get(String(a.appid))
+      if (!hit) {
+        if (a.missing) return a
+        changed = true
+        return Object.assign({}, a, { missing: true })
+      }
+      // logo 不能存中心给的临时签名链接（10 分钟就过期，存下来就是永久裂图）。
+      // 这里保留本机已有的稳定地址，展示时由 friendLinkOp 的 logos 现取；
+      // 历史快照里如果已经存过中心链接，顺手清空自愈。
+      const staleLogo = /^https?:/i.test(a.logo || '') && String(a.logo).indexOf('myqcloud.com') < 0
+      const merged = Object.assign({}, a, {
+        name: hit.name || a.name,
+        desc: hit.desc || '',
+        logo: staleLogo ? '' : a.logo,
+        stats: hit.stats || {},
+        lastReportAt: hit.lastReportAt || null,
+        missing: false,
+      })
+      if (JSON.stringify(merged) !== JSON.stringify(a)) changed = true
+      return merged
+    })
+  }
+
+  const added = await autoFill(ctx, cfg, next, display)
+  return { apps: next, changed: changed || added > 0, added }
+}
+
+/**
+ * 把中心里活跃的实例补到列表末尾。
+ *
+ * 「活跃」用中心的时间窗（days）而不是本地猜：中心只出 status=active 的记录，
+ * 时间窗再筛掉长期没上报的，补进来的都是还在跑的猫谱。
+ * 本机自己的 appid 不补——要不要显示自己由「在友链里显示自己」单独控制，
+ * 而且自动加进来容易被误当成「友链被篡改」。
+ */
+async function autoFill(ctx, cfg, apps, display) {
+  const d = display || {}
+  if (!d.autoFill) return 0
+  if (apps.length >= MAX_APPS) return 0
 
   const res = await ctx.httpclient.request(cfg.url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    data: { action: 'apps', data: JSON.stringify({ ids }) },
+    data: {
+      action: 'apps',
+      data: JSON.stringify({ days: AUTO_FILL_DAYS, limit: AUTO_FILL_LIMIT }),
+    },
     dataType: 'json',
     timeout: 15000,
   })
   const list = (res.data && res.data.data && res.data.data.apps) || []
-  const map = new Map(list.map((item) => [item.appid, item]))
 
-  let changed = false
-  const next = apps.map((a) => {
-    if (!a || !a.appid || a.source === 'manual') return a
-    const hit = map.get(String(a.appid))
-    if (!hit) {
-      if (a.missing) return a
-      changed = true
-      return Object.assign({}, a, { missing: true })
-    }
-    // logo 不能存中心给的临时签名链接（10 分钟就过期，存下来就是永久裂图）。
-    // 这里保留本机已有的稳定地址，展示时由 friendLinkOp 的 logos 现取；
-    // 历史快照里如果已经存过中心链接，顺手清空自愈。
-    const staleLogo = /^https?:/i.test(a.logo || '') && String(a.logo).indexOf('myqcloud.com') < 0
-    const merged = Object.assign({}, a, {
-      name: hit.name || a.name,
-      desc: hit.desc || '',
-      logo: staleLogo ? '' : a.logo,
-      stats: hit.stats || {},
-      lastReportAt: hit.lastReportAt || null,
+  const have = new Set(apps.filter((a) => a && a.appid).map((a) => String(a.appid)))
+  if (cfg.appid) have.add(String(cfg.appid))
+  const skip = new Set((Array.isArray(d.autoFillSkip) ? d.autoFillSkip : []).map(String))
+
+  let added = 0
+  for (const item of list) {
+    if (apps.length >= MAX_APPS) break
+    const appid = String(item.appid || '')
+    if (!appid || have.has(appid) || skip.has(appid)) continue
+    have.add(appid)
+    apps.push({
+      appid,
+      name: String(item.name || appid).slice(0, 20),
+      desc: String(item.desc || '').slice(0, 60),
+      // 中心给的是临时签名链接，存下来会过期；展示时由 logos 接口现取
+      logo: '',
+      stats: item.stats || {},
+      lastReportAt: item.lastReportAt || null,
+      source: 'hub',
       missing: false,
+      addedAt: new Date().toISOString(),
     })
-    if (JSON.stringify(merged) !== JSON.stringify(a)) changed = true
-    return merged
-  })
-  return { apps: next, changed }
+    added++
+  }
+  return added
 }
 
 module.exports = async (ctx, functionVersion) => {
@@ -328,7 +374,7 @@ module.exports = async (ctx, functionVersion) => {
   // 同步友链快照（上报失败也照做：本地展示不该被中心故障牵连）
   let syncInfo = { apps: settings.apps, changed: false }
   try {
-    syncInfo = await syncFriendApps(ctx, cfg, settings.apps)
+    syncInfo = await syncFriendApps(ctx, cfg, settings.apps, settings.display)
   } catch (e) {
     syncInfo.error = String(e && e.message)
   }
@@ -353,6 +399,7 @@ module.exports = async (ctx, functionVersion) => {
     intervalMin,
     lastReportAt: new Date(),
     syncedCount: syncInfo.apps ? syncInfo.apps.length : 0,
+    autoFilled: syncInfo.added || 0,
   })
 
   await db.collection('setting').findOneAndUpdate(
@@ -366,5 +413,6 @@ module.exports = async (ctx, functionVersion) => {
     status,
     stats,
     synced: syncInfo.apps ? syncInfo.apps.length : 0,
+    added: syncInfo.added || 0,
   }
 }
