@@ -159,7 +159,8 @@ function reasonOf(cat, scored, ctx) {
   }
   switch (best.key) {
     case "fresh": {
-      const d = Math.max(0, Math.round(scored.dFresh || 0));
+      // 按整天向下取，与动态里的「x 天前」（formatShortDate）同一口径
+      const d = Math.max(0, Math.floor(scored.dFresh || 0));
       return { icon: "icon-camera", text: d <= 0 ? "今天" : `${d} 天前` };
     }
     case "newCat": {

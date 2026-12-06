@@ -9,7 +9,7 @@
     <view class="rec-reason"><text wx:if="{{item.reasonIcon}}" class="iconfont {{item.reasonIcon}}"></text><text class="rec-reason-text">{{item.reasonText}}</text></view>
     <view class="form-button compact rec-btn {{item.followed ? 'done' : 'primary'}}"
       catchtap="followFromRecommend" data-catid="{{item._id}}" data-index="{{index}}"
-      aria-role="button" aria-label="{{item.followed ? '已关注' + item.name : '关注' + item.name}}">
+      aria-role="button" aria-label="{{item.followed ? '已关注' + item.name + '，点按取消关注' : '关注' + item.name}}">
       <text wx:if="{{!item.followed}}" class="iconfont icon-heart"></text>{{item.followed ? '已关注' : '关注'}}
     </view>
   </view>
@@ -36,7 +36,7 @@
   </scroll-view>
 
   <!-- 推荐关注（已关注 1 到 recommendThreshold-1 只）：头像栏下面一条横滑，不被动态挤到底部 -->
-  <view class="rec-strip" wx:if="{{followCats.length > 0 && recommendCats.length > 0 && !currentCatId}}">
+  <view class="rec-strip" wx:if="{{!recommendCold && followCats.length > 0 && recommendCats.length > 0 && !currentCatId}}">
     <view class="rec-head">
       <view class="rec-title">可能也想关注</view>
       <view class="rec-shuffle" bindtap="shuffleRecommend" hover-class="rec-shuffle-hover" aria-role="button" aria-label="换一批"><text class="iconfont icon-refresh"></text></view>
@@ -128,9 +128,10 @@
   </view><!-- 留言 -->
   </block>
 
-  <!-- 推荐关注（还没关注任何猫）：整块两列放在页面主体位置。首次进入、推荐还没算出来时先给占位，避免空屏 -->
+  <!-- 推荐关注（还没关注任何猫）：整块两列放在页面主体位置。首次进入、推荐还没算出来时先给占位，避免空屏。
+       recommendCold 在算推荐时定下来，在这里关注了第一只也不换成横滑条，免得整块跳走 -->
   <view class="rec-loading" wx:if="{{recommendLoading && recommendCats.length === 0 && !followCats.length}}">正在挑几只猫猫…</view>
-  <view class="rec-section" wx:if="{{!followCats.length && recommendCats.length > 0}}">
+  <view class="rec-section" wx:if="{{recommendCold && recommendCats.length > 0 && !currentCatId}}">
     <view class="rec-head">
       <view class="rec-title">先认识几只猫吧</view>
       <view class="rec-shuffle" bindtap="shuffleRecommend" hover-class="rec-shuffle-hover" aria-role="button" aria-label="换一批"><text class="iconfont icon-refresh"></text></view>

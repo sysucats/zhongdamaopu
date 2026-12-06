@@ -66,6 +66,7 @@ Page({
     currentCatId: null,
     recommendCats: [],
     recommendLoading: false,
+    recommendCold: false,
   },
 
   /**
@@ -347,8 +348,9 @@ Page({
         rotate: !!options.rotate,
         force: !!options.force,
       });
-      // 换一批时保留已点过「关注」的卡片状态没有意义，直接整批替换
-      this.setData({ recommendCats: cats });
+      // 换一批时保留已点过「关注」的卡片状态没有意义，直接整批替换。
+      // 版式（两列整块 / 横滑条）也在这里定下，之后在卡片上关注、取关都不切版式
+      this.setData({ recommendCats: cats, recommendCold: !(followCats && followCats.length) });
       return cats;
     } catch (err) {
       console.error('加载推荐猫猫失败:', err);
@@ -368,7 +370,9 @@ Page({
     this.loadRecommend({ rotate: true });
   },
 
-  // 在推荐卡片上直接关注
+  // 推荐卡片上关注 / 再点一次取消关注。
+  // 只在原地切换按钮状态、刷新顶部头像栏，不清空重拉动态流（清空会整页闪白、滚动位置跳回）；
+  // 新关注猫的动态在下拉刷新或下次进入时并进来，和长按头像取关的处理一致。
   async followFromRecommend(e) {
     const { catid, index } = e.currentTarget.dataset;
     if (!catid || this.jsData.followingFromRecommend) {
@@ -376,10 +380,12 @@ Page({
     }
 
     const { followCats = [] } = this.data;
-    if (followCats.indexOf(catid) >= 0) {
+    const card = this.data.recommendCats[index];
+    if (!card || card._id !== catid) {
       return;
     }
-    if (followCats.length >= maxFollowCats) {
+    const unfollow = !!card.followed;
+    if (!unfollow && followCats.length >= maxFollowCats) {
       wx.showModal({
         title: '关注已满',
         content: `最多关注 ${maxFollowCats} 只猫猫，请到关于页-个人中心管理已关注的猫猫。`,
@@ -388,42 +394,45 @@ Page({
     }
 
     this.jsData.followingFromRecommend = true;
-    wx.showLoading({ title: '关注中...', mask: true });
+    const key = `recommendCats[${index}].followed`;
+    // 先切按钮，失败再切回来，点下去立刻有反馈
+    this.setData({ [key]: !unfollow });
 
     try {
       const res = await api.updateFollowCats({
-        updateCmd: "add",
+        updateCmd: unfollow ? "del" : "add",
         catId: catid,
       });
-      wx.hideLoading();
-
       if (!res) {
-        wx.showToast({ title: '关注失败，稍后再试', icon: 'none' });
-        return;
+        throw new Error('updateFollowCats 返回空');
       }
 
-      // 卡片就地变成「已关注」，不整批重排，避免视觉跳动
       this.setData({
-        [`recommendCats[${index}].followed`]: true,
-        followCats: followCats.concat(catid),
+        followCats: unfollow
+          ? followCats.filter(id => id !== catid)
+          : followCats.concat(catid),
       });
+      wx.showToast({ title: unfollow ? '已取消关注' : '关注成功', icon: 'success' });
 
-      wx.showToast({ title: '关注成功', icon: 'success' });
+      if (!unfollow) {
+        // 成就：关注猫猫
+        refreshAchievements();
+      }
 
-      // 成就：关注猫猫
-      refreshAchievements();
-
-      // 重新算顶部关注栏（含新猫头像），再拉一次动态
+      // 顶部头像栏跟着增减
       await this.loadFollowCatsDetail();
-      this.setData({ feed: [], loadnomore: false }, () => {
-        this.resetFeedData();
-      });
+      // 原本一只没关注时动态流是空的，重拉不会闪；已有动态时不动它
+      if (this.data.recommendCold) {
+        this.setData({ feed: [], loadnomore: false }, () => {
+          this.resetFeedData();
+        });
+      }
 
       // 关注数到了阈值也先不收起推荐区：卡片留着「已关注」，下次进入或刷新时再隐藏，避免下面的动态整体跳动
     } catch (err) {
-      wx.hideLoading();
       console.error('推荐关注失败:', err);
-      wx.showToast({ title: '关注失败，稍后再试', icon: 'none' });
+      this.setData({ [key]: unfollow });
+      wx.showToast({ title: unfollow ? '取消失败，稍后再试' : '关注失败，稍后再试', icon: 'none' });
     } finally {
       this.jsData.followingFromRecommend = false;
     }
