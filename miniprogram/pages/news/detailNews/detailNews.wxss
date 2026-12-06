@@ -1,3 +1,4 @@
+@import "/pages/public/wxss/tag.wxss";
 @import "/pages/public/wxss/button.wxss";
 @import "/pages/public/wxss/card.wxss";
 
@@ -38,36 +39,10 @@ page,
   margin-right: var(--space-sm);
 }
 
-.news.meta-class {
-  flex-shrink: 0;
-  color: var(--color-primary-text);
-  font-weight: 500;
-}
 
-.news.byline {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  font-size: var(--font-size-caption);
-  line-height: 1.6;
-  color: var(--color-gray-dark);
-  white-space: nowrap;
-}
 
-.news.dot {
-  margin: 0 8rpx;
-}
 
-.news.dot,
-.news.date {
-  flex-shrink: 0;
-}
 
-.news.user {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .news.content {
   margin-bottom: var(--space-md);

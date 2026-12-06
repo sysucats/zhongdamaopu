@@ -1,3 +1,4 @@
+@import "/pages/public/wxss/tag.wxss";
 @import "/pages/public/wxss/card.wxss";
 page {
   box-sizing: border-box;
@@ -30,33 +31,14 @@ page {
   -webkit-line-clamp: 2;
 }
 
-/* 分类 · 时间：标题的附属信息，紧跟标题 */
-.news.meta {
-  display: flex;
-  align-items: center;
-  margin-top: 4rpx;
-  font-size: var(--font-size-caption);
-  line-height: 1.6;
-  color: var(--color-gray-dark);
-  white-space: nowrap;
-}
-.news.meta-class {
-  color: var(--color-primary-text);
-  font-weight: 500;
-}
-.news.meta-dot {
-  flex-shrink: 0;
-  margin: 0 8rpx;
-}
-.news.meta-class,
-.news.meta-date {
-  flex-shrink: 0;
+/* 元信息行（公共 .meta-line）紧跟标题 */
+.news-meta {
+  margin-top: var(--space-xxs);
 }
 /* 猫名过长时先省略猫名 */
-.news.meta-cats {
+.news-meta-cats {
   display: flex;
   min-width: 0;
-  flex-shrink: 1;
 }
 
 .news.content {

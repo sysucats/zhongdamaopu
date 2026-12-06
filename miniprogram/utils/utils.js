@@ -104,7 +104,7 @@ function formatDate(date, fmt) {
   return fmt;
 }
 
-// 列表、弹窗用的短时间：刚刚 / N 分钟前 / N 小时前 / N 天前（一周内）/ M月d日（今年）/ yyyy年M月d日
+// 相对时间（猫抓板、首页公告弹窗、关注动态、猫谱「新照片」共用）：刚刚 / N 分钟前 / N 小时前 / N 天前（一周内）/ M月d日（今年）/ yyyy年M月d日
 function formatShortDate(date, now = new Date()) {
   const d = new Date(date);
   if (isNaN(d.getTime())) return "";

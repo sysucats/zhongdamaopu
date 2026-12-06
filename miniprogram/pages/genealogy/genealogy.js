@@ -517,7 +517,7 @@ Page({
         const modified_date = new Date(d.mphoto);
         const delta_days = (today - modified_date) / (1000 * 3600 * 24);
         d.mphoto_new = delta_days < 7;
-        d.mphoto_ago = delta_days < 1 ? '今天' : delta_days < 2 ? '昨天' : `${Math.floor(delta_days)} 天前`;
+        d.mphoto_ago = formatShortDate(modified_date, today);
         
         const visit_date = getVisitedDate(d._id);
         if (visit_date >= modified_date) {

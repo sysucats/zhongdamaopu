@@ -48,6 +48,30 @@ button.chip[disabled],
   white-space: nowrap;
 }
 
+/* 元信息行：「分类 · 发布人 · 时间」这类一行小字，只显示不可点。
+   .meta-accent 强调项（如分类）；.meta-dot 分隔点；.meta-shrink 空间不够时先省略的项（如发布人）。 */
+.meta-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--color-gray-dark);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.meta-accent {
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+.meta-dot {
+  margin: 0 var(--space-xs);
+}
+.meta-shrink {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 色调底色统一走 --status-bg，拼接段也取这一份。 */
 .status-pending { --status-bg: var(--color-status-pending-bg); background: var(--status-bg); color: var(--color-status-pending-text); }
 .status-reviewing { --status-bg: var(--color-status-reviewing-bg); background: var(--status-bg); color: var(--color-status-reviewing-text); }

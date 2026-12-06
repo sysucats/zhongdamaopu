@@ -11,15 +11,15 @@
           <cat-chip cats="{{cats}}" link="{{false}}" />
         </view>
       </view>
-      <view class="wx-modal-byline" wx:if="{{cats.length == 1 || newsClass || user || time}}">
+      <view class="meta-line wx-modal-byline" wx:if="{{cats.length == 1 || newsClass || user || time}}">
         <view class="wx-modal-cat inline" wx:if="{{cats.length == 1}}" catchtap="_catTap" hover-class="wx-modal-cat-hover">
           <cat-chip cats="{{cats}}" link="{{false}}" />
         </view>
-        <text wx:if="{{newsClass}}" class="wx-modal-class">{{ newsClass }}</text>
-        <text wx:if="{{newsClass && (user || time)}}" class="wx-modal-dot">·</text>
-        <text wx:if="{{user}}" class="wx-modal-user">{{ user }}</text>
-        <text wx:if="{{user && time}}" class="wx-modal-dot">·</text>
-        <text wx:if="{{time}}" class="wx-modal-time">{{ time }}</text>
+        <text wx:if="{{newsClass}}" class="meta-accent">{{ newsClass }}</text>
+        <text wx:if="{{newsClass && (user || time)}}" class="meta-dot">·</text>
+        <text wx:if="{{user}}" class="meta-shrink">{{ user }}</text>
+        <text wx:if="{{user && time}}" class="meta-dot">·</text>
+        <text wx:if="{{time}}">{{ time }}</text>
       </view>
     </view>
   </view>

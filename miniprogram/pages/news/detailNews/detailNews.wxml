@@ -14,12 +14,12 @@
             <view class="news row-container" wx:if="{{cats.length > 1}}">
                 <cat-chip wx:for="{{cats}}" wx:key="_id" cat="{{item}}" />
             </view>
-            <view class="news byline">
+            <view class="meta-line">
                 <view class="news cat-inline" wx:if="{{cats.length == 1}}"><cat-chip cat="{{cats[0]}}" /></view>
-                <text wx:if="{{news.class}}" class="news meta-class">{{news.class}}</text>
-                <text wx:if="{{news.class}}" class="news dot">·</text>
-                <block wx:if="{{news.userNicknameLastModify || news.userNickname}}"><text class="news user">{{news.userNicknameLastModify || news.userNickname}}</text><text class="news dot">·</text></block>
-                <text class="news date">{{news.ddate}}</text>
+                <text wx:if="{{news.class}}" class="meta-accent">{{news.class}}</text>
+                <text wx:if="{{news.class}}" class="meta-dot">·</text>
+                <block wx:if="{{news.userNicknameLastModify || news.userNickname}}"><text class="meta-shrink">{{news.userNicknameLastModify || news.userNickname}}</text><text class="meta-dot">·</text></block>
+                <text>{{news.ddate}}</text>
             </view>
         </view>
 

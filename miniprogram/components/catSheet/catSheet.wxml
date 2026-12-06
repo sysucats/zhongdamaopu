@@ -2,9 +2,9 @@
 <view catchtap="noop">
   <popup show="{{show}}" position="bottom" max-height="60vh" bind:close="close">
     <popup-header slot="header" title="{{title}}" close-position="none" />
-    <view class="cat-sheet-row" hover-class="cat-sheet-row-hover" wx:for="{{cats}}" wx:key="_id" data-id="{{item._id}}" bindtap="open" aria-role="link" aria-label="{{item.name}}的主页">
-      <image wx:if="{{item.avatar}}" class="cat-sheet-avatar" mode="aspectFill" src="{{item.avatar}}" />
-      <view wx:else class="cat-sheet-avatar cat-sheet-initial">{{item.initial}}</view>
+    <view class="cat-sheet-row press-row" hover-class="press-row-hover" wx:for="{{cats}}" wx:key="_id" data-id="{{item._id}}" bindtap="open" aria-role="link" aria-label="{{item.name}}的主页">
+      <image wx:if="{{item.avatar}}" class="cat-sheet-avatar cat-sheet-photo" mode="aspectFill" src="{{item.avatar}}" />
+      <view wx:else class="cat-sheet-avatar cat-avatar-initial cat-sheet-initial">{{item.initial}}</view>
       <text class="cat-sheet-name">{{item.name}}</text>
       <text class="iconfont icon-chevron-right cat-sheet-arrow"></text>
     </view>

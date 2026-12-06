@@ -39,7 +39,7 @@
   border-radius: var(--radius-md);
   background: var(--color-gray-light);
   color: var(--color-text-muted);
-  font-size: 27rpx;
+  font-size: var(--font-size-body);
 }
 
 .iconfont.news-cat-add-icon {
@@ -52,8 +52,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16rpx;
-  padding: 16rpx;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
   border-radius: var(--radius-md);
   background: var(--color-gray-light);
 }
@@ -61,14 +61,14 @@
 .news-cat-more {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: var(--space-xs);
   box-sizing: border-box;
   height: 72rpx;
-  padding: 0 24rpx;
+  padding: 0 var(--space-md);
   border: 2rpx dashed var(--color-gray);
   border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-  font-size: 26rpx;
+  font-size: var(--font-size-chip);
 }
 
 .news-cat-hover {

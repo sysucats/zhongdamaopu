@@ -2,8 +2,8 @@
 <template name="chip-body">
   <view class="cat-chip-avatars">
     <block wx:for="{{stack}}" wx:key="_id">
-      <image wx:if="{{item.avatar}}" class="cat-chip-avatar" mode="aspectFill" src="{{item.avatar}}" />
-      <view wx:else class="cat-chip-avatar cat-chip-initial">{{item.initial}}</view>
+      <image wx:if="{{item.avatar}}" class="cat-chip-avatar cat-chip-photo" mode="aspectFill" src="{{item.avatar}}" />
+      <view wx:else class="cat-chip-avatar cat-avatar-initial cat-chip-initial">{{item.initial}}</view>
     </block>
   </view>
   <text class="cat-chip-name">{{label}}</text>

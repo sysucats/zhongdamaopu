@@ -1,17 +1,11 @@
 @import "/pages/public/wxss/iconfont.wxss";
+@import "/pages/public/wxss/cat-list.wxss";
 
-/* 按下时灰底比内容大一圈，用负外边距抵回去，头像仍和标题对齐 */
+/* 按下效果见公共 .press-row */
 .cat-sheet-row {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  margin: 0 calc(-1 * var(--space-sm));
-  padding: 16rpx var(--space-sm);
-  border-radius: var(--radius-lg);
-}
-
-.cat-sheet-row-hover {
-  background: var(--color-gray-light);
 }
 
 .cat-sheet-avatar {
@@ -19,17 +13,14 @@
   height: 80rpx;
   flex-shrink: 0;
   border-radius: 50%;
+}
+.cat-sheet-photo {
   background: var(--color-gray-normal);
 }
 
+/* 没有照片时用名字首字（公共 .cat-avatar-initial），这里只给字号 */
 .cat-sheet-initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-primary);
-  color: var(--color-text-onPrimary);
-  font-size: 34rpx;
-  font-weight: 600;
+  font-size: var(--font-size-page);
 }
 
 .cat-sheet-name {
@@ -37,7 +28,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--color-black-light);
-  font-size: 30rpx;
+  font-size: var(--font-size-section);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -45,5 +36,5 @@
 .iconfont.cat-sheet-arrow {
   flex-shrink: 0;
   color: var(--color-gray-max);
-  font-size: 28rpx;
+  font-size: var(--font-size-body);
 }

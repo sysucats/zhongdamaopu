@@ -1,3 +1,4 @@
+@import "/pages/public/wxss/tag.wxss";
 /* components/newsModal/newsModal.wxss */
 .wx-modal-catlogo {
     position: absolute;
@@ -21,15 +22,10 @@
   margin: calc(-1 * var(--space-sm)) 0 var(--space-sm);
 }
 
+/* 署名行用公共 .meta-line，这里只管居中 */
 .wx-modal-byline {
-  display: flex;
-  align-items: center;
   justify-content: center;
   max-width: 100%;
-  min-width: 0;
-  font-size: var(--font-size-caption);
-  color: var(--color-gray-dark);
-  white-space: nowrap;
 }
 
 .wx-modal-row {
@@ -66,27 +62,9 @@
   width: 540rpx;
 }
 
-.wx-modal-class {
-  flex-shrink: 0;
-  color: var(--color-primary-text);
-  font-weight: 500;
-}
 
-.wx-modal-dot,
-.wx-modal-time {
-  flex-shrink: 0;
-}
 
-.wx-modal-dot {
-  flex-shrink: 0;
-  margin: 0 8rpx;
-}
 
-.wx-modal-user {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .wx-modal-footer {
   /* 对话框式底栏铺满弹窗宽度并贴住底边：抵消底栏区域统一给出的留白 */
