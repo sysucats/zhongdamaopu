@@ -161,13 +161,6 @@
           "pathName": "pages/manage/checkFeedbacks/checkFeedbacks",
           "query": "",
           "scene": null
-        },
-        {
-          "name": ">>>部署指引<<<",
-          "pathName": "pages/debug/deployTip/deployTip",
-          "query": "",
-          "launchMode": "default",
-          "scene": null
         }
       ]
     }

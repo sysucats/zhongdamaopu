@@ -170,22 +170,11 @@ Page({
     // 菜单栏是否显示的条件
     showCond: {
       tools: true,
-      dev: false,
       manager: false,
     },
     // 菜单列表
     menuList: [
       {
-        title: "开发者工具（手机端不显示）",
-        show: "dev",
-        items: [
-          {
-            name: "部署指引",
-            path: "/pages/debug/deployTip/deployTip",
-            icon: "icon-bulb"
-          }
-        ],
-      }, {
         title: "管理审核",
         type: "管理后台",
         show: "manager",
@@ -301,12 +290,6 @@ Page({
   },
 
   onLoad: async function (options) {
-    // 开发模式
-    const sysInfo = wx.getSystemInfoSync();
-    this.setData({
-      "showCond.dev": sysInfo.platform === "devtools"
-    });
-
     const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
 
     const { apps } = buildFriendApps(friendLinkRes, selfAppid());

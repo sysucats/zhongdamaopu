@@ -42,8 +42,7 @@
     {
       "root": "pages/debug",
       "pages": [
-        "debug",
-        "deployTip/deployTip"
+        "debug"
       ]
     },
     {
