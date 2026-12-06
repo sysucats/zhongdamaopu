@@ -20,22 +20,17 @@
 <view wx:if="{{newsList_show.length === 0}}">
   <image class="emptyImg" src='/pages/public/images/system/nomore.png'></image>
 </view>
+<!-- 左：标题 → 分类 · 时间 → 摘要 → 关联猫；右：封面，顶部对齐。卡片高度随文字走 -->
 <view wx:for='{{newsList_show}}' wx:key="_id" class='content-card news-box' bindtap='clickNews' data-news_id='{{item._id}}'>
   <view class='news infoBox'>
-    <view class="news-cat-row" wx:if="{{item.cat}}"><cat-chip cat="{{item.cat}}" /></view>
     <view class='news title'>{{item.title}}</view>
-    <view class="news content-wrapper">
-      <!-- 兼容flex-grow和多行省略 -->
-      <view class="news content">{{item.mainContent}}</view>
+    <!-- 元信息一行：关联猫 · 分类 · 时间。猫只展示不可点，整张卡片点进详情再看；分类只在「全部」页签显示 -->
+    <view class="news meta">
+      <block wx:if="{{item.cats.length}}"><view class="news meta-cats"><cat-chip cats="{{item.cats}}" link="{{false}}" variant="inline" /></view><text class="news meta-dot">·</text></block>
+      <block wx:if="{{showClassTag && item.class}}"><text class="news meta-class">{{item.class}}</text><text class="news meta-dot">·</text></block><text class="news meta-date">{{item.sdate}}</text>
     </view>
-    <view class="news row-container">
-      <view wx:if="{{item.class}}" class='news tag'>{{item.class}}</view>
-      <view class='news user'>{{item.userNicknameLastModify?item.userNicknameLastModify:item.userNickname}} </view>
-      <view class='news time'>{{item.ddate}}</view>
-
-    </view>
+    <view class="news content" wx:if="{{item.mainContent}}">{{item.mainContent}}</view>
   </view>
-
   <image mode='aspectFill' class='cover-image' wx:if='{{item.coverPath}}' src='{{item.coverPath}}'></image>
 </view>
 

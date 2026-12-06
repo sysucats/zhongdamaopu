@@ -1,4 +1,3 @@
-@import "/pages/public/wxss/tag.wxss";
 @import "/pages/public/wxss/card.wxss";
 page {
   box-sizing: border-box;
@@ -9,16 +8,14 @@ page {
 
 .news-box {
   display: flex;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: var(--space-lg);
   overflow: hidden;
 }
 
-.news.infoBox{
+.news.infoBox {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
   flex: 1;
   min-width: 0;
 }
@@ -26,64 +23,52 @@ page {
 .news.title {
   font-size: var(--font-size-section);
   font-weight: 600;
-  margin-bottom: var(--space-xs);
-}
-
-/* 关联猫猫 */
-.news-cat-row {
-  display: flex;
-  margin-bottom: var(--space-xs);
-}
-
-.news .row-container{
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-xs);
-
-}
-.news.tag {
-  margin: 0;
-}
-
-.news.user {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--font-size-caption);
-  color: var(--color-gray-dark);
-
-  white-space: nowrap;  
-  text-overflow:ellipsis; 
-  overflow:hidden;
-}
-.news.time {
-  min-width: 0;
-  font-size: var(--font-size-caption);
-  color: var(--color-gray-dark);
-  flex: 0 1 auto;
-  text-align: right;
-  white-space: nowrap;  
-  text-overflow:ellipsis; 
-  overflow: hidden;
-}
-
-.news.content-wrapper{
-
-  flex-grow: 1;
-}
-.news.content {
-  font-size: var(--font-size-body);
-  font-weight: 400;
-  /* letter-spacing:0.005rpx; */
-
-  margin-bottom: var(--space-sm);
+  line-height: 1.4;
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
 
+/* 分类 · 时间：标题的附属信息，紧跟标题 */
+.news.meta {
+  display: flex;
+  align-items: center;
+  margin-top: 4rpx;
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+  color: var(--color-gray-dark);
+  white-space: nowrap;
+}
+.news.meta-class {
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+.news.meta-dot {
+  flex-shrink: 0;
+  margin: 0 8rpx;
+}
+.news.meta-class,
+.news.meta-date {
+  flex-shrink: 0;
+}
+/* 猫名过长时先省略猫名 */
+.news.meta-cats {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.news.content {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  line-height: 1.5;
   color: var(--color-gray-max);
-
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .loading image {
@@ -95,8 +80,8 @@ page {
 }
 
 .cover-image {
-  width: 200rpx;
-  height: 200rpx;
+  width: 160rpx;
+  height: 160rpx;
 
   border-radius: var(--radius-md);
 

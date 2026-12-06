@@ -239,6 +239,21 @@ function toCatBrief(cat, avatar) {
   };
 }
 
+// 一条公告最多关联几只猫
+const MAX_NEWS_CATS = 9;
+
+// 公告等记录关联的猫：新数据存 cat_ids 数组，老数据只有单个 cat_id。
+// 新版本写库时 cat_id 总等于 cat_ids[0]；两者对不上说明被老版本小程序改过（它只改 cat_id），以 cat_id 为准
+function catIdsOf(item) {
+  if (!item) {
+    return [];
+  }
+  if (Array.isArray(item.cat_ids) && item.cat_ids.length && item.cat_ids[0] === item.cat_id) {
+    return item.cat_ids.filter(Boolean);
+  }
+  return item.cat_id ? [item.cat_id] : [];
+}
+
 // 批量取猫的精简信息，返回 { [cat_id]: brief }，猫已删除的不在结果里。
 // 关联猫只是附加信息，读取失败时返回空对象，调用方照常显示
 async function getCatBrief(ids) {
@@ -270,5 +285,7 @@ export {
   getCatItemMulti,
   getCatBrief,
   toCatBrief,
+  catIdsOf,
+  MAX_NEWS_CATS,
   signPhotoUrls
 }

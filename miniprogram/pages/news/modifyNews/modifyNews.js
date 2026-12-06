@@ -4,7 +4,7 @@ import {
 } from "../../../utils/user";
 import api from "../../../utils/cloudApi";
 import { signCosUrl } from "../../../utils/common";
-import { getCatBrief, toCatBrief } from "../../../utils/cat";
+import { getCatBrief, toCatBrief, catIdsOf, MAX_NEWS_CATS } from "../../../utils/cat";
 const app = getApp();
 Page({
 
@@ -25,8 +25,9 @@ Page({
     maxlength: 800,
     photos_path: [],
     // 关联猫猫（选填）
-    cat_id: "",
-    cat: null,
+    cat_ids: [],
+    cats: [],
+    maxCats: MAX_NEWS_CATS,
     showCatPicker: false,
     buttons: [{
       id: 0,
@@ -119,13 +120,15 @@ Page({
       modalButtons: modalButtons,
     })
 
-    await that.loadCatInfo(result.cat_id);
+    await that.loadCatInfo(result);
   },
 
-  // 读取已有公告关联的猫猫；猫已删除或不存在时静默取消关联
-  async loadCatInfo(cat_id) {
-    const cat = (cat_id && (await getCatBrief(cat_id))[cat_id]) || null;
-    this.setData({ cat_id: cat ? cat._id : "", cat });
+  // 读取已有公告关联的猫猫（兼容只有 cat_id 的老公告）；已删除的猫静默去掉
+  async loadCatInfo(news) {
+    const ids = catIdsOf(news);
+    const briefs = ids.length ? await getCatBrief(ids) : {};
+    const cats = ids.map(id => briefs[id]).filter(Boolean);
+    this.setData({ cats, cat_ids: cats.map(c => c._id) });
   },
 
   openCatPicker() {
@@ -136,24 +139,30 @@ Page({
     this.setData({ showCatPicker: false });
   },
 
+  // 选一只就追加一只（已选的在列表里标「已添加」），满了不再追加
   onCatSelected(e) {
     const cat = e.detail || {};
-    if (!cat._id) {
-      return;
-    }
-    this.setData({
-      cat_id: cat._id,
-      cat: toCatBrief(cat, cat.avatar),
-      showCatPicker: false,
-    });
     const picker = this.selectComponent("#newsCatPicker");
     if (picker) {
       picker.hide();
     }
+    this.setData({ showCatPicker: false });
+    const brief = toCatBrief(cat, cat.avatar);
+    if (!brief || this.data.cat_ids.includes(brief._id) || this.data.cat_ids.length >= MAX_NEWS_CATS) {
+      return;
+    }
+    this.setData({
+      cat_ids: this.data.cat_ids.concat(brief._id),
+      cats: this.data.cats.concat(brief),
+    });
   },
 
-  clearCat() {
-    this.setData({ cat_id: "", cat: null });
+  removeCat(e) {
+    const id = e.detail.id;
+    this.setData({
+      cat_ids: this.data.cat_ids.filter(x => x !== id),
+      cats: this.data.cats.filter(c => c._id !== id),
+    });
   },
 
   previewImg: function (event) {
@@ -250,7 +259,9 @@ Page({
       mainContent: submitData.mainContent,
       class: classBelongto,
       setNewsModal: setNewsModal,
-      cat_id: this.data.cat_id || "",
+      // 新数据存 cat_ids；cat_id 留第一只，旧版本小程序也能显示
+      cat_ids: this.data.cat_ids,
+      cat_id: this.data.cat_ids[0] || "",
     }
 
     const resModal = await wx.showModal({
@@ -275,6 +286,8 @@ Page({
       icon: 'success',
       duration: 1000
     })
+    // 让下层的详情页、列表页回来时重新拉取
+    getCurrentPages().forEach(p => { p._newsDirty = true; });
     setTimeout(wx.navigateBack, 1000)
   },
 })

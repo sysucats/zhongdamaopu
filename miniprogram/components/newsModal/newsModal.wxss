@@ -1,4 +1,3 @@
-@import "/pages/public/wxss/tag.wxss";
 /* components/newsModal/newsModal.wxss */
 .wx-modal-catlogo {
     position: absolute;
@@ -13,11 +12,31 @@
   padding: 15rpx 0;
 }
 
+/* 标题区自带较高的上下留白，元信息往上收一点，贴近标题；多猫行与署名行间距 8rpx */
+.wx-modal-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: calc(-1 * var(--space-sm)) 0 var(--space-sm);
+}
+
+.wx-modal-byline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--font-size-caption);
+  color: var(--color-gray-dark);
+  white-space: nowrap;
+}
+
 .wx-modal-row {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  margin-bottom: 8rpx;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .wx-modal-content {
@@ -48,26 +67,25 @@
 }
 
 .wx-modal-class {
-  margin: 0 12rpx 0 0;
+  flex-shrink: 0;
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+.wx-modal-dot,
+.wx-modal-time {
+  flex-shrink: 0;
+}
+
+.wx-modal-dot {
+  flex-shrink: 0;
+  margin: 0 8rpx;
 }
 
 .wx-modal-user {
-  font-size: 26rpx;
-  color: var(--color-gray-dark);
-  margin-right: 20rpx;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-width: 0;
   overflow: hidden;
-}
-
-.wx-modal-time {
-  font-size: 26rpx;
-  color: var(--color-gray-dark);
-  flex-grow: 1;
-  text-align: right;
-  white-space: nowrap;
   text-overflow: ellipsis;
-  overflow: hidden;
 }
 
 .wx-modal-footer {
@@ -124,12 +142,18 @@
 }
 
 /* 关联猫猫 */
-/* 只包住标签本身，点右边空白不触发 */
+/* 只包住标签本身，名字过长时可收窄 */
 .wx-modal-cat {
-  display: inline-flex;
-  vertical-align: top;
-  max-width: 100%;
-  margin-bottom: 12rpx;
+  display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+/* 署名行里的单只猫：不被挤，空间不够时先省略发布人 */
+.wx-modal-cat.inline {
+  flex-shrink: 0;
+  max-width: 50%;
+  margin-right: var(--space-sm);
 }
 
 .wx-modal-cat-hover {

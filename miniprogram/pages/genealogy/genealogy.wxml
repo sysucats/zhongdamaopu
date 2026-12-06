@@ -236,14 +236,15 @@
       title="{{newsList[0].title || ''}}"
       content="{{newsList[0].mainContent || ''}}"
       newsClass="{{newsList[0].class || ''}}"
-      user="{{newsList[0].userNickname}}"
-      time="{{newsList[0].ddate || ''}}"
+      user="{{newsList[0].userNicknameLastModify || newsList[0].userNickname || ''}}"
+      time="{{newsList[0].sdate || ''}}"
       imagePath="{{ newsImage }}"
-      cat="{{newsList[0].cat || null}}"
+      cats="{{newsList[0].cats || []}}"
       bind:cancelEvent="_cancelEvent"  
       bind:confirmEvent="_confirmEvent"
       bind:catTap="_catTapEvent">
     </newsModal>
+    <cat-sheet show="{{newsCatSheet}}" cats="{{newsList[0].cats || []}}" bind:close="closeNewsCatSheet" />
 </view>
 
 </view>

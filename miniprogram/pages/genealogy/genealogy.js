@@ -3,11 +3,13 @@ import {
   regReplace,
   getDeltaHours,
   sleep,
-  getCurrentPath
+  getCurrentPath,
+  formatShortDate
 } from "../../utils/utils";
 import {
   getAvatar,
   getCatBrief,
+  catIdsOf,
   getVisitedDate
 } from "../../utils/cat";
 import {
@@ -58,6 +60,7 @@ Page({
     sort_key: 'default',
     sort_pick: 'default',
     sort_show: false,
+    newsCatSheet: false, // 公告关联多只猫时的底部列表
     sort_name: '默认排序',
     sorts: [
       { key: 'default', name: '默认排序', hint: '最近有照片的在前' },
@@ -1380,6 +1383,7 @@ Page({
       setNewsModal: true 
     }, { sort: { date: -1 } });
     
+    if (newsList.length) newsList[0].sdate = formatShortDate(newsList[0].date);
     this.setData({ newsList });
     if (!newsList.length) return;
     
@@ -1402,24 +1406,31 @@ Page({
 
   // 弹窗里的关联猫猫：名字和头像
   async loadNewsCat(news) {
-    if (!news || !news.cat_id) {
+    const ids = catIdsOf(news);
+    if (!ids.length) {
       return;
     }
-    const cat = (await getCatBrief(news.cat_id))[news.cat_id];
-    if (cat) {
-      this.setData({ 'newsList[0].cat': cat });
-    }
+    const briefs = await getCatBrief(ids);
+    this.setData({ 'newsList[0].cats': ids.map(id => briefs[id]).filter(Boolean) });
   },
 
   // 点击弹窗内猫猫头像：关闭弹窗并进入猫咪主页
+  // 点击弹窗内的关联猫：先关弹窗、记为已读；一只直接进主页，多只弹底部列表再选
   _catTapEvent() {
-    const news = this.data.newsList[0];
+    const cats = (this.data.newsList[0] && this.data.newsList[0].cats) || [];
     this.newsModal.hideNewsModal();
     this.setNewsVisited();
-    if (!news || !news.cat_id) return;
-    wx.navigateTo({
-      url: `/pages/genealogy/detailCat/detailCat?cat_id=${news.cat_id}`,
-    });
+    if (cats.length > 1) {
+      this.setData({ newsCatSheet: true });
+    } else if (cats.length === 1) {
+      wx.navigateTo({
+        url: `/pages/genealogy/detailCat/detailCat?cat_id=${cats[0]._id}`,
+      });
+    }
+  },
+
+  closeNewsCatSheet() {
+    this.setData({ newsCatSheet: false });
   },
 
   _cancelEvent() {

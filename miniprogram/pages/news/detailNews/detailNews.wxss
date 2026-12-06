@@ -1,4 +1,3 @@
-@import "/pages/public/wxss/tag.wxss";
 @import "/pages/public/wxss/button.wxss";
 @import "/pages/public/wxss/card.wxss";
 
@@ -16,34 +15,58 @@ page,
   overflow-wrap: anywhere;
 }
 
+/* 元信息块：多猫行与署名行间距 8rpx */
+.news.meta-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
 .news.row-container {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-xs);
-  margin-bottom: var(--space-md);
 }
 
-.news.tag {
-  margin: 0;
+/* 署名行里的单只猫：不被挤，空间不够时先省略发布人 */
+.news.cat-inline {
+  display: flex;
+  flex-shrink: 0;
+  max-width: 50%;
+  margin-right: var(--space-sm);
 }
 
-.news.user,
-.news.time {
+.news.meta-class {
+  flex-shrink: 0;
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+.news.byline {
+  display: flex;
+  align-items: center;
   min-width: 0;
   font-size: var(--font-size-caption);
   line-height: 1.6;
-  overflow-wrap: anywhere;
+  color: var(--color-gray-dark);
+  white-space: nowrap;
+}
+
+.news.dot {
+  margin: 0 8rpx;
+}
+
+.news.dot,
+.news.date {
+  flex-shrink: 0;
 }
 
 .news.user {
-  flex: 1;
-  color: var(--color-gray-max);
-}
-
-.news.time {
-  color: var(--color-gray-dark);
-  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .news.content {
@@ -112,8 +135,3 @@ page,
   text-align: center;
 }
 
-/* 关联猫猫 */
-.news-cat-row {
-  display: flex;
-  margin-bottom: var(--space-md);
-}

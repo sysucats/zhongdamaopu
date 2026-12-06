@@ -9,14 +9,19 @@
 
     <view class='news-box' wx:if='{{news != 0}}'>
         <view class='news title'><text user-select>{{news.title}}</text></view>
-        <view class="news row-container">
-            <view class='news tag' wx:if="{{news.class}}">{{news.class}}</view>
-            <view class='news user'>{{news.userNicknameLastModify?news.userNicknameLastModify:news.userNickname}} </view>
-            <view class='news time'>{{news.ddate}} </view>
+        <!-- 元信息：多只猫逐只平铺单独一行在上；一只猫放进署名行最前；署名行是「分类 · 发布人 · 时间」 -->
+        <view class="news meta-block">
+            <view class="news row-container" wx:if="{{cats.length > 1}}">
+                <cat-chip wx:for="{{cats}}" wx:key="_id" cat="{{item}}" />
+            </view>
+            <view class="news byline">
+                <view class="news cat-inline" wx:if="{{cats.length == 1}}"><cat-chip cat="{{cats[0]}}" /></view>
+                <text wx:if="{{news.class}}" class="news meta-class">{{news.class}}</text>
+                <text wx:if="{{news.class}}" class="news dot">·</text>
+                <block wx:if="{{news.userNicknameLastModify || news.userNickname}}"><text class="news user">{{news.userNicknameLastModify || news.userNickname}}</text><text class="news dot">·</text></block>
+                <text class="news date">{{news.ddate}}</text>
+            </view>
         </view>
-
-        <!-- 关联猫猫 -->
-        <view wx:if="{{cat}}" class="news-cat-row"><cat-chip cat="{{cat}}" /></view>
 
         <!-- 正文可长按选择复制 -->
         <view class='news content'><text user-select>{{news.mainContent}}</text></view>

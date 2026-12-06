@@ -48,10 +48,10 @@ Component({
         type : String ,
         value : ''
       },
-      // 关联猫猫（utils/cat.js 的 getCatBrief 结果）
-      cat :{
-        type : Object ,
-        value : null
+      // 关联猫猫（utils/cat.js 的 getCatBrief 结果数组）
+      cats :{
+        type : Array ,
+        value : []
       },
     },
 

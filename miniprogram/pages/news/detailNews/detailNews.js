@@ -9,7 +9,7 @@ import {
 } from "../../../utils/user";
 import api from "../../../utils/cloudApi";
 import { signCosUrl } from "../../../utils/common";
-import { getCatBrief } from "../../../utils/cat";
+import { getCatBrief, catIdsOf } from "../../../utils/cat";
 
 const app = getApp();
 Page({
@@ -26,7 +26,7 @@ Page({
     cover_path: "",
     showManager: false,
     // 关联猫猫
-    cat: null,
+    cats: [],
   },
 
   /**
@@ -43,6 +43,13 @@ Page({
       showManager: res
     })
 
+  },
+
+  // 从编辑页改完回来时刷新
+  onShow() {
+    if (!this._newsDirty) return;
+    this._newsDirty = false;
+    this.loadNews();
   },
 
   /**
@@ -103,9 +110,9 @@ Page({
     }
 
     var news = result;
-    news.ddate = formatDate(new Date(news.date), "yyyy年MM月dd日 hh:mm:ss");
+    news.ddate = formatDate(new Date(news.date), "yyyy-MM-dd hh:mm");
     if (news.dateLastModify) {
-      news.ddateLastModify = formatDate(new Date(news.dateLastModify), "yyyy年MM月dd日 hh:mm:ss");
+      news.ddateLastModify = formatDate(new Date(news.dateLastModify), "yyyy-MM-dd hh:mm");
     }
     // 签名 coverPath
     if (news.coverPath) {
@@ -121,13 +128,14 @@ Page({
       cover_path: news.coverPath,
     });
 
-    await that.loadCatInfo(news.cat_id);
+    await that.loadCatInfo(news);
   },
 
   // 关联猫猫：名字和头像
-  async loadCatInfo(cat_id) {
-    const briefs = cat_id ? await getCatBrief(cat_id) : {};
-    this.setData({ cat: briefs[cat_id] || null });
+  async loadCatInfo(news) {
+    const ids = catIdsOf(news);
+    const briefs = ids.length ? await getCatBrief(ids) : {};
+    this.setData({ cats: ids.map(id => briefs[id]).filter(Boolean) });
   },
 
   previewImg: function (event) {

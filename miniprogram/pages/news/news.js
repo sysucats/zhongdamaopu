@@ -1,10 +1,10 @@
 // miniprogram/pages/news/news.js
-import { sleep } from "../../utils/utils";
+import { sleep, formatShortDate } from "../../utils/utils";
 import { text as text_cfg, science_imgs } from "../../config";
 import { checkAuth } from "../../utils/user";
 import { showTab } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
-import { getCatBrief } from "../../utils/cat";
+import { getCatBrief, catIdsOf } from "../../utils/cat";
 const share_text = text_cfg.app_name + ' - ' + text_cfg.science.share_tip;
 
 const app = getApp();
@@ -15,6 +15,7 @@ Page({
     newsList: [],
     newsList_show: [],
     updateRequest: false,
+    showClassTag: true,
     auth: false,
     buttons: [{
       id: -1,
@@ -57,6 +58,9 @@ Page({
       }
     }
 
+    for (const item of result) {
+      item.sdate = formatShortDate(item.date);
+    }
     await this.attachCatInfo(result);
 
     this.setData({
@@ -71,6 +75,11 @@ Page({
   onShow: function () {
     // 切换自定义tab
     showTab(this);
+    // 新建或编辑公告后回来，重新拉取列表
+    if (this._newsDirty) {
+      this._newsDirty = false;
+      this.getData();
+    }
   },
 
   /**
@@ -144,10 +153,10 @@ Page({
     if (!Array.isArray(list) || !list.length) {
       return list;
     }
-    const briefs = await getCatBrief(list.map(item => item && item.cat_id));
+    const briefs = await getCatBrief([].concat(...list.map(catIdsOf)));
     for (const item of list) {
       if (item) {
-        item.cat = (item.cat_id && briefs[item.cat_id]) || null;
+        item.cats = catIdsOf(item).map(id => briefs[id]).filter(Boolean);
       }
     }
     return list;
@@ -172,6 +181,9 @@ Page({
         button_chosen = this.data.buttons[i].name;
       }
     }
+
+    // 选了具体分类时卡片上不再重复显示分类
+    this.setData({ showClassTag: button_chosen == "全部" });
 
     if (button_chosen == "全部") {
       this.setData({
