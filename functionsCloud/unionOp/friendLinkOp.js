@@ -421,7 +421,22 @@ function decryptToken(stored) {
 }
 
 /** 调中心：统一 JSON-RPC 信封，错误转成带 code 的异常 */
-async function hubRpc(ctx, action, data) {
+async function hubRpc(ctx, action, data, attempt) {
+    try {
+        return await hubRpcOnce(ctx, action, data)
+    } catch (e) {
+        // 出网失败但请求确实没发出去（DNS 没就绪 / 连接被拒）：隔一下自动补一次。
+        // 用户那边的表现就是「点一下就成功」，不用自己点第二次。
+        // 超时不重试——那时候请求可能已经到了中心，重发会让注册变成「用户名已被注册」。
+        if (e.code === 'HUB_NET' && e.retryable && !attempt) {
+            await new Promise((r) => setTimeout(r, 1200))
+            return hubRpc(ctx, action, data, 1)
+        }
+        throw e
+    }
+}
+
+async function hubRpcOnce(ctx, action, data) {
     const cfg = await loadHubConfig(ctx)
     if (!cfg.url) throw new Error('未配置中心地址')
     let res
@@ -445,6 +460,7 @@ async function hubRpc(ctx, action, data) {
                 : `云函数连不上中心（${code || '网络错误'}），请稍后重试`
         )
         netErr.code = 'HUB_NET'
+        netErr.retryable = dnsFail || /ECONNREFUSED|EHOSTUNREACH|ENETUNREACH/.test(code)
         throw netErr
     }
     const body = res.data

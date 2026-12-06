@@ -30,6 +30,8 @@ preview-qrcode*.png
 # 本地调试产物：截图与浏览器自动化的工作目录
 /shots/
 /.playwright-mcp/
+# 部署用的持久浏览器 profile（含登录 Cookie，绝不入库）
+/.chrome-*/
 badgeAssets/*
 functionsCloud/*.zip
 functionsCloud/**/*.zip
