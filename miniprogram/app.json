@@ -27,6 +27,7 @@
         "replyFeedback/replyFeedback",
         "rewards/rewards",
         "pageSettings/pageSettings",
+        "friendLinks/friendLinks",
         "badgeDef/badgeDef",
         "badgeDef/addBadgeDef/addBadgeDef",
         "badgeDef/achievementEditor/achievementEditor",
@@ -41,8 +42,7 @@
     {
       "root": "pages/debug",
       "pages": [
-        "debug",
-        "deployTip/deployTip"
+        "debug"
       ]
     },
     {

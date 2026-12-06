@@ -25,7 +25,13 @@ miniprogram/appSecret.js
 docs/
 private.*.key
 .cpt-login.json
-preview-qrcode.png
+# 预览二维码：npm run preview 会按页面名生成不同文件名，统一忽略
+preview-qrcode*.png
+# 本地调试产物：截图与浏览器自动化的工作目录
+/shots/
+/.playwright-mcp/
+# 部署用的持久浏览器 profile（含登录 Cookie，绝不入库）
+/.chrome-*/
 badgeAssets/*
 functionsCloud/*.zip
 functionsCloud/**/*.zip
@@ -33,6 +39,9 @@ wb_code/
 
 # 部署 skill 的独立仓库（github.com/sysucats/mp-deploy-skill），本地克隆不入库
 maintenance/mp-deploy-skill/
+
+# 友链中心服务的独立仓库（friend-link-hub），本地克隆不入库
+maintenance/friend-link-hub/
 
 # 支付宝云 CPT 命令行工具（本地安装的二进制，几十 MB，不入库）
 cpt.exe
@@ -51,3 +60,4 @@ release-notes-*.md
 # 测试辅助函数（由 maintenance/test-cloud 的 --deploy 同步，勿手改）
 functionsCloud/testRunner/
 functionsCloud/migrate/secret.js
+.secrets/

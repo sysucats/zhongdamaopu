@@ -164,18 +164,50 @@ page {
 }
 
 
+/* 友链：固定两行跑马灯。位移由 js 写 translate3d、wxss 只给过渡曲线，
+   动画跑在合成层，比逐帧改 scroll-left 平滑得多 */
 .friend-links {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-lg) var(--space-sm);
+  padding-left: 0;
+  padding-right: 0;
+  overflow: hidden;
+}
+
+.fl-box {
+  width: 100%;
+  height: 200rpx;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.fl-box + .fl-box {
+  margin-top: var(--space-sm);
+}
+
+.fl-track {
+  display: inline-flex;
+  vertical-align: top;
+  /* duration 由页面按「移动一格 / 瞬跳回绕」动态给，默认 0 免得初始闪一下 */
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.33, 0, 0.25, 1);
+  will-change: transform;
+}
+
+.fl-group {
+  display: inline-flex;
+  /* 组内不再留接缝：间距由卡片的左右 padding 出，
+     4 张正好 750rpx（= 屏宽），一屏刚好 4 个不多不少 */
 }
 
 .friend-link {
-  min-width: 0;
-  display: flex;
+  width: 187.5rpx; /* 750rpx / 4 */
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  padding: 0 12rpx; /* 左右各半格 → 相邻卡片之间是 24rpx，与组间接缝一致 */
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-sm);
+  vertical-align: top;
 }
 
 .friend-link image {
@@ -193,6 +225,121 @@ page {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
+}
+
+/* 友链的统计摘要：文案是「1K猫 98K照 3.8K贴」，卡片宽度固定，一律不换行 */
+.friend-link-stat {
+  width: 100%;
+  margin-top: -6rpx;
+  color: var(--color-gray-max);
+  font-size: 18rpx;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 友链详情弹窗：点 logo 打开，遮罩点一下关掉 */
+.fd-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 60rpx;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.fd-card {
+  width: 100%;
+  max-width: 560rpx;
+  padding: 44rpx 40rpx 36rpx;
+  border-radius: 28rpx;
+  background: var(--color-surface);
+  box-shadow: 0 12rpx 48rpx rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.fd-logo {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 80rpx;
+  background: var(--color-gray-normal);
+}
+
+.fd-name {
+  margin-top: 20rpx;
+  color: var(--color-black-light);
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.fd-desc {
+  margin-top: 8rpx;
+  color: var(--color-gray-max);
+  font-size: 25rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.fd-rows {
+  width: 100%;
+  margin-top: 24rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--color-gray-light);
+}
+
+.fd-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+  padding: 8rpx 0;
+}
+
+.fd-key {
+  flex-shrink: 0;
+  width: 150rpx;
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.fd-val {
+  flex: 1;
+  color: var(--color-black-light);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.fd-actions {
+  width: 100%;
+  margin-top: 26rpx;
+  display: flex;
+  gap: 20rpx;
+}
+
+.fd-btn {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  height: 76rpx;
+  line-height: 76rpx;
+  border-radius: 16rpx;
+  font-size: 27rpx;
+  background: var(--color-gray-light);
+  color: var(--color-black-light);
+}
+
+.fd-btn-primary {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 /* grid */

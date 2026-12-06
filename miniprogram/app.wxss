@@ -5,6 +5,8 @@ page {
    */
   /* 浅底按钮的深色文字。 */
   --color-primary-text: #92400E;
+  /* 主题色底上再暗一档的文字（选中态胶囊），用于 25rpx 以下的小字。 */
+  --color-primary-ink: #3a2f00;
   /* 主题按钮按下时的底色，不用作浅底文字。 */
   --color-primary-dark: #dfb600;
   /* 主按钮底色。 */
@@ -80,6 +82,15 @@ page {
   --color-blue: #0088ff;
   --color-blue-dark: #1e6ef4;
   --color-system-gray: #8e8e93;
+
+  /* 状态胶囊：浅底 + 同色系深字。-light 是底色，-deep 是压在浅底上的文字色，
+   * 与 -dark 的区别是更暗一档，专给 22rpx 这类小字保证对比度。 */
+  --color-red-light: #fdeaea;
+  --color-red-deep: #b42318;
+  --color-green-light: #e6f7e9;
+  --color-green-deep: #1c7a35;
+  --color-yellow-light: #fff6d6;
+  --color-yellow-deep: #8a6a00;
 
   --color-warm-text: #5D4037;
   --color-warm-sub: #8D6E63;

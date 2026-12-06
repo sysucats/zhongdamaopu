@@ -160,7 +160,8 @@ async function signCosUrl(inputUrl) {
   url = removeQueryParams(url);
 
   // 获取缓存
-  let cacheKey = `cos-sign-${url}`;
+  // v2：旧版把百分号编码的路径当 Key，签出来的地址是 404，缓存里可能还留着这类坏链接
+  let cacheKey = `cos-sign-v2-${url}`;
   let cacheItem = getCacheItem(cacheKey);
   if (cacheItem && !(await _needResign(cacheItem))) {
     return cacheItem;
@@ -237,18 +238,41 @@ function _getRegionBucketPath(url) {
   if (firstItems[0] !== 'cos') {
     // 例如：https://bucket-name.cos.ap-guangzhou.myqcloud.com/sample.png
     const bucket = firstItems[0].trim(); // 去除空白字符
-    return { region: firstItems[2], bucket: bucket, filePath: items[1] };
+    return { region: firstItems[2], bucket: bucket, filePath: _decodeKey(items[1]) };
   }
 
   // 例如：https://cos.ap-guangzhou.myqcloud.com/bucket-name/sample.png
   const path = _splitOnce(items[1], '/');
   const bucket = path[0].trim(); // 去除空白字符
-  return { region: firstItems[1], bucket: bucket, filePath: path[1] };
+  return { region: firstItems[1], bucket: bucket, filePath: _decodeKey(path[1]) };
+}
+
+/**
+ * URL 里的对象路径是百分号编码的，而 COS 的 Key 要原始字符（支持中文）。
+ * 直接拿编码串当 Key，SDK 会再编码一次（%E7 → %25E7），签名与对象键就对不上，
+ * 结果是签出来的链接照样 403，前端只能回退默认图。
+ */
+function _decodeKey(path) {
+  try {
+    return decodeURIComponent(path);
+  } catch (e) {
+    return path;
+  }
 }
 
 function _splitOnce(str, sep) {
   const idx = str.indexOf(sep);
   return [str.slice(0, idx), str.slice(idx + 1)];
+}
+
+// 统计数字的紧凑写法：1000 以下给实数，往上用 K/M，向下截断不四舍五入。
+// 1028 → 1K，3862 → 3.8K，98701 → 98K（四舍五入会变成 99K，和直觉不符）
+function formatCount(value) {
+  const n = Math.max(0, Math.floor(Number(value) || 0));
+  if (n < 1000) return String(n);
+  if (n >= 1000000) return (Math.floor((n / 1000000) * 10) / 10) + "M";
+  const k = n / 1000;
+  return (k < 10 ? Math.floor(k * 10) / 10 : Math.floor(k)) + "K";
 }
 
 // 格式化时间为 "YYYY-MM-DD HH:mm:ss" 格式
@@ -269,4 +293,5 @@ module.exports = {
   ensureCos,
   signCosUrl,
   formatTime,
+  formatCount,
 }

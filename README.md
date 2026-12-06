@@ -24,6 +24,8 @@
 
 <img src="./readme/maopu_duxing.png" height = "150" alt="笃行猫谱菊花码" />
 
+各校猫谱的最新名册都在官网：[sysucats.com](https://sysucats.com)
+
 ### 朋友们的小程序
 
 |小程序|高校|二维码|小程序|高校|二维码|
@@ -50,17 +52,19 @@
 |资料名|类型|链接|
 |:----:|:----:|:----:|
 |猫谱-部署 skill|智能体技能|[mp-deploy-skill](https://github.com/sysucats/mp-deploy-skill)（部署步骤都在这里）|
-|猫谱-部署入口|文档|[maintenance/DEPLOY-ALIPAY-CLOUD.md](./maintenance/DEPLOY-ALIPAY-CLOUD.md)|
 |猫谱-架构与开发须知|文档|[maintenance/ARCHITECTURE.md](./maintenance/ARCHITECTURE.md)|
 |猫谱-管理员手册|文档|https://docs.qq.com/doc/DSEl0aENOSEx5cmtE|
+|猫谱-官网（猫谱宇宙）|网站|https://sysucats.com|
 
 # :scroll:部署
 
 :smirk_cat:*无需从零开始，只要一些耐心。*
 
-部署步骤看 [猫谱部署 skill](https://github.com/sysucats/mp-deploy-skill)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。装了 skill 之后说一句「开始部署猫谱」，由智能体带着一步步走完；不想装智能体，直接读 skill 里的 markdown 也够。
+部署步骤看 [猫谱部署 skill](https://github.com/sysucats/mp-deploy-skill)：后端跑在支付宝云（小程序云），照片存腾讯云 COS。装上 skill 之后说一句「开始部署猫谱」，由智能体带着一步步走完；不想装智能体，直接读 skill 里的 markdown 也够。
 
-不熟悉这套代码的话，先看 [架构与开发须知](./maintenance/ARCHITECTURE.md)（分层、代码地图、已知限制），再看 [部署入口](./maintenance/DEPLOY-ALIPAY-CLOUD.md)。
+**怎么装**：在 WorkBuddy 里说一句「帮我安装猫谱部署 skill」，它会去技能市场搜索并装好；也可以手动 `git clone https://github.com/sysucats/mp-deploy-skill` 到 `~/.workbuddy/skills/mp-deploy-skill`（装好后新开一个会话才生效）。
+
+不熟悉这套代码的话，建议先看 [架构与开发须知](./maintenance/ARCHITECTURE.md)（分层、代码地图、已知限制）。
 
 费用量级：后端每月 5 元左右，COS 存照片 5 元左右。
 
@@ -70,20 +74,20 @@
 |---|---|
 | `miniprogram/` | 小程序前端，在微信开发者工具里打开的就是它 |
 | `functionsCloud/` | 云函数源码，业务接口与定时任务 |
-| `maintenance/` | 部署入口、架构说明、建库初始数据、云端构建脚本 |
+| `maintenance/` | 架构说明、建库初始数据、云端构建脚本 |
 | `maintenance/mp-deploy-skill/` | 部署 skill 的本地克隆，独立仓库，不随主仓库提交 |
 | `badgeAssets/` | 徽章素材源文件 |
 | `readme/` | README 里用到的图片 |
 | `wb_code/` | 开发与迁移用的本地脚本，不入库 |
 | `data-migration/` | 数据迁移的临时目录，不入库 |
 
-`node_modules/` 是依赖目录，按部署文档执行 `npm install` 生成，不入库。
+`node_modules/` 是依赖目录，按部署 skill 里的步骤执行 `npm install` 生成，不入库。
 
 # :dancers:开发团队
 
 本项目的开发工作100%用爱发电，特别感谢每一位为此付出的小伙伴。
 
-:computer:代码开发：[Zing22](https://github.com/Zing22)、[Jazon](https://github.com/jxzhn)、[Junius](https://github.com/JunDeer)、[yw](https://github.com/WondrousWisdomcard)、[Lauzeyu](https://github.com/parsifal486)、[Smileye-v](https://github.com/Smileye-v)、[xuannfx](https://github.com/xuannfx)、[LightHouse-1024](https://github.com/LightHouse-1024)、[wloop98](https://github.com/wloop98)
+:computer:代码开发：[Zing22](https://github.com/Zing22)、[Jazon](https://github.com/jxzhn)、[Junius](https://github.com/JunDeer)、[yw](https://github.com/WondrousWisdomcard)、[Lauzeyu](https://github.com/parsifal486)、[Smileye-v](https://github.com/Smileye-v)、[xuannfx](https://github.com/xuannfx)、[LightHouse-1024](https://github.com/LightHouse-1024)、[wloop98](https://github.com/wloop98)、ArcherJo、shangyi、galiao、星期八、[NakanoYuhao](https://github.com/NakanoYuhao)、[ForrestMinter](https://github.com/ForrestMinter)、[Dusker233](https://github.com/Dusker233)、[A-n-k-a](https://github.com/A-n-k-a)、wcnmsbFAF、[Shangshang2077](https://github.com/Shangshang2077)、meimaolu、[liubuzhou](https://github.com/liubuzhou)、[Yanlin2001](https://github.com/Yanlin2001)、[WilliamColton](https://github.com/WilliamColton)、[TheLuminary](https://github.com/TheLuminary)、Anupam Mediratta
 
 :black_nib:UI设计：蓝卷、[Junius](https://github.com/JunDeer)、[yw](https://github.com/WondrousWisdomcard)、[xuannfx](https://github.com/xuannfx)
 

@@ -17,11 +17,22 @@
 //   v1.13 去掉 jimp，改 jpeg-js + pngjs 纯 JS 管线（jimp 在支付宝云里 Jimp.read 会同步卡死）
 //   v1.14 水印渲染从独立的 watermark 函数并回本函数（wmRender.js）：真凶是 jimp 不是 opentype
 //   v1.15 日期范围查询改用 {$date} 扩展 JSON（原写法静默返回 0 条，榜单一直算不出来）
+//   v1.16 新增友链中心上报（hubReport.js，每日一次）
+//   v1.17 友链配置改存数据库 setting.hubConfig，不再依赖云函数环境变量
+//   v1.18 友链上报间隔可配（HUB_REPORT_INTERVAL_MIN，默认 1440 分钟＝每天一次，
+//         原来是按「日期是否相同」守门，改后按「距上次上报的真实间隔」守门）
+//   v1.19 回报同步不再把中心签发的临时 logo 链接写进 apps[].logo（只放 logoUrl），
+//         历史脏数据顺手清掉；间隔常量注释与实现对齐
+//   v1.20 友链密钥只能从中心领取：不再本机自动生成（和中心 keygen 的公钥冲突会 409），
+//         没密钥时静默跳过并提示去「友链管理 → 上传密钥」配置
+//   v1.21 上报后按 display.autoFill 自动补充中心里活跃的友链到列表末尾（按 appid 去重，
+//         display.autoFillSkip 里的不补），只补不删
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
 const getPhotoRankHandler = require('./getPhotoRank.js')
 const getTempCOSHandler = require('./getTempCOS.js')
+const hubReportHandler = require('./hubReport.js')
 const photoProcessHandler = require('./photoProcess.js')
 const {
     createDb,
@@ -30,7 +41,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.15'
+const FUNCTION_VERSION = 'v1.21'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -51,7 +62,7 @@ async function markRankRan(ctx, today) {
     )
 }
 
-exports.main = async (event) => {
+exports.main = async (event, context) => {
     const args = (event && typeof event === 'object') ? event : {}
 
     // 控制台试运行传 JSON 布尔，CLI 的 -p deploy_test=true 传的是字符串，两种都认
@@ -75,13 +86,21 @@ exports.main = async (event) => {
             },
         },
         httpclient: createHttpClient(),
+        // 平台上下文里的 appId（友链上报拿不到 env 时用它兜底）
+        appId: String((context && context.appId) || ''),
     }
 
+    // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s
+    if (args.only === 'hub') {
+        return { hub: await hubReportHandler(ctx, FUNCTION_VERSION) }
+    }
 
     const tasks = [
         countPhotoHandler(ctx),
         getTempCOSHandler(ctx),
         photoProcessHandler(ctx),
+        // 友链上报内部自己按天 gate；失败不 throw，避免拖垮其他任务
+        hubReportHandler(ctx, FUNCTION_VERSION).catch((e) => 'hub failed: ' + (e && e.message)),
     ]
 
     const today = beijingToday()

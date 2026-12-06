@@ -47,14 +47,27 @@
   </view>
 </view>
 
-<view class='block-name'>友情链接</view>
+<block wx:if="{{friendApps.length}}">
+  <view class='block-name'>友情链接</view>
 
-<view class="content-card friend-links">
-  <view wx:for="{{friendApps}}" class="friend-link" bindtap="clickFriendLink" data-appid="{{item.appid}}" wx:key="name">
-    <image mode='aspectFit' src="{{item.logo}}"></image>
-    <view class="friend-link-text">{{item.name}}</view>
+  <view class="content-card friend-links">
+    <view wx:for="{{flRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key"
+          class="fl-box" data-row="{{ri}}"
+          bindtouchstart="onFlTouchStart" bindtouchmove="onFlTouchMove"
+          bindtouchend="onFlTouchEnd" bindtouchcancel="onFlTouchEnd">
+      <view class="fl-track" style="transform: translate3d({{row.offset}}px, 0, 0); transition-duration: {{row.dur}}ms;">
+        <view class="fl-group" wx:for="{{row.copies}}" wx:for-item="copy" wx:for-index="ci" wx:key="*this">
+          <view class="friend-link" wx:for="{{row.apps}}" wx:for-item="app" wx:key="appid"
+                bindtap="showFriendDetail" data-appid="{{app.appid}}">
+            <image mode='aspectFit' src="{{app.logo}}" data-appid="{{app.appid}}" binderror="onFriendLogoError"></image>
+            <view class="friend-link-text">{{app.name}}</view>
+            <view class="friend-link-stat" wx:if="{{app.statsText}}">{{app.statsText}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
-</view>
+</block>
 
 <!-- 工具 -->
 <block wx:for="{{menuList}}" wx:key="title" wx:for-item="menu" wx:if="{{showCond[menu.show]}}">
@@ -82,5 +95,34 @@
 
 <!-- 底tab占位 -->
 <view class="tab-bar-spacer"></view>
+
+<!-- 友链详情：点卡片任意位置都是打开这张详情卡，跳转只从卡片里的按钮走 -->
+<view class="fd-mask" wx:if="{{friendDetail}}" bindtap="closeFriendDetail" catchtouchmove="noop">
+  <view class="fd-card" catchtap="noop">
+    <image class="fd-logo" mode="aspectFit" src="{{friendDetail.logo}}" catchtap="previewFriendLogo" />
+    <view class="fd-name">{{friendDetail.name}}</view>
+    <view class="fd-desc" wx:if="{{friendDetail.desc}}">{{friendDetail.desc}}</view>
+
+    <view class="fd-rows">
+      <view class="fd-row" wx:if="{{friendDetail.campusText}}">
+        <text class="fd-key">学校或校区</text>
+        <text class="fd-val">{{friendDetail.campusText}}</text>
+      </view>
+      <view class="fd-row" wx:if="{{friendDetail.allStatsText}}">
+        <text class="fd-key">档案规模</text>
+        <text class="fd-val">{{friendDetail.allStatsText}}</text>
+      </view>
+      <view class="fd-row" wx:if="{{friendDetail.lastReportText}}">
+        <text class="fd-key">最近上报</text>
+        <text class="fd-val">{{friendDetail.lastReportText}}</text>
+      </view>
+    </view>
+
+    <view class="fd-actions">
+      <button class="fd-btn" catchtap="closeFriendDetail">关闭</button>
+      <button class="fd-btn fd-btn-primary" catchtap="openFriendApp">打开小程序</button>
+    </view>
+  </view>
+</view>
 
 <achievement-unlock id="achievement-unlock" />

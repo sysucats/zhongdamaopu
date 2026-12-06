@@ -3,19 +3,136 @@ import { isManagerAsync } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
 import { showTab } from "../../utils/page";
 import { getNewBadgeCount } from "../../utils/achievement";
+import { signCosUrl, formatCount } from "../../utils/common";
+import { fallbackLogo, appLogo } from "../../utils/assets";
+import api from "../../utils/cloudApi";
 
 const share_text = text_cfg.app_name + ' - ' + text_cfg.info.share_tip;
 
-const logo_img = "/pages/public/images/app_logo.png";
-
-import { signCosUrl } from "../../utils/common";
+const logo_img = appLogo;
 
 const app = getApp();
+
+// 友链展示策略的默认值，与 manage/friendLinks 页保持一致
+const FRIEND_DISPLAY_DEFAULT = {
+  maxCount: 8,
+  sortBy: "manual",
+  hideSilent: true,
+  showSelf: false,
+  // 两个互斥开关：不限制个数、隐藏整块；都关着才按 maxCount 截断
+  unlimited: false,
+  hideAll: false,
+};
+
+// 超过这个时间没上报的算「沉默」，可被 hideSilent 过滤掉
+const FRIEND_SILENT_MS = 14 * 24 * 3600 * 1000;
+
+function friendTime(value) {
+  if (!value) return 0;
+  const t = new Date(value).getTime();
+  return isNaN(t) ? 0 : t;
+}
+
+// 「最近上报」说人话：今天 / N 天前 / 具体日期
+function fmtDay(value) {
+  const t = friendTime(value);
+  if (!t) return "";
+  const days = Math.floor((Date.now() - t) / 86400000);
+  if (days <= 0) return "今天";
+  if (days === 1) return "昨天";
+  if (days < 14) return days + " 天前";
+  const d = new Date(t);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+// 按展示策略过滤/排序/截断，再拼一行统计文案
+function buildFriendApps(friendLink, selfAppid) {
+  const raw = (friendLink && friendLink.display) || {};
+  const display = Object.assign({}, FRIEND_DISPLAY_DEFAULT, raw);
+  // 老数据用 maxCount=0 表示隐藏整块
+  const hideAll = display.hideAll === true || (raw.hideAll === undefined && Number(raw.maxCount) === 0);
+  const now = Date.now();
+  let apps = (friendLink && Array.isArray(friendLink.apps) ? friendLink.apps : []).slice();
+
+  apps = apps.filter((item) => {
+    if (!item || !item.appid) return false;
+    if (!display.showSelf && selfAppid && item.appid === selfAppid) return false;
+    if (display.hideSilent && item.source !== "manual" && item.lastReportAt) {
+      if (now - friendTime(item.lastReportAt) > FRIEND_SILENT_MS) return false;
+    }
+    return true;
+  });
+
+  const byManual = (a, b) => 0;
+  const sorters = {
+    manual: byManual,
+    cats: (a, b) => ((b.stats && b.stats.cats) || 0) - ((a.stats && a.stats.cats) || 0),
+    lastReportAt: (a, b) => friendTime(b.lastReportAt) - friendTime(a.lastReportAt),
+    name: (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh"),
+  };
+  apps.sort(sorters[display.sortBy] || byManual);
+
+  // 隐藏整块优先；勾了「不限制个数」就跳过截断
+  if (hideAll) return { apps: [] };
+  if (!display.unlimited) {
+    const maxCount = Math.max(1, Number(display.maxCount) || FRIEND_DISPLAY_DEFAULT.maxCount);
+    apps = apps.slice(0, maxCount);
+  }
+
+  apps = apps.map((item) => {
+    const stats = item.stats || {};
+    // 不再让站长挑显示哪些：有值就显示，为 0 的自然不出现。
+    // 单位只留一个字，数量过千给概数，一行放得下就够
+    const parts = [
+      stats.cats ? formatCount(stats.cats) + "猫" : "",
+      stats.photos ? formatCount(stats.photos) + "照" : "",
+      stats.notes ? formatCount(stats.notes) + "贴" : "",
+    ].filter(Boolean);
+    return Object.assign({}, item, {
+      // 中心列表给的字段是 logoUrl；老快照里存的是 logo，两个都认
+      logo: item.logo || item.logoUrl || fallbackLogo,
+      statsText: parts.join(" "),
+      // 详情弹窗用：分隔符换成点，读起来更清楚
+      allStatsText: parts.join(" · "),
+      campusText: item.campus || item.city || "",
+      lastReportText: item.lastReportAt ? fmtDay(item.lastReportAt) : "",
+    });
+  });
+
+  return { apps };
+}
+
+// 跑马灯：两行对半切，第一行 1..⌈n/2⌉ 走左移，第二行剩下的走右移。
+// 位移交给 CSS transform + transition（合成层动画，不再逐帧 setData），
+// 每 FL_STEP_MS 前进一格（＝一张卡片），走完停住，一格一格地移。
+const FL_STEP_MS = 2200; // 一格的总周期：动画 + 停顿
+const FL_ANIM_MS = 460; // 单格过渡时长
+const FL_COPIES_MAX = 6;
+
+function buildFriendRows(apps) {
+  const half = Math.ceil(apps.length / 2);
+  const rows = [apps.slice(0, half), apps.slice(half)];
+  // dir：+1 内容右移、-1 内容左移；上下两行反着走
+  return rows
+    .filter((r) => r.length)
+    .map((r, i) => ({ key: "r" + i, apps: r, copies: 2, offset: 0, dur: 0, dir: i % 2 === 0 ? -1 : 1 }));
+}
+
+function selfAppid() {
+  try {
+    return (wx.getAccountInfoSync().miniProgram || {}).appId || "";
+  } catch (e) {
+    return "";
+  }
+}
 
 Page({
   data: {
     logo_img,
     friendApps: [],
+    // 两行跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
+    flRows: [],
+    friendDetail: null,
     friendLinkImgLoaded: false,
     text_cfg: text_cfg,
 
@@ -53,22 +170,11 @@ Page({
     // 菜单栏是否显示的条件
     showCond: {
       tools: true,
-      dev: false,
       manager: false,
     },
     // 菜单列表
     menuList: [
       {
-        title: "开发者工具（手机端不显示）",
-        show: "dev",
-        items: [
-          {
-            name: "部署指引",
-            path: "/pages/debug/deployTip/deployTip",
-            icon: "icon-bulb"
-          }
-        ],
-      }, {
         title: "管理审核",
         type: "管理后台",
         show: "manager",
@@ -146,6 +252,11 @@ Page({
             icon: "icon-adjust-horizontal"
           },
           {
+            name: "友链管理",
+            path: "/pages/manage/friendLinks/friendLinks",
+            icon: "icon-relation"
+          },
+          {
             name: "投喂记录",
             path: "/pages/manage/rewards/rewards",
             icon: "icon-redpacket"
@@ -166,22 +277,33 @@ Page({
   /**
    * 生命周期函数--监听页面加载
    */
-  onLoad: async function (options) {
-    // 开发模式
-    const sysInfo = wx.getSystemInfoSync();
-    this.setData({
-      "showCond.dev": sysInfo.platform === "devtools"
-    });
+  onHide() {
+    this.stopFriendMarquee();
+    clearTimeout(this._flResume);
+  },
 
+  onUnload() {
+    this.stopFriendMarquee();
+    clearTimeout(this._flResume);
+    this._flOffs = null;
+    this._flPeriods = null;
+  },
+
+  onLoad: async function (options) {
     const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
-    
-    let { apps } = friendLinkRes;
+
+    const { apps } = buildFriendApps(friendLinkRes, selfAppid());
     for (let i = 0; i < apps.length; i++) {
       apps[i].logo = await signCosUrl(apps[i].logo);
     }
     this.setData({
       friendApps: apps,
-    });
+      flRows: buildFriendRows(apps),
+    }, () => this.startFriendMarquee());
+
+    // 中心托管的 logo 只有 10 分钟有效的临时链接，库里存的那张早过期了，
+    // 这里现取一批新的；取不到就保留旧值（binderror 会兜成默认图）。
+    this.refreshFriendLogos();
 
     // 设置为特邀用户
     const { query } = wx.getLaunchOptionsSync();
@@ -195,6 +317,11 @@ Page({
   onShow: async function () {
     // 切换自定义tab
     showTab(this);
+    // 从别的页返回：跑马灯接着滚，位置沿用上次
+    if (this._flOffs && this._flOffs.length) {
+      this._flPaused = false;
+      this.startFriendTimer();
+    }
 
     // 获取version
     this.setData({
@@ -308,11 +435,340 @@ Page({
     });
   },
 
-  clickFriendLink(e) {
+  // ---------- 友链跑马灯：上行向右、下行向左，手指按住即停 ----------
+
+  /**
+   * 先按默认份数渲染，量出一份内容宽度与视口宽度；
+   * 份数不够铺满（短列表会露白）就加份后重量一次。
+   */
+  startFriendMarquee() {
+    this.stopFriendMarquee();
+    if (!this.data.friendApps.length) return;
+
+    const q = wx.createSelectorQuery().in(this);
+    q.selectAll(".fl-group").boundingClientRect();
+    q.selectAll(".fl-box").boundingClientRect();
+    q.exec((res) => {
+      const groups = (res && res[0]) || [];
+      const boxes = (res && res[1]) || [];
+      const current = this.data.flRows || [];
+      const rows = current.map((r) => Object.assign({}, r, { apps: r.apps }));
+      let base = 0;
+      let needMore = false;
+      const periods = [];
+      rows.forEach((row, i) => {
+        const n = row.apps.length;
+        const w = groups[base] ? groups[base].width : 0;
+        const vw = boxes[i] ? boxes[i].width : 0;
+        periods[i] = w;
+        // groups 是按「本次渲染用的 copies」排的，累加也必须用这一份，
+        // 不能用下面可能被改大的 row.copies，否则第二行会取到第一行的第二份宽度
+        base += (current[i] && current[i].copies) || row.copies;
+        if (n < 4) {
+          // 一屏是 4 个位置，同行不足 4 个就只排一份并静止，
+          // 否则第二份会贴在右边，看起来像凭空多出一张
+          if (row.copies !== 1) {
+            row.copies = 1;
+            needMore = true;
+          }
+          return;
+        }
+        if (w > 0 && vw > 0) {
+          // 多备一份，回绕时右侧不能露白
+          const need = Math.ceil(vw / w) + 1;
+          if (need > row.copies) {
+            row.copies = Math.min(need, FL_COPIES_MAX);
+            needMore = true;
+          }
+        }
+      });
+
+      if (needMore) {
+        this.setData({ flRows: rows }, () => this.startFriendMarquee());
+        return;
+      }
+
+      // 复制到上限仍铺不满一屏（极端少的友链），这一行就静止，免得空转
+      rows.forEach((row, i) => {
+        const vw = boxes[i] ? boxes[i].width : 0;
+        if (periods[i] && vw && periods[i] * row.copies <= vw) periods[i] = 0;
+      });
+
+      // 位移区间固定为 (-一份内容宽, 0]：右移的行从 -p 走到 0，左移的行从 0 走到 -p。
+      // 走到边界时等价瞬跳回另一端，画面相同看不出。
+      const dirs = rows.map((row) => (row.dir === -1 ? -1 : 1));
+      const offs = periods.map((p, i) => (dirs[i] > 0 && p ? -p : 0));
+      // 每格步长＝一张卡片（含间距）：一份内容宽 / 这一行的条目数
+      const grids = periods.map((p, i) => {
+        const n = rows[i] && rows[i].apps ? rows[i].apps.length : 0;
+        return n ? p / n : p;
+      });
+      this._flPeriods = periods;
+      this._flGrids = grids;
+      this._flDirs = dirs;
+      this._flOffs = offs;
+
+      const patch = {};
+      rows.forEach((row, i) => {
+        patch[`flRows[${i}].offset`] = Math.round(offs[i]);
+        patch[`flRows[${i}].dur`] = 0;
+      });
+      this.setData(patch, () => {
+        this._flPaused = false;
+        this.startFriendTimer();
+      });
+    });
+  },
+
+  startFriendTimer() {
+    this.stopFriendTimer();
+    if (this._flPaused) return;
+    this._flTimer = setInterval(() => this.tickFriendMarquee(), FL_STEP_MS);
+  },
+
+  stopFriendTimer() {
+    if (this._flTimer) clearInterval(this._flTimer);
+    this._flTimer = null;
+  },
+
+  // 兼容旧调用点（切页/卸载时统一停）：
+  stopFriendMarquee() {
+    this.stopFriendTimer();
+    clearTimeout(this._flResume);
+    // 回绕的瞬跳也是 setTimeout：页面隐藏/卸载时要一起清，
+    // 否则会对已经不可见的页面继续 setData
+    const wraps = this._flWraps || {};
+    Object.keys(wraps).forEach((row) => clearTimeout(wraps[row]));
+    this._flWraps = {};
+  },
+
+  /**
+   * 每次前进一格。位移用 CSS transition 做动画，所以这里一次 setData 就够，
+   * 不再逐帧刷 scroll-left（那是之前卡顿的来源）。
+   */
+  tickFriendMarquee() {
+    const periods = this._flPeriods || [];
+    const grids = this._flGrids || [];
+    const dirs = this._flDirs || [];
+    const offs = this._flOffs || [];
+    if (!periods.length) return;
+
+    const patch = {};
+    periods.forEach((p, i) => {
+      if (!p) return;
+      const g = grids[i] || p;
+      const dir = dirs[i] === -1 ? -1 : 1;
+      let off = offs[i] + dir * g;
+
+      // 走到区间边界：先把这一格滑到边界，动画结束后再瞬跳到另一端。
+      // 两端画面完全相同（差一整份内容），所以看不出跳变，而且每格都有滑动。
+      if (dir > 0 ? off >= 0 : off <= -p) {
+        off = dir > 0 ? 0 : -p;
+        const wrapTo = dir > 0 ? -p : 0;
+        offs[i] = off;
+        patch[`flRows[${i}].offset`] = Math.round(off);
+        patch[`flRows[${i}].dur`] = FL_ANIM_MS;
+        this._flWraps = this._flWraps || {};
+        this._flWraps[i] = setTimeout(() => this.resetFriendOffset(i, wrapTo), FL_ANIM_MS + 20);
+        return;
+      }
+
+      offs[i] = off;
+      patch[`flRows[${i}].offset`] = Math.round(off);
+      patch[`flRows[${i}].dur`] = FL_ANIM_MS;
+    });
+    this.setData(patch);
+  },
+
+  // 回绕用的瞬跳，必须带 dur=0，否则会看到内容整份滑回去
+  resetFriendOffset(row, value) {
+    if (!this._flOffs || this._flOffs[row] === undefined) return;
+    this._flOffs[row] = value;
+    this.setData({
+      [`flRows[${row}].offset`]: Math.round(value),
+      [`flRows[${row}].dur`]: 0,
+    });
+  },
+
+  onFlTouchStart(e) {
+    const row = Number((e.currentTarget.dataset || {}).row) || 0;
+    const touch = (e.touches && e.touches[0]) || {};
+    this._flPaused = true;
+    this.stopFriendTimer();
+    // 上一次性拖动留下的「恢复滚动」定时器要先取消，否则按住期间会被它偷偷恢复
+    clearTimeout(this._flResume);
+    this._flTouch = { row, startX: touch.clientX || 0, startOff: (this._flOffs || [])[row] || 0 };
+  },
+
+  // 拖动期间跟手：直接把位移写进 transform，不做过渡
+  onFlTouchMove(e) {
+    const t = this._flTouch;
+    if (!t) return;
+    const p = (this._flPeriods || [])[t.row];
+    if (!p) return;
+    const touch = (e.touches && e.touches[0]) || {};
+    const dx = (touch.clientX || 0) - t.startX;
+    // 拖过就不该算点击：挡住松手后可能补发的 tap，免得误开详情
+    if (Math.abs(dx) > 8) this._flTapBlock = Date.now() + 400;
+    let off = t.startOff + dx;
+    off = ((off % p) + p) % p; // 归一化到 [0, p)
+    if (off > 0) off -= p; // 再挪到 (-p, 0]
+    this._flOffs[t.row] = off;
+    this.setData({
+      [`flRows[${t.row}].offset`]: Math.round(off),
+      [`flRows[${t.row}].dur`]: 0,
+    });
+  },
+
+  // 手指离开后等一下再恢复，让用户有时间看清当前这一屏
+  onFlTouchEnd() {
+    this._flTouch = null;
+    clearTimeout(this._flResume);
+    this._flResume = setTimeout(() => {
+      if (!this._flOffs || !this._flPeriods) return;
+      const patch = {};
+      this._flOffs.forEach((v, i) => {
+        const p = this._flPeriods[i];
+        if (!p) return;
+        this._flOffs[i] = ((v % p) + p) % p - p; // 归到 (-p, 0]
+        patch[`flRows[${i}].offset`] = Math.round(this._flOffs[i]);
+        patch[`flRows[${i}].dur`] = FL_ANIM_MS;
+      });
+      this._flPaused = false;
+      this.setData(patch);
+      this.startFriendTimer();
+    }, 1200);
+  },
+
+  /**
+   * 现取中心好友链的 logo 链接。
+   * 宇宙来的条目链接会过期，必须换新；手动添加的本来用本机 COS，
+   * 但库里只剩默认图（本地路径）的那些也顺手问一次中心，有图就用上。
+   */
+  async refreshFriendLogos() {
+    const ids = (this.data.friendApps || [])
+      .filter((a) => a.appid && (a.source !== "manual" || !a.logo || a.logo.startsWith("/")))
+      .map((a) => a.appid);
+    if (!ids.length) return;
+    try {
+      const res = await api.friendLinkOp({ op: "logos", ids });
+      const map = (res && res.ok && res.logos) || {};
+      if (!Object.keys(map).length) return;
+      // 两行跑马灯里的卡片是同一批对象的副本，按 appid 逐处改
+      const patch = {};
+      (this.data.friendApps || []).forEach((a, i) => {
+        if (map[a.appid]) patch[`friendApps[${i}].logo`] = map[a.appid];
+      });
+      (this.data.flRows || []).forEach((row, ri) => {
+        (row.apps || []).forEach((a, j) => {
+          if (map[a.appid]) patch[`flRows[${ri}].apps[${j}].logo`] = map[a.appid];
+        });
+      });
+      // 弹窗如果正开着，同步换成新链接，免得预览报错
+      const detail = this.data.friendDetail;
+      if (detail && map[detail.appid]) {
+        patch.friendDetail = Object.assign({}, detail, { logo: map[detail.appid] });
+      }
+      this.setData(patch);
+    } catch (e) {
+      // 中心暂时取不到就沿用库里的地址
+    }
+  },
+
+  // 点卡片任意位置（图、文字、空白）都只开详情卡；跳转只从详情卡里的按钮走
+  showFriendDetail(e) {
+    if (this._flTapBlock && Date.now() < this._flTapBlock) return;
     const appid = e.currentTarget.dataset.appid;
+    const hit = (this.data.friendApps || []).filter((a) => a.appid === appid)[0];
+    if (!hit) return;
+    this.setData({ friendDetail: hit });
+  },
+
+  closeFriendDetail() {
+    this.setData({ friendDetail: null });
+  },
+
+  // 弹窗内点图片：全屏预览
+  previewFriendLogo() {
+    const d = this.data.friendDetail;
+    if (!d || !d.logo) return;
+    wx.previewImage({ urls: [d.logo], current: d.logo });
+  },
+
+  openFriendApp() {
+    const d = this.data.friendDetail;
+    if (!d) return;
+    this.setData({ friendDetail: null });
     wx.navigateToMiniProgram({
-      appId: appid
-    })
+      appId: d.appid,
+      fail: (err) => {
+        // 用户在确认框里点取消也会走 fail，这不是错误，别弹窗
+        const msg = String((err && err.errMsg) || "");
+        if (msg.indexOf("cancel") >= 0) return;
+        wx.showModal({
+          title: "打不开这个小程序",
+          content: "可能对方还没发布，或者已经下线了。",
+          showCancel: false,
+          confirmText: "知道了",
+        });
+      },
+    });
+  },
+
+  // 阻止点弹窗本体时冒泡到遮罩（会直接把弹窗关掉）
+  noop() {},
+
+  /**
+   * 图裂了先别认输：快照里的链接可能已过期，现取一张新的再试一次；还是不行才换默认图。
+   *
+   * 必须按 appid 记「已重试」：同一张图在两行、还各有复制份里出现，一次裂图会并发触发
+   * 多个 binderror；中心每次签发的链接又都不同，不设上限就会「换图 → 又裂 → 再换」，
+   * 变成无限请求云函数。所以每个 appid 只给一次机会。
+   */
+  async onFriendLogoError(e) {
+    const appid = e.currentTarget.dataset.appid;
+    const i = (this.data.friendApps || []).findIndex((a) => a.appid === appid);
+    if (i < 0) return;
+    const app = this.data.friendApps[i];
+
+    this._flRetried = this._flRetried || {};
+    if (this._flRetried[appid] || app.logo === fallbackLogo) {
+      // 已经试过一轮：直接定死兜底图，不再请求中心
+      if (app.logo !== fallbackLogo) this.setFriendLogo(appid, fallbackLogo);
+      return;
+    }
+    this._flRetried[appid] = true;
+
+    if (app.source !== "manual" && app.logo) {
+      try {
+        const res = await api.friendLinkOp({ op: "logos", ids: [appid] });
+        const fresh = (res && res.ok && res.logos && res.logos[appid]) || "";
+        if (fresh && fresh !== app.logo) {
+          this.setFriendLogo(appid, fresh);
+          return;
+        }
+      } catch (err) {
+        // 取不到就按失败处理
+      }
+    }
+    this.setFriendLogo(appid, fallbackLogo);
+  },
+
+  // 同一张图在两行里各出现一次（还各有复制份），必须一起换
+  setFriendLogo(appid, url) {
+    const patch = {};
+    (this.data.friendApps || []).forEach((a, i) => {
+      if (a.appid === appid) patch[`friendApps[${i}].logo`] = url;
+    });
+    (this.data.flRows || []).forEach((row, ri) => {
+      (row.apps || []).forEach((a, j) => {
+        if (a.appid === appid) patch[`flRows[${ri}].apps[${j}].logo`] = url;
+      });
+    });
+    // 详情卡正开着的话一起换，免得预览的是失效链接
+    const d = this.data.friendDetail;
+    if (d && d.appid === appid) patch.friendDetail = Object.assign({}, d, { logo: url });
+    if (Object.keys(patch).length) this.setData(patch);
   },
 
   async showMpCode(e) {
