@@ -109,13 +109,8 @@ Page({
     missingTruncated: false,  // 缺定位拉到上限还有更多
     renderTruncated: false,   // 「全部」模式渲染被截断
     maxShown: PAGE_SIZE * MAX_PAGES,
-    // 地图选点浮层
-    mapPickerVisible: false,
-    mapPickerConfirming: false,
-    mapPickerInitLat: 0,
-    mapPickerInitLng: 0,
-    mapPickerScale: 17,
-    pageMetaStyle: "",
+    // 地图选点浮层（components/mapPicker）
+    picker: { show: false, latitude: 0, longitude: 0, scale: 17 },
     // 「更多」底部菜单
     sheetShow: false,
     sheet: null,
@@ -864,7 +859,7 @@ Page({
   },
 
   // 修正位置：打开页内选点浮层（与 addPhoto 同一套交互，不另起页面）
-  // 浮层默认落在两个地方之一：这张照片现有坐标 → 这只猫其它照片的中心 → 配置的地图中心
+  // 浮层起点依次取：这张照片现有坐标 → 这只猫其它照片的中心 → 配置的地图中心
   fixLocation(id, cat, lat, lng, from) {
     const nLat = this.toNum(lat);
     const nLng = this.toNum(lng);
@@ -873,16 +868,8 @@ Page({
     if (!center) center = config.map_center || { latitude: 23.1026, longitude: 113.2996 };
 
     this._fixTarget = { id, cat, from };
-    this._mapPickerSession = (this._mapPickerSession || 0) + 1;
-    this._mapPickerCenter = { latitude: center.latitude, longitude: center.longitude };
-    this._mapPickerScale = 17;
     this.setData({
-      mapPickerVisible: true,
-      mapPickerConfirming: false,
-      pageMetaStyle: "overflow: hidden;",
-      mapPickerInitLat: center.latitude,
-      mapPickerInitLng: center.longitude,
-      mapPickerScale: 17,
+      picker: { show: true, latitude: center.latitude, longitude: center.longitude, scale: 17 },
     });
   },
 
@@ -898,90 +885,18 @@ Page({
     };
   },
 
-  // 手势结束后只在实例上记中心，不回写绑定属性：
-  // 改动 map 任一绑定属性都会让地图跳回绑定的经纬度，拖动就被弹回去
-  onMapRegionChange(e) {
-    if (e.type !== "end" || e.causedBy === "update") return;
-    const { centerLocation, scale } = e.detail || {};
-    if (centerLocation) {
-      this._mapPickerCenter = {
-        latitude: centerLocation.latitude,
-        longitude: centerLocation.longitude,
-      };
-    }
-    if (scale !== undefined) this._mapPickerScale = scale;
-  },
-
-  async confirmMapPicker() {
+  async onPickerConfirm(e) {
     const target = this._fixTarget;
-    if (!this.data.mapPickerVisible || this.data.mapPickerConfirming) return;
-    if (!target) {
-      this.cancelMapPicker();
-      return;
-    }
-    const session = this._mapPickerSession;
-    this.setData({ mapPickerConfirming: true });
-    try {
-      const center = await new Promise((resolve, reject) => {
-        wx.createMapContext("photoLocationPicker", this).getCenterLocation({
-          success: resolve,
-          fail: reject,
-        });
-      });
-      if (this._mapPickerSession !== session) return;
-      this.setData({ mapPickerVisible: false, pageMetaStyle: "" });
-      await this.applyFix(target.id, target.cat, {
-        latitude: center.latitude,
-        longitude: center.longitude,
-      }, { from: target.from });
-    } catch (err) {
-      console.warn("[confirmMapPicker] - 读取地图中心失败:", err);
-      if (this._mapPickerSession === session) {
-        wx.showToast({ title: "无法读取地图位置，请重试", icon: "none" });
-      }
-    } finally {
-      if (this._mapPickerSession === session) {
-        this.setData({ mapPickerConfirming: false });
-      }
-    }
-  },
-
-  cancelMapPicker() {
     this._fixTarget = null;
-    // 递增 session：浮层关闭后，迟到的 getCenterLocation 回调不再回填
-    this._mapPickerSession = (this._mapPickerSession || 0) + 1;
-    this.setData({ mapPickerVisible: false, mapPickerConfirming: false, pageMetaStyle: "" });
+    this.setData({ "picker.show": false });
+    if (!target) return;
+    const { latitude, longitude } = e.detail;
+    await this.applyFix(target.id, target.cat, { latitude, longitude }, { from: target.from });
   },
 
-  // 缩放时把当前中心一起写回，地图不会跳回打开时的位置
-  zoomMap(delta) {
-    const session = this._mapPickerSession;
-    wx.createMapContext("photoLocationPicker", this).getCenterLocation({
-      success: (res) => {
-        if (!this.data.mapPickerVisible || this._mapPickerSession !== session) return;
-        const current = this._mapPickerScale || this.data.mapPickerScale;
-        const target = Math.max(3, Math.min(20, Math.round(current) + delta));
-        this._mapPickerScale = target;
-        this._mapPickerCenter = { latitude: res.latitude, longitude: res.longitude };
-        // 目标级别可能恰好等于绑定值，值不变 setData 不会通知地图，微调一点让它生效
-        const bound = Math.abs(target - this.data.mapPickerScale) < 0.0005
-          ? target + 0.001
-          : target;
-        this.setData({
-          mapPickerInitLat: res.latitude,
-          mapPickerInitLng: res.longitude,
-          mapPickerScale: bound,
-        });
-      },
-    });
-  },
-
-  zoomMapIn() {
-    this.zoomMap(1);
-  },
-
-  zoomMapOut() {
-    this.zoomMap(-1);
+  onPickerCancel() {
+    this._fixTarget = null;
+    this.setData({ "picker.show": false });
   },
 
   // 一键归位：移到离它最近的那个常驻点（多张照片聚成的一堆），手抖点歪时比手拖快得多。

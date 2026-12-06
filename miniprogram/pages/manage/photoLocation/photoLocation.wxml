@@ -1,5 +1,5 @@
 <!-- 地图选点打开时禁用页面滚动 -->
-<page-meta page-style="{{pageMetaStyle}}"></page-meta>
+<page-meta page-style="{{picker.show ? 'overflow: hidden;' : ''}}"></page-meta>
 
 <view class="loc-page" wx:if="{{auth}}">
   <view class="admin-segments">
@@ -111,36 +111,14 @@
 
 <no-auth wx:else tip-text="{{tipText}}" tip-btn="{{tipBtn}}" />
 
-<!-- 地图选点浮层：与 addPhoto 的选点交互保持一致，拖地图 + 准星取中心 -->
-<map
-  wx:if="{{mapPickerVisible}}"
-  id="photoLocationPicker"
-  class="picker-map"
-  latitude="{{mapPickerInitLat}}"
-  longitude="{{mapPickerInitLng}}"
-  scale="{{mapPickerScale}}"
-  min-scale="3"
-  max-scale="20"
-  enable-zoom="{{true}}"
-  enable-scroll="{{true}}"
-  bindregionchange="onMapRegionChange"
-  show-location="{{false}}"
->
-  <cover-view class="picker-crosshair">
-    <cover-view class="crosshair-v"></cover-view>
-    <cover-view class="crosshair-h"></cover-view>
-  </cover-view>
-  <cover-view class="picker-zoom-bar">
-    <cover-view class="zoom-btn" bindtap="zoomMapIn">+</cover-view>
-    <cover-view class="zoom-divider"></cover-view>
-    <cover-view class="zoom-btn" bindtap="zoomMapOut">−</cover-view>
-  </cover-view>
-  <cover-view class="picker-bottom-bar">
-    <cover-view class="picker-title">选择照片拍摄位置</cover-view>
-    <cover-view class="picker-hint">拖动地图，将准星对准这张照片实际拍摄的位置</cover-view>
-    <cover-view class="picker-actions">
-      <cover-view class="picker-btn" bindtap="cancelMapPicker">取消</cover-view>
-      <cover-view class="picker-btn primary" bindtap="confirmMapPicker">{{mapPickerConfirming ? '确认中…' : '确定位置'}}</cover-view>
-    </cover-view>
-  </cover-view>
-</map>
+<!-- 地图选点浮层：修正 / 补位置共用 -->
+<map-picker
+  show="{{picker.show}}"
+  latitude="{{picker.latitude}}"
+  longitude="{{picker.longitude}}"
+  scale="{{picker.scale}}"
+  title="选择照片拍摄位置"
+  hint="拖动地图，将准星对准这张照片实际拍摄的位置"
+  bind:confirm="onPickerConfirm"
+  bind:cancel="onPickerCancel"
+/>
