@@ -24,6 +24,8 @@
 
 <img src="./readme/maopu_duxing.png" height = "150" alt="笃行猫谱菊花码" />
 
+各校猫谱的最新名册都在官网：[sysucats.com](https://sysucats.com)
+
 ### 朋友们的小程序
 
 |小程序|高校|二维码|小程序|高校|二维码|
@@ -52,6 +54,7 @@
 |猫谱-部署 skill|智能体技能|[mp-deploy-skill](https://github.com/sysucats/mp-deploy-skill)（部署步骤都在这里）|
 |猫谱-架构与开发须知|文档|[maintenance/ARCHITECTURE.md](./maintenance/ARCHITECTURE.md)|
 |猫谱-管理员手册|文档|https://docs.qq.com/doc/DSEl0aENOSEx5cmtE|
+|猫谱-官网（猫谱宇宙）|网站|https://sysucats.com|
 
 # :scroll:部署
 
