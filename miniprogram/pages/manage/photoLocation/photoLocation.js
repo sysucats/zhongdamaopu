@@ -9,8 +9,11 @@ import { signCosUrl } from "../../../utils/common";
 
 const app = getApp();
 
-const PAGE_SIZE = 100;      // 单次拉取条数
-const MAX_PAGES = 10;       // 最多 1000 张，防呆
+// 照片要全部扫完：先 count 拿总数，再每轮并发发出 PAGES_PER_ROUND 页。
+// 前端 db 会把同一轮里的查询合并成一次 dbOp 云函数调用，1 万张照片约 2 轮往返；
+// 每轮约 5000 条 × 每条 ~200 字节，控制在云函数响应体能承受的范围内。
+const PAGE_SIZE = 1000;     // 单页条数，等于 dbOp 的 MAX_LIMIT
+const PAGES_PER_ROUND = 5;  // 每轮并发页数
 const CLUSTER_LINK_M = 150; // 聚集点：两张照片相距不超过这个值就连进同一堆（单链接）
 const PAIR_FAR_M = 1000;    // 只有两个点时，相距超过 1 公里 → 提示
 const TOLERANCE_M = 30;     // 校区圈边容差：贴着圈边 30 米内仍算校内
@@ -37,8 +40,9 @@ const PHOTO_PROJECTION = {
   shooting_date: 1,
   latitude: 1,
   longitude: 1,
-  photographer: 1,
 };
+// 缺定位那批要显示摄影者
+const MISSING_PROJECTION = Object.assign({ photographer: 1 }, PHOTO_PROJECTION);
 
 // 两点球面距离（米）
 function distanceMeters(lat1, lng1, lat2, lng2) {
@@ -102,13 +106,12 @@ Page({
     missingGroups: [],        // 已过审但没写坐标的照片（进不了地图），点页签才加载
     stat: { cats: 0, photos: 0, suspect: 0, missing: 0 },
     campusCount: 0,
-    truncated: false,         // 有定位拉到上限还有更多
+    scanText: "",             // 扫描进度：「已扫描 x / N 张」
     missingLoaded: false,     // 缺定位是否已按需加载（没加载前计数未知）
     missingLoading: false,
     missingError: false,      // 缺定位加载失败：不能拿空列表当成「没有缺定位」
-    missingTruncated: false,  // 缺定位拉到上限还有更多
+    missingScanText: "",
     renderTruncated: false,   // 「全部」模式渲染被截断
-    maxShown: PAGE_SIZE * MAX_PAGES,
     // 地图选点浮层（components/mapPicker）
     picker: { show: false, latitude: 0, longitude: 0, scale: 17 },
     // 「更多」底部菜单
@@ -185,15 +188,18 @@ Page({
 
   // 首屏只拉「有定位」的照片：缺定位那批和体检结论无关，点页签再拉
   async loadData() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, scanText: "" });
     try {
-      const { list, truncated } = await this.fetchLocated();
+      const t0 = Date.now();
+      const list = await this.fetchLocated((done, total) => {
+        this.setData({ scanText: "已扫描 " + done + " / " + total + " 张" });
+      });
       await this.attachCats(list);
 
       this.jsData.photos = list.filter((p) => this.hasLocation(p));
       this.jsData.groups = this.buildAllGroups(this.jsData.photos);
-      this.setData({ truncated });
       this.applyGroups();
+      console.log("[loadData] - 扫描 " + list.length + " 张，耗时 " + (Date.now() - t0) + " ms");
     } catch (e) {
       console.error("[loadData] - 加载失败:", e);
       wx.showToast({ title: "加载失败，请下拉重试", icon: "none" });
@@ -207,17 +213,19 @@ Page({
     if (this._missingLoading) return;
     if (this.jsData.missingLoaded && !force) return;
     this._missingLoading = true;
-    this.setData({ missingLoading: true });
+    this.setData({ missingLoading: true, missingScanText: "" });
     try {
       // 不加坐标条件：null / $exists 在客户端查询里不可靠，拉回来按 hasLocation 反选最稳
-      const { list, truncated } = await this.fetchPhotos();
+      const list = await this.fetchPhotos(null, MISSING_PROJECTION, (done, total) => {
+        this.setData({ missingScanText: "已扫描 " + done + " / " + total + " 张" });
+      });
       const missing = list.filter((p) => !this.hasLocation(p));
       await this.attachCats(missing);   // 只补缺定位这批的猫名，别把有定位的重查一遍
 
       this.jsData.missingPhotos = missing;
       this.jsData.missingGroups = this.buildMissingGroups(missing);
       this.jsData.missingLoaded = true;
-      this.setData({ missingLoaded: true, missingError: false, missingTruncated: truncated });
+      this.setData({ missingLoaded: true, missingError: false });
       this.applyGroups();
     } catch (e) {
       console.error("[loadMissing] - 加载失败:", e);
@@ -230,31 +238,47 @@ Page({
 
   // 取「有定位」的照片。坐标条件不被支持时退回全量再本地筛，
   // 宁可多拉一批也别让首屏直接白屏（客户端过滤本来就在，结果不会错）。
-  async fetchLocated() {
+  async fetchLocated(onProgress) {
     try {
-      return await this.fetchPhotos(LOCATED_FILTER);
+      return await this.fetchPhotos(LOCATED_FILTER, PHOTO_PROJECTION, onProgress);
     } catch (e) {
       console.warn("[fetchLocated] - 坐标过滤没生效，退回全量筛选:", e);
-      return this.fetchPhotos();
+      return this.fetchPhotos(null, PHOTO_PROJECTION, onProgress);
     }
   },
 
-  // 分页拉已过审照片，上限 MAX_PAGES * PAGE_SIZE 张；extra 是「有定位 / 缺定位」的过滤条件
-  async fetchPhotos(extra) {
+  // 拉全部已过审照片，读到不满一页为止；extra 是「有定位」之类的附加条件。
+  // 按 _id 排序保证分页稳定；照片的日期排序在 buildGroup 里本地做，不依赖查询顺序。
+  // count 只用来决定每轮发几页和显示进度，扫描期间有新增照片也会继续往后读，不会漏。
+  async fetchPhotos(extra, projection, onProgress) {
     const qf = Object.assign({ verified: true, deleted: { $ne: 1 } }, extra || {});
+    const col = app.cloud.db.collection("photo");
+    const { result: total } = await col.count(qf);
     const all = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const { result } = await app.cloud.db.collection("photo").find(qf, {
-        sort: { shooting_date: -1, _id: -1 },
-        skip: page * PAGE_SIZE,
-        limit: PAGE_SIZE,
-        projection: PHOTO_PROJECTION,
+    let skip = 0;
+    for (;;) {
+      const left = Math.max(1, Math.ceil(((total || 0) - skip) / PAGE_SIZE));
+      const pages = [];
+      // 同一轮同步发出，db 层合并成一次云函数调用
+      for (let i = 0; i < Math.min(PAGES_PER_ROUND, left); i++) {
+        pages.push(col.find(qf, {
+          sort: { _id: 1 },
+          skip: skip + i * PAGE_SIZE,
+          limit: PAGE_SIZE,
+          projection,
+        }));
+      }
+      const results = await Promise.all(pages);
+      let ended = false;
+      results.forEach(({ result }) => {
+        const list = result || [];
+        all.push(...list);
+        if (list.length < PAGE_SIZE) ended = true;
       });
-      const list = result || [];
-      all.push(...list);
-      if (list.length < PAGE_SIZE) return { list: all, truncated: false };
+      skip += pages.length * PAGE_SIZE;
+      if (onProgress) onProgress(all.length, Math.max(total || 0, all.length));
+      if (ended) return all;
     }
-    return { list: all, truncated: true };
   },
 
   // 批量补猫名 / 校区（每 20 个一批 $in）；多次调用是「合并」不是覆盖
@@ -816,10 +840,7 @@ Page({
     );
     let tip = "猫的位置会退回上一张带定位的照片。";
     if (locatedCount <= 1) {
-      // 列表被截断时更早的照片没进来，不能断言「唯一」，只说范围内的
-      tip = this.data.truncated
-        ? "已加载的照片里只有这一张带定位（列表已截断），清除后地图上可能就没有这只猫了。"
-        : "这是这只猫唯一带定位的照片，清除后它会从喵地图上消失。";
+      tip = "这是这只猫唯一带定位的照片，清除后它会从喵地图上消失。";
     } else if (isAnchor) {
       tip = "它是喵地图上这只猫当前位置的来源，清除后会退回上一张带定位的照片。";
     }

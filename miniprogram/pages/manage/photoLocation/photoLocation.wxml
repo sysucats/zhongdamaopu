@@ -14,18 +14,16 @@
   </view>
 
   <view class="admin-page-hint" wx:if="{{!campusCount}}">没有读到校区中心坐标，暂时不判断「校区外」。</view>
-  <view class="admin-page-hint" wx:if="{{truncated && mode !== 'missing'}}">带定位的照片超过 {{maxShown}} 张，只体检了最近的一部分。</view>
   <view class="admin-page-hint" wx:if="{{renderTruncated && mode !== 'missing'}}">列表太长，只显示了一部分，可以搜猫名缩小范围。</view>
 
   <!-- ============ 缺定位：已过审但没写坐标，地图上永远看不到 ============ -->
   <block wx:if="{{mode === 'missing'}}">
-    <view class="admin-page-hint" wx:if="{{missingLoading}}">加载中…</view>
+    <view class="admin-page-hint" wx:if="{{missingLoading}}">{{missingScanText || '加载中…'}}</view>
     <view class="admin-page-hint" wx:elif="{{missingError}}" bindtap="retryMissing">缺定位加载失败，点这里重试</view>
     <view class="admin-page-hint" wx:elif="{{!missingGroups.length}}">
       <block wx:if="{{keyword}}">没有匹配「{{keyword}}」的猫猫。</block>
       <block wx:else>所有已过审的照片都带定位。</block>
     </view>
-    <view class="admin-page-hint" wx:if="{{missingTruncated}}">已过审照片超过 {{maxShown}} 张，只统计了最近的一部分。</view>
 
     <view class="content-card loc-card" wx:for="{{missingGroups}}" wx:for-item="g" wx:key="cat_id">
       <view class="loc-head">
@@ -53,7 +51,7 @@
 
   <!-- ============ 有定位：可疑 / 全部 ============ -->
   <block wx:else>
-    <view class="admin-page-hint" wx:if="{{loading}}">加载中…</view>
+    <view class="admin-page-hint" wx:if="{{loading}}">{{scanText || '加载中…'}}</view>
     <view class="admin-page-hint" wx:elif="{{!viewGroups.length}}">
       <block wx:if="{{keyword}}">没有匹配「{{keyword}}」的猫猫。</block>
       <block wx:elif="{{mode === 'suspect'}}">没有发现可疑定位。</block>
