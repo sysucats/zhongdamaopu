@@ -403,7 +403,8 @@ Page({
         suspect = true;
       }
       if (!statusTag && !DATE_RE.test(date)) {
-        tags.push({ text: "日期格式", kind: "status-pending" });
+        // 空日期和非 YYYY-MM-DD 分开提示；地图按日期字符串选锚点，两种都会选错
+        tags.push({ text: date ? "日期不规范" : "缺拍摄日期", kind: "status-pending" });
         suspect = true;
       }
 
