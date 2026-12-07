@@ -513,6 +513,8 @@ Page({
         const vw = boxes[i] ? boxes[i].width : 0;
         if (periods[i] && vw && periods[i] * row.copies <= vw) periods[i] = 0;
       });
+      // 一屏 4 格：一行不超过 4 个就放得下，不启动滚动（正好 4 个时上面按宽度的判断会因浮点误差漏掉）
+      rows.forEach((row, i) => { if (row.apps.length <= 4) periods[i] = 0; });
 
       // 位移区间固定为 (-一份内容宽, 0]：右移的行从 -p 走到 0，左移的行从 0 走到 -p。
       // 走到边界时等价瞬跳回另一端，画面相同看不出。

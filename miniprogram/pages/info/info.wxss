@@ -173,9 +173,10 @@ page {
   overflow: hidden;
 }
 
+/* 行高由内容撑开：有摘要的行自然高一些，没有的矮一些；
+   不写死高度，系统字体调大时摘要也不会被 overflow 裁掉 */
 .fl-box {
   width: 100%;
-  height: 200rpx;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -183,10 +184,6 @@ page {
 .fl-box + .fl-box {
   margin-top: var(--space-sm);
 }
-
-/* 整行都没有动态摘要时，摘要那格（gap + 一行 18rpx 小字）不必空着。
-   高度 = 200 − (16 gap + 18×1.4 行高 − 6 上负边距) ≈ 165 */
-.fl-box.is-flat { height: 165rpx; }
 
 .fl-track {
   display: inline-flex;
