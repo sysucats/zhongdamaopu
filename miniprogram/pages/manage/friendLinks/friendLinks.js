@@ -51,13 +51,13 @@ const CENTER_STATUS_TEXT = {
   rejected: "已驳回",
 };
 
-// 标签配色沿用页面上报状态那套 class
+// 标签配色：值是 tag.wxss 里 .status-* 的后缀，与上报状态共用一套
 const CENTER_STATUS_CLASS = {
   pending: "pending",
-  active: "active",
-  hidden: "off",
-  blocked: "error",
-  rejected: "error",
+  active: "approved",
+  hidden: "cancelled",
+  blocked: "rejected",
+  rejected: "rejected",
 };
 
 // 状态下面那句话：把「接下来该干什么」说清楚，比只放一个标签有用
@@ -252,18 +252,18 @@ function hubState(app, manual) {
   if (manual) return { statusText: "", statusClass: "", updateText: "", silent: false };
   const days = daysSince(app.lastReportAt);
   if (days === null) {
-    return { statusText: "还没上报过", statusClass: "off", updateText: "还没上报过", silent: true };
+    return { statusText: "还没上报过", statusClass: "cancelled", updateText: "还没上报过", silent: true };
   }
   if (days >= SILENT_DAYS) {
     const text = `已沉默 ${days} 天`;
-    return { statusText: text, statusClass: "off", updateText: text, silent: true };
+    return { statusText: text, statusClass: "cancelled", updateText: text, silent: true };
   }
   if (days <= 0) {
-    return { statusText: "活跃 · 今天有上报", statusClass: "active", updateText: "今天更新", silent: false };
+    return { statusText: "活跃 · 今天有上报", statusClass: "approved", updateText: "今天更新", silent: false };
   }
   return {
     statusText: `活跃 · ${days} 天前上报`,
-    statusClass: "active",
+    statusClass: "approved",
     updateText: `${days} 天前更新`,
     silent: false,
   };
@@ -536,23 +536,23 @@ Page({
           stateTagClass = "pending";
         } else {
           stateText = res.hasKey || res.appid ? "已停用" : "未启用";
-          stateTagClass = "off";
+          stateTagClass = "cancelled";
         }
       } else if (state && state.status === "pending") {
         stateText = "等待审核";
         stateTagClass = "pending";
       } else if (state && state.status === "active") {
         stateText = "已上线";
-        stateTagClass = "active";
+        stateTagClass = "approved";
       } else if (state && state.status === "needProfile") {
         stateText = "缺名称";
         stateTagClass = "pending";
       } else if (state && state.status === "unconfigured") {
         stateText = "未启用";
-        stateTagClass = "off";
+        stateTagClass = "cancelled";
       } else if (state && (state.status === "rejected" || state.status === "error")) {
         stateText = "上报异常";
-        stateTagClass = "error";
+        stateTagClass = "rejected";
       }
 
       // 手动添加的图标存在本机私有桶，先换成带签名的临时地址再渲染
@@ -647,7 +647,7 @@ Page({
       centerApp: own,
       centerAppsText: text,
       centerStatusText: own ? CENTER_STATUS_TEXT[own.status] || own.status || "" : "",
-      centerStatusClass: own ? CENTER_STATUS_CLASS[own.status] || "off" : "",
+      centerStatusClass: own ? CENTER_STATUS_CLASS[own.status] || "cancelled" : "",
       reportReady,
       centerNote: (own && own.adminNote) || "",
       centerHint: own ? centerHint(own) : "",
