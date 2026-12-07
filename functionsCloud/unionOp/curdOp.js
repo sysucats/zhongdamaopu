@@ -2,7 +2,7 @@ const { createHash } = require('crypto')
 const { updateUser } = require('./userOp.js')
 const serials = require('./achievementSerial.js')
 const { awardMetric } = require('./achievement.js')
-const { createInternalCtx } = require('./_helper.js')
+const { createInternalCtx, reviveDates } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
@@ -135,7 +135,7 @@ module.exports = async (ctx) => {
         return { errMsg: 'unk req.', ok: false };;
     }
     const item_id = ctx.args?.item_id;
-    var data = ctx.args?.data;
+    var data = reviveDates(ctx.args?.data);
 
     if (collection === 'user' && operation === 'update') {
         return updateUser(ctx, data || {}, item_id);

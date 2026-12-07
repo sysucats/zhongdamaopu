@@ -1,3 +1,5 @@
+const { reviveDates } = require('./_helper.js')
+
 module.exports = async (ctx) => {
   const openid = ctx.args?.openid
   // 2026-09-19 加固：身份取不到（未登录/匿名会话）时不得继续——
@@ -145,7 +147,7 @@ async function updateUser(ctx, input, targetId, profileOnly = false) {
     ...(own ? ['userInfo', 'showcase_achievements', 'mapAccess'] : []),
     ...(admin ? ['manager', 'role', 'mapAccess'] : []),
   ];
-  const data = pick(input, fields);
+  const data = reviveDates(pick(input, fields));
   if (!Object.keys(data).length) return { ok: false, errMsg: 'no editable fields' };
   return db.collection('user').updateOne({ _id: targetId }, { $set: { ...data, mdate: new Date() } });
 }
