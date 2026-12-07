@@ -127,6 +127,6 @@
 }
 
 .picker-btn.danger {
-  background: var(--color-red-light);
+  background: var(--color-status-error-bg);
   color: var(--color-red);
 }
