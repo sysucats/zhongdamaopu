@@ -108,26 +108,33 @@ function sanitizeProfile(profile) {
   };
 }
 
+// 展示设置的结构版本，与小程序端 DISPLAY_VERSION 对齐
+const DISPLAY_VERSION = 2;
+
 function sanitizeDisplay(display) {
   const d = display || {};
-  // 隐藏整块与不限制互斥；hideAll 优先，避免存出矛盾配置。
+  // 隐藏整块只压显示，不和「不限制」互斥：取消隐藏后该全显示还是全显示。
   // 老客户端用 maxCount=0 表示隐藏整块，没有 hideAll 字段时按这条迁移。
   const hideAll = !!d.hideAll || (d.hideAll === undefined && Number(d.maxCount) === 0);
-  return {
+  const out = {
     // 隐藏整块时把 maxCount 一并落成 0：老版本客户端只认 maxCount=0 表示隐藏，
     // 若写成 1，老客户端会把本该隐藏的块渲染出一个条目。其余情况最小 1。
-    maxCount: hideAll ? 0 : Math.max(1, num(d.maxCount, 20)),
+    maxCount: hideAll ? 0 : Math.max(1, num(d.maxCount, 20) || 8),
     sortBy: SORT_BY.indexOf(d.sortBy) >= 0 ? d.sortBy : "manual",
     hideSilent: d.hideSilent !== false,
     showSelf: !!d.showSelf,
-    unlimited: !!d.unlimited && !hideAll,
+    unlimited: !!d.unlimited,
     hideAll,
     // 每日上报后自动补充活跃友链；skip 是用户删过的 appid，补的时候绕开
-    autoFill: !!d.autoFill,
+    autoFill: d.autoFill !== false,
     autoFillSkip: Array.isArray(d.autoFillSkip)
       ? d.autoFillSkip.map((x) => text(x, 64)).filter((x) => APPID_RE.test(x)).slice(0, 100)
       : [],
   };
+  // 只有新版客户端会带 displayV：带上才把 unlimited / autoFill 当成站长的选择存下来，
+  // 老客户端传的还是旧默认值，不标记版本，读取时继续按新默认补
+  if (Number(d.displayV) === DISPLAY_VERSION) out.displayV = DISPLAY_VERSION;
+  return out;
 }
 
 async function loadHubConfig(ctx) {

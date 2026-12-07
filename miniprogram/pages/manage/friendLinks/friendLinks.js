@@ -13,18 +13,25 @@ import { fallbackLogo, appLogo } from "../../../utils/assets";
 // 弹窗确认按钮用纯黑，不跟主题色走：这里多是错误提示，主题色（黄）压在深色底上看不清
 const MODAL_CONFIRM_COLOR = "#000000";
 
+// 展示设置的结构版本。2 起「不限制个数」「自动补充活跃友链」默认开，
+// 库里存的值就是站长的选择；老记录没有这个字段，读的时候按新默认补，
+// 免得沿用旧默认值的那两个 false 把新行为挡住
+const DISPLAY_VERSION = 2;
+
 const DEFAULT_DISPLAY = {
   maxCount: 8,
   sortBy: "manual",
   hideSilent: true,
   showSelf: false,
-  // 两个互斥的开关：勾一个自动关掉另一个；都关着才轮得到 maxCount 说话
-  unlimited: false,
+  // 默认不限制个数；「隐藏整块」只把整个区块藏起来，不改这个偏好，
+  // 两个都关着才轮得到 maxCount 说话
+  unlimited: true,
   hideAll: false,
   // 每日上报后，把中心里活跃、本机还没选的实例补到列表末尾（按 appid 去重）
-  autoFill: false,
+  autoFill: true,
   // 用户手动删掉的 appid：补过一次又被删，说明不想要，别再补回来
   autoFillSkip: [],
+  displayV: DISPLAY_VERSION,
 };
 
 const DEFAULT_LOGO = fallbackLogo;
@@ -101,14 +108,22 @@ function decorateDisplay(display) {
  * 只有「库里有 maxCount 但没有 hideAll 字段」才迁移，避免把新数据里的 0 误读。
  */
 function normalizeDisplay(raw) {
-  const d = Object.assign({}, DEFAULT_DISPLAY, raw || {});
+  const r = raw || {};
+  const d = Object.assign({}, DEFAULT_DISPLAY, r);
+  // 老记录的 unlimited / autoFill 是旧默认值（都是 false），不是站长的选择：
+  // 按新默认补成开，等这一版保存时带上 displayV，之后就照存的来
+  if (Number(r.displayV) !== DISPLAY_VERSION) {
+    d.unlimited = true;
+    d.autoFill = true;
+  }
+  d.displayV = DISPLAY_VERSION;
   if (raw && raw.hideAll === undefined && Number(d.maxCount) === 0) d.hideAll = true;
   d.hideAll = !!d.hideAll;
   // hideAll 时库里存的是 maxCount=0（老版本客户端只认这个值表示隐藏），不要提升成 1；
   // 其余情况才要求最小 1
   if (!d.hideAll) d.maxCount = Math.max(1, Number(d.maxCount) || DEFAULT_DISPLAY.maxCount);
-  // 互斥优先：隐藏整块压过不限制，避免保存出「又全显示又全隐藏」的矛盾配置
-  d.unlimited = !!d.unlimited && !d.hideAll;
+  // 隐藏整块只压显示，不清掉「不限制」：取消隐藏之后还是按不限制全显示
+  d.unlimited = !!d.unlimited;
   d.autoFill = !!d.autoFill;
   // 拷贝一份：Object.assign 只做浅合并，直接用会跟 DEFAULT_DISPLAY 共用同一个数组
   d.autoFillSkip = Array.isArray(d.autoFillSkip) ? d.autoFillSkip.slice(0, 100) : [];
@@ -1281,7 +1296,7 @@ Page({
     this.setData({ "display.maxCount": Math.max(1, Number(e.detail.value) || 1) });
   },
 
-  // 不限制个数与隐藏整块互斥：开一个就把另一个关掉
+  // 开「不限制」就顺手取消隐藏：想看全部，先得让它显示
   toggleUnlimited() {
     const unlimited = !this.data.display.unlimited;
     const patch = { "display.unlimited": unlimited };
@@ -1289,13 +1304,13 @@ Page({
     this.setData(patch);
   },
 
+  // 隐藏整块不动「不限制」的设定，取消隐藏后回到原来的显示条数
   toggleHideAll() {
     const hideAll = !this.data.display.hideAll;
     const patch = { "display.hideAll": hideAll };
-    if (hideAll) patch["display.unlimited"] = false;
     // 从「隐藏」切回「显示」：库里可能是老语义留下的 0，补一个合法值，
     // 否则滑块会卡在 0，保存时又被打回 0
-    else if (Number(this.data.display.maxCount) < 1) {
+    if (!hideAll && Number(this.data.display.maxCount) < 1) {
       patch["display.maxCount"] = DEFAULT_DISPLAY.maxCount;
     }
     this.setData(patch);
@@ -1346,7 +1361,8 @@ Page({
     try {
       await this.save();
     } catch (e) {
-      // save 里已经提示过
+      // save 只在成功时提示；失败必须自己弹出来，否则点「保存」像没反应
+      alertResult("保存失败", (e && e.message) || "");
     }
   },
 
@@ -1540,6 +1556,4 @@ Page({
       this.setData({ keyBusy: false });
     }
   },
-
-  noop() {},
 });

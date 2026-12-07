@@ -192,7 +192,7 @@ async function postReport(ctx, cfg, payload, key, appid) {
  * 中心没返回该 appid（被隐藏 / 被屏蔽）时打 missing 标记，不删条目——
  * 删不删由管理员在管理页决定，自动删除会造成「友链无故消失」。
  *
- * display.autoFill 打开时，顺带把中心里活跃、本机还没有的实例补到末尾。
+ * 顺带把中心里活跃、本机还没有的实例补到末尾（默认开，判断规则见 autoFill()）。
  * 只补不删、只按 appid 去重，删过的记在 display.autoFillSkip 里不再补。
  */
 async function syncFriendApps(ctx, cfg, apps, display) {
@@ -253,7 +253,10 @@ async function syncFriendApps(ctx, cfg, apps, display) {
  */
 async function autoFill(ctx, cfg, apps, display) {
   const d = display || {}
-  if (!d.autoFill) return 0
+  // 默认开：只有站长在新版管理页明确关过才是关。
+  // 老记录里的 autoFill=false 是旧默认值（那时候开关刚加、默认关），
+  // displayV 2 之前的记录一律按开处理，否则升级后谁都不会真正补链。
+  if (Number(d.displayV) >= 2 && !d.autoFill) return 0
   if (apps.length >= MAX_APPS) return 0
 
   const res = await ctx.httpclient.request(cfg.url, {

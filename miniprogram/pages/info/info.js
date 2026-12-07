@@ -14,13 +14,15 @@ const logo_img = appLogo;
 const app = getApp();
 
 // 友链展示策略的默认值，与 manage/friendLinks 页保持一致
+const FRIEND_DISPLAY_VERSION = 2;
 const FRIEND_DISPLAY_DEFAULT = {
   maxCount: 8,
   sortBy: "manual",
   hideSilent: true,
   showSelf: false,
-  // 两个互斥开关：不限制个数、隐藏整块；都关着才按 maxCount 截断
-  unlimited: false,
+  // 默认不限制个数；「隐藏整块」只是不显示这一块，不改这个偏好，
+  // 两个都关着才按 maxCount 截断
+  unlimited: true,
   hideAll: false,
 };
 
@@ -49,6 +51,8 @@ function fmtDay(value) {
 function buildFriendApps(friendLink, selfAppid) {
   const raw = (friendLink && friendLink.display) || {};
   const display = Object.assign({}, FRIEND_DISPLAY_DEFAULT, raw);
+  // 老记录里的 unlimited=false 是旧默认值，不是站长的选择（displayV 2 起才存真实选择）
+  if (Number(raw.displayV) !== FRIEND_DISPLAY_VERSION) display.unlimited = true;
   // 老数据用 maxCount=0 表示隐藏整块
   const hideAll = display.hideAll === true || (raw.hideAll === undefined && Number(raw.maxCount) === 0);
   const now = Date.now();
@@ -102,20 +106,36 @@ function buildFriendApps(friendLink, selfAppid) {
   return { apps };
 }
 
-// 跑马灯：两行对半切，第一行 1..⌈n/2⌉ 走左移，第二行剩下的走右移。
-// 位移交给 CSS transform + transition（合成层动画，不再逐帧 setData），
+// 跑马灯：一行放得下（≤ FL_SINGLE_ROW_MAX 个）就单行走，放不下才对半切两行，
+// 上行左移、下行右移。位移交给 CSS transform + transition（合成层动画，不再逐帧 setData），
 // 每 FL_STEP_MS 前进一格（＝一张卡片），走完停住，一格一格地移。
 const FL_STEP_MS = 2200; // 一格的总周期：动画 + 停顿
 const FL_ANIM_MS = 460; // 单格过渡时长
 const FL_COPIES_MAX = 6;
+const FL_SINGLE_ROW_MAX = 8; // 一行的容量：超过这个数才拆成两行
 
 function buildFriendRows(apps) {
-  const half = Math.ceil(apps.length / 2);
-  const rows = [apps.slice(0, half), apps.slice(half)];
-  // dir：+1 内容右移、-1 内容左移；上下两行反着走
+  let rows;
+  if (apps.length <= FL_SINGLE_ROW_MAX) {
+    rows = [apps.slice()];
+  } else {
+    const half = Math.ceil(apps.length / 2);
+    rows = [apps.slice(0, half), apps.slice(half)];
+  }
+  // dir：+1 内容右移、-1 内容左移；两行时上下反着走，单行就只是左移
+  // hasStats：这一行里只要有一个实例有动态摘要（猫/照片/帖子），整行就按有摘要的高度排，
+  // 否则这一行不必给摘要留空位
   return rows
     .filter((r) => r.length)
-    .map((r, i) => ({ key: "r" + i, apps: r, copies: 2, offset: 0, dur: 0, dir: i % 2 === 0 ? -1 : 1 }));
+    .map((r, i) => ({
+      key: "r" + i,
+      apps: r,
+      copies: 2,
+      offset: 0,
+      dur: 0,
+      dir: i % 2 === 0 ? -1 : 1,
+      hasStats: r.some((a) => !!(a && a.statsText)),
+    }));
 }
 
 function selfAppid() {
@@ -130,7 +150,7 @@ Page({
   data: {
     logo_img,
     friendApps: [],
-    // 两行跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
+    // 跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
     flRows: [],
     friendDetail: null,
     friendLinkImgLoaded: false,
@@ -435,7 +455,7 @@ Page({
     });
   },
 
-  // ---------- 友链跑马灯：上行向右、下行向左，手指按住即停 ----------
+  // 友链跑马灯：一条轨道按格推进，两行时下行反向
 
   /**
    * 先按默认份数渲染，量出一份内容宽度与视口宽度；
@@ -654,7 +674,7 @@ Page({
       const res = await api.friendLinkOp({ op: "logos", ids });
       const map = (res && res.ok && res.logos) || {};
       if (!Object.keys(map).length) return;
-      // 两行跑马灯里的卡片是同一批对象的副本，按 appid 逐处改
+      // 跑马灯里的卡片是同一批对象的副本，按 appid 逐处改
       const patch = {};
       (this.data.friendApps || []).forEach((a, i) => {
         if (map[a.appid]) patch[`friendApps[${i}].logo`] = map[a.appid];

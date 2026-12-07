@@ -10,6 +10,12 @@ Page({
     text_cfg: text_cfg,
     github_link: "https://github.com/sysucats/zhongdamaopu",
     update_log: [{
+      version: "v2.1.2",
+      content: [
+        "修复友链显示和设置问题"
+      ],
+      time: "2026/12/7"
+    }, {
       version: "v2.1.1",
       content: [
         "猫谱宇宙启动，友链功能升级"

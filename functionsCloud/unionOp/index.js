@@ -56,7 +56,8 @@ const {
 // v1.30 friendLinkOp 密钥改为只能从中心领取：新增 op=keygen / setkey，
 //       enable 不再生成密钥；登录只登记 appid，不自动配钥
 // v1.31 display 增加 autoFill / autoFillSkip（每日上报后自动补充活跃友链）
-const FUNCTION_VERSION = 'v1.31'
+// v1.32 display 增加 displayV=2：「不限制个数」「自动补充」默认开，隐藏整块不再清掉不限制
+const FUNCTION_VERSION = 'v1.32'
 
 const actionMap = {
     curdOp: curdOpHandler,

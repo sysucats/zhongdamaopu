@@ -27,6 +27,7 @@
 //         没密钥时静默跳过并提示去「友链管理 → 上传密钥」配置
 //   v1.21 上报后按 display.autoFill 自动补充中心里活跃的友链到列表末尾（按 appid 去重，
 //         display.autoFillSkip 里的不补），只补不删
+//   v1.22 自动补充改默认开：display.displayV<2 的老记录按开处理，站长明确关过的才不补
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
@@ -41,7 +42,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.21'
+const FUNCTION_VERSION = 'v1.22'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）

@@ -52,7 +52,7 @@
 
   <view class="content-card friend-links">
     <view wx:for="{{flRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key"
-          class="fl-box" data-row="{{ri}}"
+          class="fl-box {{row.hasStats ? '' : 'is-flat'}}" data-row="{{ri}}"
           bindtouchstart="onFlTouchStart" bindtouchmove="onFlTouchMove"
           bindtouchend="onFlTouchEnd" bindtouchcancel="onFlTouchEnd">
       <view class="fl-track" style="transform: translate3d({{row.offset}}px, 0, 0); transition-duration: {{row.dur}}ms;">

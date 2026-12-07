@@ -164,7 +164,8 @@ page {
 }
 
 
-/* 友链：固定两行跑马灯。位移由 js 写 translate3d、wxss 只给过渡曲线，
+/* 友链：跑马灯，行数由 js 按条数决定（≤8 一行，更多两行）。
+   位移由 js 写 translate3d、wxss 只给过渡曲线，
    动画跑在合成层，比逐帧改 scroll-left 平滑得多 */
 .friend-links {
   padding-left: 0;
@@ -183,6 +184,10 @@ page {
   margin-top: var(--space-sm);
 }
 
+/* 整行都没有动态摘要时，摘要那格（gap + 一行 18rpx 小字）不必空着。
+   高度 = 200 − (16 gap + 18×1.4 行高 − 6 上负边距) ≈ 165 */
+.fl-box.is-flat { height: 165rpx; }
+
 .fl-track {
   display: inline-flex;
   vertical-align: top;
@@ -195,11 +200,13 @@ page {
 .fl-group {
   display: inline-flex;
   /* 组内不再留接缝：间距由卡片的左右 padding 出，
-     4 张正好 750rpx（= 屏宽），一屏刚好 4 个不多不少 */
+     4 张正好等于卡片内容宽，一屏刚好 4 个不多不少 */
 }
 
 .friend-link {
-  width: 187.5rpx; /* 750rpx / 4 */
+  /* 一格 = 卡片内容宽的四分之一：屏宽减掉 page 的左右留白（--space-lg × 2）。
+     这张卡片的左右内边距被 .friend-links 归零，所以内容宽就是屏宽减这 64rpx */
+  width: calc((100vw - var(--space-lg) * 2) / 4);
   box-sizing: border-box;
   flex: 0 0 auto;
   padding: 0 12rpx; /* 左右各半格 → 相邻卡片之间是 24rpx，与组间接缝一致 */
