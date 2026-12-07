@@ -20,6 +20,20 @@ export const SKIP = {
   },
 }
 
+// 以新库为准、原样保留的文档：只在新库里配置过的东西（例如友链中心的账号、密钥和
+// 展示设置）。清库时不删，源库里的同名文档不导，计数和校验都不算它们。
+// 这些文档可能含私钥，脚本只按 _id 圈定范围，从不把内容读到本机。
+export const KEEP_TARGET = {
+  setting: {
+    ids: ['friendLink', 'hubAccount', 'hubConfig', 'hubDailyGate', 'hubState'],
+    why: '友链展示配置与友链中心账号、密钥只在新库里配置过，以新库为准',
+  },
+}
+
+export function keepIdsOf(name) {
+  return KEEP_TARGET[name] ? KEEP_TARGET[name].ids : undefined
+}
+
 // 文档级过滤：源库里不该存在的脏数据，extract 阶段直接丢掉，不进 ndjson
 //
 // 键是集合名，drop 返回 true 的文档丢弃。条数、校验都按过滤后的算。
@@ -30,6 +44,10 @@ function isPlainId(v) {
 }
 
 export const DOC_FILTERS = {
+  setting: {
+    drop: (doc) => KEEP_TARGET.setting.ids.includes(doc._id),
+    why: '新库里已有、以新库为准的文档（见 KEEP_TARGET）',
+  },
   // 点赞记录的 type / count 只会由代码写成数字，item_id 是照片 _id（只含字母数字）。
   // 不符合的全是接口扫描器写进来的注入探测载荷（如 "' union select 1-- "），
   // 载荷有的在 type / count 里，有的在 item_id 里

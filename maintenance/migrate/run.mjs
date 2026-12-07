@@ -20,7 +20,7 @@ import readline from 'node:readline'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '../test-cloud/lib/cloud.mjs'
-import { SKIP, shouldImport, shouldPurge } from './schema.mjs'
+import { SKIP, KEEP_TARGET, keepIdsOf, shouldImport, shouldPurge } from './schema.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
@@ -98,6 +98,9 @@ function plan() {
     ...skipped.filter((c) => shouldPurge(c.name)).map((c) => c.name),
   ])]
   console.log(`\n清库范围：${purgeNames.length} 个集合（要导入的 + 标记 purge 的残留）`)
+  for (const [name, k] of Object.entries(KEEP_TARGET)) {
+    console.log(`  保留 ${name} 里以新库为准的 ${k.ids.length} 个文档：${k.ids.join(' ')}（${k.why}）`)
+  }
 }
 
 async function reset() {
@@ -109,8 +112,8 @@ async function reset() {
   console.log(`\n清空 ${names.length} 个集合`)
   let removed = 0
   for (const name of names) {
-    const r = await withRetry(() => migrate({ op: 'truncate', collection: name }), `truncate ${name}`)
-    const left = await withRetry(() => migrate({ op: 'count', collection: name }), `count ${name}`)
+    const r = await withRetry(() => migrate({ op: 'truncate', collection: name, keepIds: keepIdsOf(name) }), `truncate ${name}`)
+    const left = await withRetry(() => migrate({ op: 'count', collection: name, keepIds: keepIdsOf(name) }), `count ${name}`)
     if (left.total) throw new Error(`${name} 清空后还剩 ${left.total} 条`)
     removed += r.removed || 0
     console.log(`  ${name.padEnd(22)} 清掉 ${String(r.removed || 0).padStart(7)} 条`)
@@ -181,11 +184,11 @@ async function runImport() {
   const results = []
   for (const col of targets) {
     const sent = await importCollection(col)
-    let after = await withRetry(() => migrate({ op: 'count', collection: col.name }), `count ${col.name}`)
+    let after = await withRetry(() => migrate({ op: 'count', collection: col.name, keepIds: keepIdsOf(col.name) }), `count ${col.name}`)
     let repaired = 0
     if (after.total !== col.count) {
       repaired = await repairCollection(col, col.count - after.total)
-      after = await withRetry(() => migrate({ op: 'count', collection: col.name }), `count ${col.name}`)
+      after = await withRetry(() => migrate({ op: 'count', collection: col.name, keepIds: keepIdsOf(col.name) }), `count ${col.name}`)
     }
     const ok = sent === col.count && after.total === col.count
     results.push({ name: col.name, expected: col.count, sent, cloud: after.total, ok, repaired })
@@ -199,7 +202,7 @@ async function verify(results) {
   let bad = 0
   for (const r of results) {
     const cloud = r.cloud == null
-      ? (await withRetry(() => migrate({ op: 'count', collection: r.name }), `count ${r.name}`)).total
+      ? (await withRetry(() => migrate({ op: 'count', collection: r.name, keepIds: keepIdsOf(r.name) }), `count ${r.name}`)).total
       : r.cloud
     const ok = cloud === r.expected
     if (!ok) bad++
@@ -217,7 +220,7 @@ async function verify(results) {
       .filter(([f, ts]) => ts.includes('Date') && !ts.includes('string') && !f.includes('.'))
       .map(([f]) => f)
     if (!fields.length) continue
-    const { docs } = await migrate({ op: 'sample', collection: c.name, limit: 3 })
+    const { docs } = await migrate({ op: 'sample', collection: c.name, keepIds: keepIdsOf(c.name), limit: 3 })
     for (const doc of docs || []) {
       for (const f of fields) {
         const v = doc[f]
