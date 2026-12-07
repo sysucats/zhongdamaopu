@@ -153,6 +153,8 @@ Page({
     // 跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
     flRows: [],
     friendDetail: null,
+    // 弹窗开关单独一个字段：关闭动画期间 friendDetail 还要留着，内容不能先没了
+    friendDetailShow: false,
     friendLinkImgLoaded: false,
     text_cfg: text_cfg,
 
@@ -703,11 +705,11 @@ Page({
     const appid = e.currentTarget.dataset.appid;
     const hit = (this.data.friendApps || []).filter((a) => a.appid === appid)[0];
     if (!hit) return;
-    this.setData({ friendDetail: hit });
+    this.setData({ friendDetail: hit, friendDetailShow: true });
   },
 
   closeFriendDetail() {
-    this.setData({ friendDetail: null });
+    this.setData({ friendDetailShow: false });
   },
 
   // 弹窗内点图片：全屏预览
@@ -720,7 +722,7 @@ Page({
   openFriendApp() {
     const d = this.data.friendDetail;
     if (!d) return;
-    this.setData({ friendDetail: null });
+    this.setData({ friendDetailShow: false });
     wx.navigateToMiniProgram({
       appId: d.appid,
       fail: (err) => {
@@ -736,9 +738,6 @@ Page({
       },
     });
   },
-
-  // 阻止点弹窗本体时冒泡到遮罩（会直接把弹窗关掉）
-  noop() {},
 
   /**
    * 图裂了先别认输：快照里的链接可能已过期，现取一张新的再试一次；还是不行才换默认图。
