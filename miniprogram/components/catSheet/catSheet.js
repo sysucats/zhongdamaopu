@@ -9,13 +9,14 @@ Component({
   methods: {
     noop() {},
 
+    // close 事件的 detail.picked：true 表示选了一只猫要进主页，false 表示没选就关掉了
     close() {
-      this.triggerEvent("close");
+      this.triggerEvent("close", { picked: false });
     },
 
     open(e) {
       const cat_id = e.currentTarget.dataset.id;
-      this.close();
+      this.triggerEvent("close", { picked: !!cat_id });
       if (!cat_id) return;
       wx.navigateTo({
         url: `/pages/genealogy/detailCat/detailCat?cat_id=${cat_id}`,

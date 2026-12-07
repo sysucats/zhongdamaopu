@@ -1414,7 +1414,6 @@ Page({
     this.setData({ 'newsList[0].cats': ids.map(id => briefs[id]).filter(Boolean) });
   },
 
-  // 点击弹窗内猫猫头像：关闭弹窗并进入猫咪主页
   // 点击弹窗内的关联猫：先关弹窗、记为已读；一只直接进主页，多只弹底部列表再选
   _catTapEvent() {
     const cats = (this.data.newsList[0] && this.data.newsList[0].cats) || [];
@@ -1429,8 +1428,12 @@ Page({
     }
   },
 
-  closeNewsCatSheet() {
+  // 选了猫就去主页；没选就关掉列表时把公告弹窗放回来，免得这条公告就此看不到（它已记为已读）
+  closeNewsCatSheet(e) {
     this.setData({ newsCatSheet: false });
+    if (!(e && e.detail && e.detail.picked)) {
+      this.newsModal.showNewsModal();
+    }
   },
 
   _cancelEvent() {
