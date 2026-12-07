@@ -20,6 +20,26 @@ export const SKIP = {
   },
 }
 
+// 文档级过滤：源库里不该存在的脏数据，extract 阶段直接丢掉，不进 ndjson
+//
+// 键是集合名，drop 返回 true 的文档丢弃。条数、校验都按过滤后的算。
+// 合法的文档 id：备份里的 ObjectId，或只含字母数字的字符串（照片 _id 两种都有）
+function isPlainId(v) {
+  if (v && typeof v === 'object' && typeof v.toHexString === 'function') return true
+  return typeof v === 'string' && /^[0-9A-Za-z_-]+$/.test(v)
+}
+
+export const DOC_FILTERS = {
+  // 点赞记录的 type / count 只会由代码写成数字，item_id 是照片 _id（只含字母数字）。
+  // 不符合的全是接口扫描器写进来的注入探测载荷（如 "' union select 1-- "），
+  // 载荷有的在 type / count 里，有的在 item_id 里
+  inter: {
+    drop: (doc) => typeof doc.type === 'string' || typeof doc.count === 'string'
+      || !isPlainId(doc.item_id),
+    why: 'type / count 为字符串或 item_id 不是合法 id 的扫描器注入载荷',
+  },
+}
+
 // 字段级清洗：源库里同一个字段混着两种写法，导入时统一成新代码写的那种
 //
 // 键是「集合.字段路径」，值是转换函数。只在 extract 阶段生效，
