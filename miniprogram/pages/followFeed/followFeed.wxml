@@ -1,5 +1,20 @@
 <!--pages/followFeed/followFeed.wxml-->
 
+<!-- 推荐卡片：头像、名字、推荐理由（图标 + 短词）、关注按钮。顶部横滑条和新用户的整块推荐共用 -->
+<template name="rec-card">
+  <view class="rec-card {{item.to_star ? 'is-star' : ''}}" data-cat_id="{{item._id}}" bindtap="toCat" hover-class="rec-card-hover">
+    <image wx:if="{{item.avatar}}" class="rec-avatar" mode="aspectFill" src="{{item.avatar.photo_compressed || item.avatar.photo_id}}" lazy-load="true"></image>
+    <image wx:else class="rec-avatar" mode="aspectFill" src="/pages/public/images/info/btn/cat_head.png" lazy-load="true"></image>
+    <view class="rec-name">{{item.name}}</view>
+    <view class="rec-reason"><text wx:if="{{item.reasonIcon}}" class="iconfont {{item.reasonIcon}}"></text><text class="rec-reason-text">{{item.reasonText}}</text></view>
+    <view class="form-button compact rec-btn {{item.followed ? 'done' : 'primary'}}"
+      catchtap="followFromRecommend" data-catid="{{item._id}}" data-index="{{index}}"
+      aria-role="button" aria-label="{{item.followed ? '已关注' + item.name + '，点按取消关注' : '关注' + item.name}}">
+      <text wx:if="{{!item.followed}}" class="iconfont icon-heart"></text>{{item.followed ? '已关注' : '关注'}}
+    </view>
+  </view>
+</template>
+
 <scroll-view id="comment-list" scroll-y="true" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
 
   <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="story-bar" wx:if="{{followCats && followCats.length > 0}}">
@@ -19,6 +34,17 @@
       </block>
     </view>
   </scroll-view>
+
+  <!-- 推荐关注（已关注 1 到 recommendThreshold-1 只）：头像栏下面一条横滑，不被动态挤到底部 -->
+  <view class="rec-strip" wx:if="{{!recommendCold && followCats.length > 0 && recommendCats.length > 0 && !currentCatId}}">
+    <view class="rec-head">
+      <view class="rec-title">可能也想关注</view>
+      <view class="rec-shuffle" bindtap="shuffleRecommend" hover-class="rec-shuffle-hover" aria-role="button" aria-label="换一批"><text class="iconfont icon-refresh"></text></view>
+    </view>
+    <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="rec-row">
+      <block wx:for="{{recommendCats}}" wx:key="_id"><template is="rec-card" data="{{item, index}}" /></block>
+    </scroll-view>
+  </view>
 
   <view class="selected-cat" wx:if="{{currentCatId}}">
     <view class="cat-name">{{currentCatName}}的动态：</view>
@@ -102,43 +128,16 @@
   </view><!-- 留言 -->
   </block>
 
-  <!-- 首次进入、推荐还没算出来时的占位，避免空屏 -->
-  <view class="rec-loading" wx:if="{{recommendLoading && recommendCats.length === 0}}">正在挑几只猫猫…</view>
-
-  <!-- 推荐关注：关注少于 3 只时展示，解决「新用户打开什么都没有」 -->
-  <view class="rec-section" wx:if="{{recommendCats.length > 0}}">
+  <!-- 推荐关注（还没关注任何猫）：整块两列放在页面主体位置。首次进入、推荐还没算出来时先给占位，避免空屏。
+       recommendCold 在算推荐时定下来，在这里关注了第一只也不换成横滑条，免得整块跳走 -->
+  <view class="rec-loading" wx:if="{{recommendLoading && recommendCats.length === 0 && !followCats.length}}">正在挑几只猫猫…</view>
+  <view class="rec-section" wx:if="{{recommendCold && recommendCats.length > 0 && !currentCatId}}">
     <view class="rec-head">
-      <view class="rec-title">{{followCats && followCats.length ? '再关注几只，猫友圈更热闹' : '先认识几只猫吧'}}</view>
-      <view class="rec-sub">关注后，它们的新照片和便利贴会出现在这里</view>
+      <view class="rec-title">先认识几只猫吧</view>
+      <view class="rec-shuffle" bindtap="shuffleRecommend" hover-class="rec-shuffle-hover" aria-role="button" aria-label="换一批"><text class="iconfont icon-refresh"></text></view>
     </view>
-
     <view class="rec-grid">
-      <view class="rec-card {{item.to_star ? 'is-star' : ''}}"
-        wx:for="{{recommendCats}}"
-        wx:key="_id"
-        data-cat_id="{{item._id}}"
-        bindtap="toCat"
-        hover-class="rec-card-hover">
-        <view class="rec-card-top">
-          <image wx:if="{{item.avatar}}" class="rec-avatar" mode="aspectFill" src="{{item.avatar.photo_compressed || item.avatar.photo_id}}" lazy-load="true"></image>
-          <image wx:else class="rec-avatar" mode="aspectFill" src="/pages/public/images/info/btn/cat_head.png" lazy-load="true"></image>
-          <view class="rec-card-name">
-            <view class="rec-name">{{item.name}}</view>
-            <view class="rec-campus">{{item.campus || '未知校区'}}</view>
-          </view>
-        </view>
-        <view class="rec-reason {{item.reasonTone}}">{{item.reasonText}}</view>
-        <view class="rec-btn {{item.followed ? 'followed' : ''}}"
-          hover-class="rec-btn-hover"
-          catchtap="followFromRecommend"
-          data-catid="{{item._id}}"
-          data-index="{{index}}">{{item.followed ? '已关注' : '+ 关注'}}</view>
-      </view>
-    </view>
-
-    <view class="rec-foot">
-      <view class="rec-shuffle" bindtap="shuffleRecommend">换一批</view>
-      <view class="rec-link" bindtap="toGenealogy">去猫谱逛逛 ›</view>
+      <block wx:for="{{recommendCats}}" wx:key="_id"><template is="rec-card" data="{{item, index}}" /></block>
     </view>
   </view>
 
