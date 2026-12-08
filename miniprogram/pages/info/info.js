@@ -305,6 +305,7 @@ Page({
   },
 
   onUnload() {
+    app.globalData.eventBus.$off('friendLinksUpdated', this.onFriendLinksUpdated);
     this.stopFriendMarquee();
     clearTimeout(this._flResume);
     this._flOffs = null;
@@ -312,20 +313,10 @@ Page({
   },
 
   onLoad: async function (options) {
-    const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
-
-    const { apps } = buildFriendApps(friendLinkRes, selfAppid());
-    for (let i = 0; i < apps.length; i++) {
-      apps[i].logo = await signCosUrl(apps[i].logo);
-    }
-    this.setData({
-      friendApps: apps,
-      flRows: buildFriendRows(apps),
-    }, () => this.startFriendMarquee());
-
-    // 中心托管的 logo 只有 10 分钟有效的临时链接，库里存的那张早过期了，
-    // 这里现取一批新的；取不到就保留旧值（binderror 会兜成默认图）。
-    this.refreshFriendLogos();
+    // 友链管理页保存后会发 friendLinksUpdated：这里只记一笔，回到本页 onShow 时再重载
+    this.onFriendLinksUpdated = () => { this._friendLinksDirty = true; };
+    app.globalData.eventBus.$on('friendLinksUpdated', this.onFriendLinksUpdated);
+    await this.loadFriendLinks();
 
     // 设置为特邀用户
     const { query } = wx.getLaunchOptionsSync();
@@ -339,8 +330,12 @@ Page({
   onShow: async function () {
     // 切换自定义tab
     showTab(this);
-    // 从别的页返回：跑马灯接着滚，位置沿用上次
-    if (this._flOffs && this._flOffs.length) {
+    // 友链管理页保存过：重新读友链，跑马灯从头开始
+    if (this._friendLinksDirty) {
+      this._friendLinksDirty = false;
+      this.loadFriendLinks();
+    } else if (this._flOffs && this._flOffs.length) {
+      // 从别的页返回：跑马灯接着滚，位置沿用上次
       this._flPaused = false;
       this.startFriendTimer();
     }
@@ -463,6 +458,28 @@ Page({
    * 先按默认份数渲染，量出一份内容宽度与视口宽度；
    * 份数不够铺满（短列表会露白）就加份后重量一次。
    */
+  // 读友链设置 → 签 logo → 排行 → 启动跑马灯。onLoad 调一次，友链管理页保存后返回时再调
+  async loadFriendLinks() {
+    const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
+
+    const { apps } = buildFriendApps(friendLinkRes, selfAppid());
+    for (let i = 0; i < apps.length; i++) {
+      apps[i].logo = await signCosUrl(apps[i].logo);
+    }
+    // 重载时旧行的滚动状态作废；隐藏整块后 friendApps 为空，startFriendMarquee 不会重建这些
+    this.stopFriendMarquee();
+    this._flOffs = null;
+    this._flPeriods = null;
+    this.setData({
+      friendApps: apps,
+      flRows: buildFriendRows(apps),
+    }, () => this.startFriendMarquee());
+
+    // 中心托管的 logo 只有 10 分钟有效的临时链接，库里存的那张早过期了，
+    // 这里现取一批新的；取不到就保留旧值（binderror 会兜成默认图）。
+    this.refreshFriendLogos();
+  },
+
   startFriendMarquee() {
     this.stopFriendMarquee();
     if (!this.data.friendApps.length) return;

@@ -1516,6 +1516,8 @@ Page({
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "保存失败");
       // 快照取提交时的内容：保存途中又改了的话，按钮仍然可点
       this.resetSnapshot(sent);
+      // 关于页据此在下次 onShow 时重载友链
+      getApp().globalData.eventBus.$emit('friendLinksUpdated');
       if (!silent) wx.showToast({ title: "已保存", icon: "success" });
       return true;
     } finally {
