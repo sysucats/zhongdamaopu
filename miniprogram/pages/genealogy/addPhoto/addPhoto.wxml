@@ -1,5 +1,5 @@
 <!-- 禁用页面滚动（地图选点打开时） -->
-<page-meta page-style="{{pageMetaStyle}}"></page-meta>
+<page-meta page-style="{{picker.show ? 'overflow: hidden;' : ''}}"></page-meta>
 
 <!-- 坐标格式化 WXS -->
 <wxs module="fmt">
@@ -72,7 +72,7 @@ module.exports = {
           <button class="form-button primary" bindtap="uploadSingleClick" data-index="{{index}}" disabled="{{!item.shooting_date || !item.file.path || uploading}}">确定上传</button>
         </view>
       </view>
-      <view class="save-bar" wx:if="{{photos.length && !mapPickerVisible}}">
+      <view class="save-bar" wx:if="{{photos.length && !picker.show}}">
         <button class="form-button photo-add-button" bindtap="chooseImg" disabled="{{uploading}}" aria-label="添加照片"><text class="iconfont icon-photo-plus"></text></button>
         <button class="form-button primary save-button" bindtap="uploadAllClick" disabled="{{uploading}}" loading="{{uploading}}">全部上传</button>
       </view>
@@ -81,39 +81,16 @@ module.exports = {
 </view>
 
 <!-- 地图选点浮层 -->
-<map
-  wx:if="{{mapPickerVisible}}"
-  id="photoMapPicker"
-  class="picker-map"
-  latitude="{{mapPickerInitLat}}"
-  longitude="{{mapPickerInitLng}}"
-  scale="{{mapPickerScale}}"
-  min-scale="3"
-  max-scale="20"
-  enable-zoom="{{true}}"
-  enable-scroll="{{true}}"
-  bindregionchange="onMapRegionChange"
-  show-location="{{false}}"
->
-  <cover-view class="picker-crosshair">
-    <cover-view class="crosshair-v"></cover-view>
-    <cover-view class="crosshair-h"></cover-view>
-  </cover-view>
-  <!-- 缩放按钮 -->
-  <cover-view class="picker-zoom-bar">
-    <cover-view class="zoom-btn" bindtap="zoomMapIn">+</cover-view>
-    <cover-view class="zoom-divider"></cover-view>
-    <cover-view class="zoom-btn" bindtap="zoomMapOut">−</cover-view>
-  </cover-view>
-  <cover-view class="picker-bottom-bar">
-    <cover-view class="picker-title">选择拍摄位置</cover-view>
-    <cover-view class="picker-hint">拖动地图，将准星对准拍摄位置</cover-view>
-    <cover-view class="picker-actions">
-      <cover-view class="picker-btn" bindtap="cancelMapPicker">取消</cover-view>
-      <cover-view class="picker-btn primary" bindtap="confirmMapPicker">{{mapPickerConfirming ? '确认中…' : '确定位置'}}</cover-view>
-    </cover-view>
-  </cover-view>
-</map>
+<map-picker
+  show="{{picker.show}}"
+  latitude="{{picker.latitude}}"
+  longitude="{{picker.longitude}}"
+  scale="{{picker.scale}}"
+  title="选择拍摄位置"
+  hint="拖动地图，将准星对准拍摄位置"
+  bind:confirm="onPickerConfirm"
+  bind:cancel="onPickerCancel"
+/>
 
 <!-- 个人信息修改组件 -->
 <modifyUserInfo show="{{showEdit}}" bind:close="closeEdit"></modifyUserInfo>
