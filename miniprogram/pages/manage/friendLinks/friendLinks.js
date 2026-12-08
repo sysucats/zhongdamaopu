@@ -668,7 +668,19 @@ Page({
   onAccountInput(e) {
     const field = e.currentTarget.dataset.field;
     const value = e.detail.value;
+    const prevEmail = String(this.data.accountForm.email || "").trim();
     this.setData({ ["accountForm." + field]: value, accountError: "" });
+    // 邮箱改了，之前那封就白发了：码与图形验证码都是绑在那个邮箱上的，
+    // 留着只会让人拿旧码提交、报「验证码不对」。清干净，逼着重新取图发信。
+    if (field === "email" && this.data.codeSent && String(value || "").trim() !== prevEmail) {
+      if (this._codeTimer) {
+        clearInterval(this._codeTimer);
+        this._codeTimer = null;
+      }
+      this.setData({ codeSent: false, codeWait: 0, "accountForm.code": "" });
+      this.loadCaptcha();
+      return;
+    }
     // 图形验证码填满就自动发信，不用再点一次按钮
     if (field === "captchaCode" && String(value || "").replace(/\s/g, "").length === 4) {
       this.sendCode();

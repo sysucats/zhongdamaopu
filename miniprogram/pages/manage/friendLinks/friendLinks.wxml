@@ -41,9 +41,13 @@
                   data-mode="login" bindtap="switchAccountMode">登录</view>
           </view>
 
+          <view class="hub-tip hub-intro" wx:if="{{accountMode === 'register'}}">
+            连接猫谱宇宙后，可以快速添加友情链接。完成上报配置后，你的小程序也将出现在猫谱官网以及其他猫谱小程序的友链栏。
+          </view>
+
           <view class="field-label field-required">用户名</view>
           <input class="field-input" value="{{accountForm.username}}" data-field="username"
-                 bindinput="onAccountInput" maxlength="24" placeholder="小写字母、数字、下划线" />
+                 bindinput="onAccountInput" maxlength="24" placeholder="3-24 位，小写字母、数字、下划线、连字符" />
 
           <block wx:if="{{accountMode === 'register'}}">
             <view class="field-label field-required">邮箱</view>
@@ -84,7 +88,7 @@
           <view class="field-hint hub-err" wx:if="{{accountError}}">{{accountError}}</view>
 
           <view class="field-hint" wx:if="{{accountMode === 'register'}}">
-            密码无法找回，请记好。
+            忘记密码可在猫谱官网用注册邮箱重设。
           </view>
 
           <button class="form-button primary hub-report-btn" bindtap="submitAccount" disabled="{{accountBusy}}">

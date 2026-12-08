@@ -57,7 +57,9 @@ const {
 //       enable 不再生成密钥；登录只登记 appid，不自动配钥
 // v1.31 display 增加 autoFill / autoFillSkip（每日上报后自动补充活跃友链）
 // v1.32 display 增加 displayV=2：「不限制个数」「自动补充」默认开，隐藏整块不再清掉不限制
-const FUNCTION_VERSION = 'v1.32'
+// v1.33 friendLinkOp 注册补齐中心的新要求：新增 op=captcha（图形验证码取图）/
+//       op=sendcode（带图答案发邮箱验证码），register 改成带 email + code
+const FUNCTION_VERSION = 'v1.33'
 
 const actionMap = {
     curdOp: curdOpHandler,

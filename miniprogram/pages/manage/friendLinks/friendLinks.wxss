@@ -89,6 +89,9 @@
 
 .hub-err { color: var(--color-red-deep); }
 
+/* 注册前的说明：出现在分段控件下面，只占一块灰底，不和字段抢注意力 */
+.hub-intro { margin: 8rpx 0 24rpx; }
+
 /* 审核状态说明：紧贴标题，和下面第一个字段拉开一点，别和字段标签粘在一起 */
 .hub-center-hint { margin-top: 8rpx; margin-bottom: 12rpx; }
 .hub-account-btn { margin-top: 16rpx; }
