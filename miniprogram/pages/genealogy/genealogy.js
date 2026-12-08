@@ -844,6 +844,18 @@ Page({
     this.jsData.navCollapsed = collapsed;
   },
 
+  // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
+  // 停在收起阈值内（即本该展开）就通过 navReset 让 WXS 展开
+  checkNavTop: function () {
+    wx.createSelectorQuery().select('.cards').scrollOffset().exec(res => {
+      const info = res && res[0];
+      if (!info || !this.jsData.navCollapsed) return;
+      if (info.scrollTop <= this.jsData.navOn) {
+        this.setData({ navReset: this.data.navReset + 1 });
+      }
+    });
+  },
+
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，折叠参数交给 WXS
   initNavMetrics: function () {
     const win = wx.getWindowInfo();
