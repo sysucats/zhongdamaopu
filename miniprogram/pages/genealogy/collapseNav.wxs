@@ -59,6 +59,26 @@ function animateTo(ins, state, target) {
   ins.requestAnimationFrame(tick);
 }
 
+var SETTLE = 80; // 多久没有滚动事件算停稳（ms）；惯性滚动时事件约 16ms 一次，不会误判
+
+// 停稳兜底：快速甩回顶部时，最后一次滚动事件可能停在阈值外、甚至比到顶事件晚到，把刚展开的搜索栏又收回去，
+// 之后列表停在顶部不再有事件，搜索栏就一直收着、上面空一块。所以每次滚动停稳且搜索栏是收起的，
+// 都让页面量一次真实 scrollTop（genealogy.js checkNavTop），确实在顶部就走 onReset 展开
+function watchSettle(ins, state) {
+  state.lastEvent = now();
+  if (state.watching) return;
+  state.watching = true;
+  var tick = function () {
+    if (now() - state.lastEvent < SETTLE) {
+      ins.requestAnimationFrame(tick);
+      return;
+    }
+    state.watching = false;
+    if (state.target === 1) ins.callMethod('checkNavTop');
+  };
+  ins.requestAnimationFrame(tick);
+}
+
 function onScroll(e, ins) {
   var m = e.currentTarget.dataset.m;
   if (!m || !m.rise) return;
@@ -67,18 +87,20 @@ function onScroll(e, ins) {
   var y = e.detail.scrollTop;
   if (state.target !== 1 && y > m.on) animateTo(ins, state, 1);
   else if (state.target === 1 && y < m.off) animateTo(ins, state, 0);
+  watchSettle(ins, state);
 }
 
-// 到顶兜底：快速甩回顶部时最后一次滚动事件可能还停在 off 之外，靠 scroll-view 的到顶事件展开
+// 到顶事件：比滚动事件更早知道回到了顶部，先展开；不可靠的情况由停稳兜底
 function onTop(e, ins) {
   var m = e.currentTarget.dataset.m;
   if (!m || !m.rise) return;
   var state = ins.getState();
   state.m = m;
   if (state.target === 1) animateTo(ins, state, 0);
+  watchSettle(ins, state);
 }
 
-// 列表重新加载（页面 data.navReset 的属性监听）：列表清空后回到顶部，但不一定有滚动事件，这里直接按顶部处理
+// 页面 data.navReset 的属性监听：列表重新加载回到顶部（不一定有滚动事件），或停稳兜底量到确实在顶部，都直接按顶部处理
 function onReset(v, old, ins) {
   if (!old && old !== 0) return; // 首次渲染
   var state = ins.getState();

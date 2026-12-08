@@ -2,7 +2,7 @@ const { createHash } = require('crypto')
 const { updateUser } = require('./userOp.js')
 const serials = require('./achievementSerial.js')
 const { awardMetric } = require('./achievement.js')
-const { createInternalCtx } = require('./_helper.js')
+const { createInternalCtx, reviveDates } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
@@ -135,7 +135,7 @@ module.exports = async (ctx) => {
         return { errMsg: 'unk req.', ok: false };;
     }
     const item_id = ctx.args?.item_id;
-    var data = ctx.args?.data;
+    var data = reviveDates(ctx.args?.data);
 
     if (collection === 'user' && operation === 'update') {
         return updateUser(ctx, data || {}, item_id);
@@ -187,7 +187,10 @@ module.exports = async (ctx) => {
                 if (current && !wasApproved(current)) approvedComment = current;
             } else delete data.approvedOnce;
         }
-        data.mdate = new Date();
+        // photo.mdate 是上传时间：每只猫的最新照片和月度照片榜都按它算，
+        // 管理员修正位置等改动不能让老照片变成「新照片」
+        if (collection === 'photo') delete data.mdate;
+        else data.mdate = new Date();
         const updated = await ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $set: data });
         if (approvedComment) await awardMetric(ctx.cloud.db, approvedComment._openid || approvedComment.user_openid, 'comment');
         return updated;

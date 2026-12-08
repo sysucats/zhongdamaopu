@@ -13,3 +13,10 @@ export const gt = d => ({ $gt: dateValue(d) });
 export const gte = d => ({ $gte: dateValue(d) });
 export const lt = d => ({ $lt: dateValue(d) });
 export const lte = d => ({ $lte: dateValue(d) });
+
+// 反过来，库里的 date 字段读到前端是 ISO 字符串，不是 Date 对象。
+// 直接相减或 Math.max 会得到 NaN，排序就整个失效。比较前先转成毫秒，缺失或非法给 0。
+export function toTime(d) {
+  const t = d ? new Date(d).getTime() : 0;
+  return Number.isFinite(t) ? t : 0;
+}

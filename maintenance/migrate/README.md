@@ -48,6 +48,11 @@ node maintenance/migrate/extract.mjs --dump=data-migration/db_xxx
 
 字段级清洗在 `schema.mjs` 的 `FIELD_FIXES` 里，目前只有一条：`user.mapAccess.applyDate` 历史上写过 `"2026-09-16 10:19:33"` 这种字符串（iOS 上 `new Date` 会 Invalid Date），统一转成 Date。
 
+文档级过滤在 `DOC_FILTERS` 里，命中的文档在这一步直接丢掉，不进 ndjson，后面的条数和校验都按过滤后的算，输出里会标「过滤 N 条」：
+
+- `inter`：`type` / `count` 是字符串、或 `item_id` 不是合法 id 的记录。这些是旧接口时期扫描器写进来的注入探测载荷（SQL 注入、log4j、fastjson 之类），代码只会写数字类型和照片 `_id`
+- `setting`：`KEEP_TARGET` 里列的文档（见第 2 节），源库里的同名文档不导
+
 ---
 
 ## 2. 看计划：哪些导、哪些跳过
@@ -64,6 +69,8 @@ node maintenance/migrate/run.mjs --plan
 | `badge_rank` / `photo_rank` | `timeTrigger` 能重算，导旧值只会立刻过期 |
 
 不导的集合**不会**被清空，除非它在 `SKIP` 里标了 `purge: true`。
+
+`KEEP_TARGET` 列的是**以新库为准**的文档：只在新库里配置过的东西，目前是 `setting` 里的友链配置和友链中心账号（`friendLink`、`hubAccount`、`hubConfig`、`hubDailyGate`、`hubState`，含私钥）。清库、计数、抽样都会带上 `keepIds` 把它们排除，所以重新导入不会冲掉新库里的友链设置。脚本只按 `_id` 圈范围，不会把这些文档的内容读到本机。新库里再加只在新库配置的文档时，记得补进这里。
 
 ---
 

@@ -1,3 +1,5 @@
+const { reviveDates } = require('./_helper.js')
+
 module.exports = async (ctx) => {
   const openid = ctx.args?.openid
   // 2026-09-19 加固：身份取不到（未登录/匿名会话）时不得继续——
@@ -92,7 +94,8 @@ module.exports = async (ctx) => {
       // 管理员在医疗记录里选「主导人」用：按昵称搜索用户（只返回昵称/头像，供勾选）
       const { result: me } = await ctx.cloud.db.collection('user').findOne({ openid });
       const myLevel = (me && me.manager) ? me.manager : 0;
-      if (myLevel < 1) {
+      // 与医疗记录编辑同级
+      if (myLevel < 2) {
         return { ok: false, errMsg: 'not a manager', result: [] };
       }
       const keyword = String(ctx.args.keyword || '').trim().slice(0, 20);
@@ -145,7 +148,7 @@ async function updateUser(ctx, input, targetId, profileOnly = false) {
     ...(own ? ['userInfo', 'showcase_achievements', 'mapAccess'] : []),
     ...(admin ? ['manager', 'role', 'mapAccess'] : []),
   ];
-  const data = pick(input, fields);
+  const data = reviveDates(pick(input, fields));
   if (!Object.keys(data).length) return { ok: false, errMsg: 'no editable fields' };
   return db.collection('user').updateOne({ _id: targetId }, { $set: { ...data, mdate: new Date() } });
 }

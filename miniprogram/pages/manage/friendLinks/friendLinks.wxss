@@ -93,6 +93,55 @@
 .hub-center-hint { margin-top: 8rpx; margin-bottom: 12rpx; }
 .hub-account-btn { margin-top: 16rpx; }
 
+/* 验证码按钮：与输入框同高、定宽，倒计时换文案时输入框不会跟着抖 */
+.hub-code-btn {
+  flex: none;
+  width: 240rpx;
+  padding: 0 12rpx;
+  font-size: 26rpx;
+  text-align: center;
+}
+
+/* 图形验证码：图 + 输入框同一行，点图换一张。
+   图片按 148x44 的两倍像素出，这里给 296rpx 宽、88rpx 高刚好是 1:1，不会被拉伸 */
+.cap-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.cap-pic {
+  flex: none;
+  width: 296rpx;
+  height: 88rpx;
+  border-radius: 12rpx;
+  overflow: hidden;
+}
+
+.cap-img {
+  width: 296rpx;
+  height: 88rpx;
+  display: block;
+}
+
+.cap-img-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  color: var(--color-gray-max);
+  background: var(--color-gray-normal);
+}
+
+.cap-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cap-sent { color: var(--color-green-deep); }
+.cap-wait { color: var(--color-gray-max); }
+.cap-resend { margin-left: 12rpx; color: var(--color-text-main); text-decoration: underline; }
+
 /* 两张图：logo 方形，小程序码圆形 */
 .hub-shot-row {
   display: flex;

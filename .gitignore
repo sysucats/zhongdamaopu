@@ -46,6 +46,8 @@ maintenance/friend-link-hub/
 # 支付宝云 CPT 命令行工具（本地安装的二进制，几十 MB，不入库）
 cpt.exe
 cpt
+# CPT 登录密钥（appId + 私钥），部署 skill 让放在项目根目录
+cpt.key
 
 # CPT 部署配置（含个人环境 ID，用 cloudbaserc.example.json 作模板）
 cloudbaserc.json

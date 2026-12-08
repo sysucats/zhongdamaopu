@@ -139,20 +139,11 @@ Page({
     console.log("[chooseImg] -", this.data.photos);
   },
 
+  // 还没上传的本地图片，点 × 直接移除，不再二次确认
   deleteImg(event) {
-    let that = this;
-    wx.showModal({
-      content: '确定要删除吗？',
-      success: function (sm) {
-        if (sm.confirm) {
-          let idx = event.currentTarget.dataset.index;
-          that.data.photos.splice(idx, 1)
-          that.setData({
-            photos: that.data.photos,
-          })
-        }
-      }
-    })
+    const photos = this.data.photos.slice();
+    photos.splice(Number(event.currentTarget.dataset.index), 1);
+    this.setData({ photos });
   },
 
   previewImg: function (event) {
@@ -189,18 +180,8 @@ Page({
     console.log("[chooseCover] -", this.data.photos);
   },
 
-  deleteCover(event) {
-    let that = this;
-    wx.showModal({
-      content: '确定要删除吗？',
-      success: function (sm) {
-        if (sm.confirm) {
-          that.setData({
-            cover: 0,
-          })
-        }
-      }
-    })
+  deleteCover() {
+    this.setData({ cover: 0 });
   },
 
   async uploadAllImg() {

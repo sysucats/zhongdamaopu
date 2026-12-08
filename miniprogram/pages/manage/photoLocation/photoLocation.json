@@ -1,6 +1,10 @@
 {
   "usingComponents": {
-    "no-auth": "/components/noAuth/noAuth"
+    "no-auth": "/components/noAuth/noAuth",
+    "search-bar": "/components/searchBar/searchBar",
+    "popup": "/components/popup/popup",
+    "popup-header": "/components/popupHeader/popupHeader",
+    "map-picker": "/components/mapPicker/mapPicker"
   },
   "navigationBarTitleText": "定位体检",
   "enablePullDownRefresh": true

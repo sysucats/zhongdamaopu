@@ -150,13 +150,16 @@
 .context-copy .field-hint {
   margin-top: 6rpx;
 }
+/* 选图入口统一虚线框，和已选的图片区分开 */
 .image-upload {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   min-height: 240rpx;
   padding: var(--space-md);
+  border: 2rpx dashed var(--color-gray);
   border-radius: var(--radius-lg);
   background: var(--color-gray-light);
 }
@@ -167,10 +170,12 @@
   gap: 12rpx;
 }
 
+/* 缩略图和添加格都按列宽取正方形，不写死高度，列宽随卡片内边距变化也不会变形 */
 .image-thumb {
   display: block;
   width: 100%;
-  height: 190rpx;
+  height: auto;
+  aspect-ratio: 1 / 1;
   border-radius: var(--radius-md);
   background: var(--color-gray-light);
 }
@@ -185,12 +190,51 @@
 }
 
 .image-upload-tile {
-  min-height: 190rpx;
-  height: 190rpx;
+  min-height: 0;
+  height: auto;
+  aspect-ratio: 1 / 1;
   padding: 16rpx;
+  border-radius: var(--radius-md);
 }
 
-.upload-icon {
+/* 可移除的图片：外面包一层 image-cell，右上角放 image-remove（×） */
+.image-cell {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.image-cell > .image-thumb,
+.image-cell > .image-preview {
+  margin-bottom: 0;
+}
+/* 右上角圆形小标（和搜索框清空按钮一个样式）；外层 64rpx 是可点区域，圆本身 40rpx */
+.image-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 64rpx;
+  height: 64rpx;
+  padding: 10rpx;
+}
+.image-remove .iconfont {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: var(--color-black-transparent);
+  color: var(--color-text-inverse);
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+/* 带上 .iconfont 提高优先级：有的页面会再次引入 iconfont.wxss，它的 16px 不能盖掉这里 */
+.iconfont.upload-icon {
   color: var(--color-gray-max);
   font-size: 52rpx;
 }

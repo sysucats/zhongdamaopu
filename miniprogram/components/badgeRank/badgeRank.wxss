@@ -1,6 +1,7 @@
 /* components/badgeRank/badgeRank.wxss */
 @import "/pages/public/wxss/hFilter.wxss";
 @import "/pages/public/wxss/card.wxss";
+@import "/pages/public/wxss/cat-list.wxss";
 
 .h-filter-list {
   display: flex;
@@ -67,16 +68,11 @@
   padding-top: 120rpx;
 }
 
+/* 按下效果见公共 .press-row */
 .badge-cat {
   display: flex;
   flex-direction: row;
-  margin-bottom: 20rpx;
   align-items: center;
-  padding: 0;
-}
-
-.badge-cat.hover {
-  background-color: var(--color-gray-light);
 }
 
 .badge-cat-img {

@@ -14,6 +14,9 @@
 //   disable  停用上报（不清密钥，避免重新启用时被中心判为换钥冒充）
 //   keygen   让中心生成 / 重置上传密钥，私钥只回这一次，不落库
 //   setkey   保存用户手动粘贴的私钥，落库后前端只能看到指纹
+//   captcha  取一张图形验证码（转中心 auth.captcha，PNG data URI 原样回给小程序）
+//   sendcode 发注册验证码（转中心 auth.sendcode，必须带上图形验证码的 id 与答案）
+//   register 注册（带 email + code，中心核销通过才建账号）
 //
 // 配置存在 setting._id='hubConfig'
 // （appid / url / privateKey / publicKey / fingerprint / keySource / enabled / disabledBy），
@@ -571,20 +574,59 @@ async function readCenterApps(ctx, account, cfg) {
  * 密码只在这一次请求里出现：不落库、不写日志、不留副本。
  * 但云平台的「调用日志」默认会记录完整入参，排查线上问题时不要把原始日志外发，
  * 需要看请求就只贴 action / op / 时间。
+ *
+ * 邮箱验证码是必需的：中心核销不过就不建账号。码由 sendcode 发到这个邮箱，
+ * 只在这里透传给中心，本机不留（也不该留在调用日志里被翻出来）。
  */
 async function registerAccount(ctx) {
     const username = text(ctx.args.username, 24).toLowerCase()
     const password = String(ctx.args.password || '')
+    const email = text(ctx.args.email, 120).toLowerCase()
+    const code = text(ctx.args.code, 6)
     if (!/^[a-z0-9][a-z0-9_-]{2,23}$/.test(username)) {
         return { ok: false, errMsg: '用户名 3-24 位，仅小写字母、数字、下划线、连字符' }
     }
     if (password.length < 8) return { ok: false, errMsg: '密码至少 8 位' }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, errMsg: '请填正确的邮箱' }
+    if (!/^\d{6}$/.test(code)) return { ok: false, errMsg: '请填 6 位验证码' }
     try {
-        const d = await hubRpc(ctx, 'auth', { op: 'register', username, password, confirmPassword: password })
+        const d = await hubRpc(ctx, 'auth', { op: 'register', username, password, confirmPassword: password, email, code })
         await writeAccount(ctx, d.token, d.expiresAt, d.account)
         // 登录成功即把本机 appid 与密钥备好，省掉「先点启用才能提交资料」这一步
         const hub = await ensureHubConfig(ctx, text(ctx.args.appid, 64))
         return { ok: true, username: (d.account && d.account.username) || username, role: 'owner', hub }
+    } catch (e) {
+        return { ok: false, errMsg: e.message, code: e.code }
+    }
+}
+
+/** 发注册验证码。中心 60 秒冷却、每邮箱每天 8 封，这里不再重复限流 */
+async function sendRegisterCode(ctx) {
+    const email = text(ctx.args.email, 120).toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, errMsg: '请填正确的邮箱' }
+    try {
+        const d = await hubRpc(ctx, 'auth', {
+            op: 'sendcode',
+            email,
+            captchaId: text(ctx.args.captchaId, 64),
+            captchaCode: text(ctx.args.captchaCode, 8).toUpperCase(),
+        })
+        return { ok: true, email: (d && d.email) || email, retryAfter: (d && d.retryAfter) || 60 }
+    } catch (e) {
+        return { ok: false, errMsg: e.message, code: e.code }
+    }
+}
+
+/**
+ * 图形验证码图片。
+ * 中心回的是 PNG 的 data URI，原样透传给小程序 <image> 即可——
+ * 别在这里转存 COS 或者自己解 base64，那样反而多一次存储和一张临时链接。
+ */
+async function fetchCaptcha(ctx) {
+    try {
+        const d = await hubRpc(ctx, 'auth', { op: 'captcha' })
+        if (!d || !d.id || !d.image) return { ok: false, errMsg: '验证码图片没取到，点一下重试' }
+        return { ok: true, id: d.id, image: d.image, width: d.width, height: d.height }
     } catch (e) {
         return { ok: false, errMsg: e.message, code: e.code }
     }
@@ -873,13 +915,15 @@ module.exports = async (ctx) => {
 
     // 下面几个会写库 / 写中心，要求超级管理员
     if (op === 'report' || op === 'save' || op === 'enable' || op === 'disable' ||
-        op === 'register' || op === 'login' || op === 'logout' ||
+        op === 'captcha' || op === 'sendcode' || op === 'register' || op === 'login' || op === 'logout' ||
         op === 'submit' || op === 'upload' || op === 'keygen' || op === 'setkey') {
         const adminAuth = await requireManager(ctx, LEVEL_ADMIN)
         if (!adminAuth.ok) return adminAuth
         if (op === 'save') return await saveLink(ctx)
         if (op === 'enable') return await enableHub(ctx)
         if (op === 'disable') return await disableHub(ctx)
+        if (op === 'captcha') return await fetchCaptcha(ctx)
+        if (op === 'sendcode') return await sendRegisterCode(ctx)
         if (op === 'register') return await registerAccount(ctx)
         if (op === 'login') return await loginAccount(ctx)
         if (op === 'logout') return await clearAccount(ctx)

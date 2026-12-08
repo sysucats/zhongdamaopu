@@ -1,0 +1,35 @@
+<!-- map 是原生组件，压在上面的只能用 cover-view -->
+<map
+  wx:if="{{show}}"
+  id="mapPickerMap"
+  class="picker-map"
+  latitude="{{boundLat}}"
+  longitude="{{boundLng}}"
+  scale="{{boundScale}}"
+  min-scale="3"
+  max-scale="20"
+  enable-zoom="{{true}}"
+  enable-scroll="{{true}}"
+  show-location="{{false}}"
+  bindregionchange="onRegionChange"
+>
+  <cover-view class="picker-crosshair">
+    <cover-view class="crosshair-v"></cover-view>
+    <cover-view class="crosshair-h"></cover-view>
+  </cover-view>
+  <cover-view class="picker-zoom-bar">
+    <cover-view class="zoom-btn" bindtap="zoomIn" aria-role="button" aria-label="放大">+</cover-view>
+    <cover-view class="zoom-divider"></cover-view>
+    <cover-view class="zoom-btn" bindtap="zoomOut" aria-role="button" aria-label="缩小">−</cover-view>
+  </cover-view>
+  <cover-view class="picker-bottom-bar">
+    <cover-view class="picker-title" wx:if="{{title}}">{{title}}</cover-view>
+    <cover-view class="picker-hint" wx:if="{{hint}}">{{hint}}</cover-view>
+    <cover-view class="picker-coords" wx:if="{{showCoords && coordText}}">{{coordText}}</cover-view>
+    <cover-view class="picker-actions">
+      <cover-view class="picker-btn" bindtap="onCancel" aria-role="button">{{cancelText}}</cover-view>
+      <cover-view class="picker-btn danger" wx:if="{{extraText}}" bindtap="onExtra" aria-role="button">{{extraText}}</cover-view>
+      <cover-view class="picker-btn primary" bindtap="onConfirm" aria-role="button">{{confirming ? '确认中…' : confirmText}}</cover-view>
+    </cover-view>
+  </cover-view>
+</map>

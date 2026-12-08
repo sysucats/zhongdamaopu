@@ -23,6 +23,12 @@
   background: var(--color-gray-light);
 }
 
+/* 正面是选图入口，和其他上传框一样用虚线；背面自动生成、不可点，保持无框 */
+.front-tile {
+  box-sizing: border-box;
+  border: 2rpx dashed var(--color-gray);
+}
+
 .face-image {
   display: block;
   width: 200rpx;
@@ -151,11 +157,11 @@
   flex: 1;
   min-width: 0;
 }
-.path-sep {
+.iconfont.path-sep {
   flex-shrink: 0;
   padding-bottom: 20rpx;
   color: var(--color-gray-max);
-  font-size: 36rpx;
+  font-size: var(--font-size-section);
   line-height: 48rpx;
 }
 .field-picker.locked,

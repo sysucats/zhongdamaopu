@@ -1,5 +1,5 @@
 @import "/pages/public/wxss/tag.wxss";
-@import "/pages/public/wxss/formControls.wxss";
+@import "/pages/public/wxss/iconfont.wxss";
 
 .record-list {
   padding: 0 30rpx;
@@ -15,7 +15,7 @@
 .record-content {
   position: relative;
   z-index: 2;
-  padding: 22rpx 30rpx;
+  padding: var(--space-md) 28rpx;
   background: var(--color-surface);
   transition: transform 0.2s ease;
 }
@@ -27,121 +27,82 @@
   display: flex;
   z-index: 1;
 }
-.action-edit,
 .action-delete {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 150rpx;
+  background: var(--color-red);
   color: var(--color-text-inverse);
   font-size: 28rpx;
-}
-.action-edit {
-  background: var(--color-edit);
-}
-.action-delete {
-  background: var(--color-red);
 }
 .action-delete:active {
   background: var(--color-red-dark);
 }
-.record-header {
+
+/* 首行：类型、标题靠左，日期和箭头贴右 */
+.record-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-}
-
-.record-date {
-  font-size: 24rpx;
-  color: var(--color-gray-max);
-  white-space: nowrap;
+  gap: 12rpx;
 }
 .record-title {
-  margin-top: 8rpx;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 30rpx;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-black-light);
-  word-break: break-all;
 }
-.record-body {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  line-height: 1.6;
+.record-date {
+  flex-shrink: 0;
+  font-size: 24rpx;
   color: var(--color-gray-max);
 }
-.record-body view {
-  margin-top: 6rpx;
-}
-.record-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 14rpx;
-}
-.record-photo-count {
-  font-size: 24rpx;
-  color: var(--color-primary);
-}
-.record-open-hint {
-  margin-left: auto;
-  font-size: 24rpx;
+.record-chevron {
+  flex-shrink: 0;
+  margin-right: -8rpx;
+  font-size: var(--font-size-body);
   color: var(--color-gray-max);
 }
 
-/* 疫苗照片编辑区 */
-.photo-grid {
+/* 第二行：图标代替「医院/地点：」这类文字标签 */
+.record-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
-}
-.photo-cell {
-  position: relative;
-  width: 150rpx;
-  height: 150rpx;
-  border-radius: 12rpx;
-  overflow: hidden;
-  background: var(--color-gray-light);
-}
-.photo-thumb {
-  width: 100%;
-  height: 100%;
-  /* 签名完成前先占位，避免出现裂图 */
-  background: var(--color-gray-light);
-}
-.photo-remove {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 40rpx;
-  height: 40rpx;
-  line-height: 36rpx;
-  text-align: center;
-  font-size: 30rpx;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-  border-bottom-left-radius: 12rpx;
-}
-.photo-add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 150rpx;
-  height: 150rpx;
-  border-radius: 12rpx;
-  border: 2rpx dashed var(--color-gray);
-  background: var(--color-gray-light);
+  gap: var(--space-xs) var(--space-md);
+  margin-top: 12rpx;
+  font-size: 25rpx;
   color: var(--color-gray-max);
 }
-.photo-add-plus {
-  font-size: 40rpx;
-  line-height: 1;
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
 }
-.photo-add-text {
-  margin-top: 8rpx;
-  font-size: 22rpx;
+.meta-item .iconfont {
+  font-size: var(--font-size-chip);
 }
+.meta-item.expired {
+  color: var(--color-red-dark);
+}
+
+/* 第三行：缩略图 */
+.record-thumbs {
+  display: flex;
+  gap: 12rpx;
+  margin-top: var(--space-sm);
+}
+.record-thumb {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: var(--radius-sm);
+  background: var(--color-gray-light);
+}
+
 .empty {
   padding: 100rpx 30rpx;
   text-align: center;
@@ -180,106 +141,4 @@
   background: var(--color-primary);
   color: var(--color-text-onPrimary);
   font-size: 24rpx;
-}
-.editor-fields {
-  box-sizing: border-box;
-}
-
-.medical-field {
-  margin-bottom: var(--space-md);
-}
-
-.medical-field:last-child {
-  margin-bottom: 0;
-}
-
-/* 主导人：手输 + 从用户中勾选（非必填） */
-.owner-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-.owner-input-wrap {
-  position: relative;
-  flex: 1 1 0%;
-  min-width: 0;
-}
-.owner-input {
-  width: 100%;
-  padding-right: 60rpx;
-}
-.owner-clear {
-  position: absolute;
-  top: 50%;
-  right: 10rpx;
-  transform: translateY(-50%);
-  width: 44rpx;
-  height: 44rpx;
-  line-height: 44rpx;
-  text-align: center;
-  font-size: 32rpx;
-  color: var(--color-gray-max);
-}
-.owner-pick {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  height: 88rpx;
-  padding: 0 24rpx;
-  border-radius: var(--radius-md);
-  background: var(--color-primary-bg);
-  color: var(--color-primary-text);
-  font-size: 26rpx;
-  font-weight: 500;
-}
-.owner-pick.active {
-  background: var(--color-primary);
-  color: #fff;
-}
-.user-picker {
-  margin-top: 12rpx;
-  padding: 16rpx;
-  border-radius: var(--radius-md);
-  background: var(--color-gray-light);
-}
-.user-picker-search {
-  box-sizing: border-box;
-  width: 100%;
-  height: 72rpx;
-  padding: 0 20rpx;
-  margin-bottom: 12rpx;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  font-size: 26rpx;
-  color: var(--color-black-light);
-}
-.user-picker-list {
-  max-height: 420rpx;
-}
-.user-picker-item {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  padding: 14rpx 8rpx;
-  border-bottom: 1rpx solid var(--color-border);
-}
-.user-picker-item:last-child {
-  border-bottom: none;
-}
-.user-picker-avatar {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  background: var(--color-surface);
-  flex-shrink: 0;
-}
-.user-picker-name {
-  font-size: 27rpx;
-  color: var(--color-black-light);
-}
-.user-picker-tip {
-  padding: 28rpx 0;
-  text-align: center;
-  font-size: 25rpx;
-  color: var(--color-gray-max);
 }

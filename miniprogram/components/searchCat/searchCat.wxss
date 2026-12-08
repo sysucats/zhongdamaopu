@@ -1,7 +1,8 @@
+@import "/pages/public/wxss/cat-list.wxss";
+/* 按下效果见公共 .press-row */
 .search-cat-item {
   display: flex;
   align-items: center;
-  padding: 15rpx 0;
   border-bottom: 1rpx solid var(--color-gray-normal);
 }
 
@@ -39,9 +40,6 @@
   font-size: var(--font-size-tag);
 }
 
-.item-hover {
-  background-color: var(--color-bg-page);
-}
 
 .search-empty {
   text-align: center;

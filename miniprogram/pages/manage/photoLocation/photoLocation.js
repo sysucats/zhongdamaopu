@@ -9,9 +9,12 @@ import { signCosUrl } from "../../../utils/common";
 
 const app = getApp();
 
-const PAGE_SIZE = 100;      // 单次拉取条数
-const MAX_PAGES = 10;       // 最多 1000 张，防呆
-const OUTLIER_M = 300;      // 离该猫其它点的中位距离超过这个值 → 判为离群
+// 照片要全部扫完：先 count 拿总数，再每轮并发发出 PAGES_PER_ROUND 页。
+// 前端 db 会把同一轮里的查询合并成一次 dbOp 云函数调用，1 万张照片约 2 轮往返；
+// 每轮约 5000 条 × 每条 ~200 字节，控制在云函数响应体能承受的范围内。
+const PAGE_SIZE = 1000;     // 单页条数，等于 dbOp 的 MAX_LIMIT
+const PAGES_PER_ROUND = 5;  // 每轮并发页数
+const CLUSTER_LINK_M = 150; // 聚集点：两张照片相距不超过这个值就连进同一堆（单链接）
 const PAIR_FAR_M = 1000;    // 只有两个点时，相距超过 1 公里 → 提示
 const TOLERANCE_M = 30;     // 校区圈边容差：贴着圈边 30 米内仍算校内
 // 校区没配半径时的默认可标点半径（米）。
@@ -37,8 +40,9 @@ const PHOTO_PROJECTION = {
   shooting_date: 1,
   latitude: 1,
   longitude: 1,
-  photographer: 1,
 };
+// 缺定位那批要显示摄影者
+const MISSING_PROJECTION = Object.assign({ photographer: 1 }, PHOTO_PROJECTION);
 
 // 两点球面距离（米）
 function distanceMeters(lat1, lng1, lat2, lng2) {
@@ -49,6 +53,38 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
     Math.pow(Math.sin(dLat / 2), 2) +
     Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.pow(Math.sin(dLng / 2), 2);
   return 2 * EARTH_R * Math.asin(Math.sqrt(a));
+}
+
+// 按距离把一只猫的照片聚成几堆（单链接：任意两张相距 ≤ linkM 就算同一堆）。
+// 返回 [{ members: [下标], lat, lng }]，中心取堆内中位数，多点的堆在前。
+function clusterPoints(coords, linkM) {
+  const n = coords.length;
+  const parent = coords.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (distanceMeters(coords[i].lat, coords[i].lng, coords[j].lat, coords[j].lng) <= linkM) {
+        parent[find(i)] = find(j);
+      }
+    }
+  }
+  const byRoot = {};
+  for (let i = 0; i < n; i++) (byRoot[find(i)] = byRoot[find(i)] || []).push(i);
+  const med = (nums) => {
+    const s = nums.slice().sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  return Object.keys(byRoot)
+    .map((k) => {
+      const members = byRoot[k];
+      return {
+        members,
+        lat: med(members.map((i) => coords[i].lat)),
+        lng: med(members.map((i) => coords[i].lng)),
+      };
+    })
+    .sort((a, b) => b.members.length - a.members.length);
 }
 
 function fmtMeters(m) {
@@ -70,20 +106,17 @@ Page({
     missingGroups: [],        // 已过审但没写坐标的照片（进不了地图），点页签才加载
     stat: { cats: 0, photos: 0, suspect: 0, missing: 0 },
     campusCount: 0,
-    truncated: false,         // 有定位拉到上限还有更多
+    scanText: "",             // 扫描进度：「已扫描 x / N 张」
     missingLoaded: false,     // 缺定位是否已按需加载（没加载前计数未知）
     missingLoading: false,
     missingError: false,      // 缺定位加载失败：不能拿空列表当成「没有缺定位」
-    missingTruncated: false,  // 缺定位拉到上限还有更多
+    missingScanText: "",
     renderTruncated: false,   // 「全部」模式渲染被截断
-    maxShown: PAGE_SIZE * MAX_PAGES,
-    // 地图选点浮层
-    mapPickerVisible: false,
-    mapPickerConfirming: false,
-    mapPickerInitLat: 0,
-    mapPickerInitLng: 0,
-    mapPickerScale: 17,
-    pageMetaStyle: "",
+    // 地图选点浮层（components/mapPicker）
+    picker: { show: false, latitude: 0, longitude: 0, scale: 17 },
+    // 「更多」底部菜单
+    sheetShow: false,
+    sheet: null,
   },
 
   onLoad() {
@@ -155,15 +188,18 @@ Page({
 
   // 首屏只拉「有定位」的照片：缺定位那批和体检结论无关，点页签再拉
   async loadData() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, scanText: "" });
     try {
-      const { list, truncated } = await this.fetchLocated();
+      const t0 = Date.now();
+      const list = await this.fetchLocated((done, total) => {
+        this.setData({ scanText: "已扫描 " + done + " / " + total + " 张" });
+      });
       await this.attachCats(list);
 
       this.jsData.photos = list.filter((p) => this.hasLocation(p));
       this.jsData.groups = this.buildAllGroups(this.jsData.photos);
-      this.setData({ truncated });
       this.applyGroups();
+      console.log("[loadData] - 扫描 " + list.length + " 张，耗时 " + (Date.now() - t0) + " ms");
     } catch (e) {
       console.error("[loadData] - 加载失败:", e);
       wx.showToast({ title: "加载失败，请下拉重试", icon: "none" });
@@ -177,17 +213,19 @@ Page({
     if (this._missingLoading) return;
     if (this.jsData.missingLoaded && !force) return;
     this._missingLoading = true;
-    this.setData({ missingLoading: true });
+    this.setData({ missingLoading: true, missingScanText: "" });
     try {
       // 不加坐标条件：null / $exists 在客户端查询里不可靠，拉回来按 hasLocation 反选最稳
-      const { list, truncated } = await this.fetchPhotos();
+      const list = await this.fetchPhotos(null, MISSING_PROJECTION, (done, total) => {
+        this.setData({ missingScanText: "已扫描 " + done + " / " + total + " 张" });
+      });
       const missing = list.filter((p) => !this.hasLocation(p));
       await this.attachCats(missing);   // 只补缺定位这批的猫名，别把有定位的重查一遍
 
       this.jsData.missingPhotos = missing;
       this.jsData.missingGroups = this.buildMissingGroups(missing);
       this.jsData.missingLoaded = true;
-      this.setData({ missingLoaded: true, missingError: false, missingTruncated: truncated });
+      this.setData({ missingLoaded: true, missingError: false });
       this.applyGroups();
     } catch (e) {
       console.error("[loadMissing] - 加载失败:", e);
@@ -200,31 +238,47 @@ Page({
 
   // 取「有定位」的照片。坐标条件不被支持时退回全量再本地筛，
   // 宁可多拉一批也别让首屏直接白屏（客户端过滤本来就在，结果不会错）。
-  async fetchLocated() {
+  async fetchLocated(onProgress) {
     try {
-      return await this.fetchPhotos(LOCATED_FILTER);
+      return await this.fetchPhotos(LOCATED_FILTER, PHOTO_PROJECTION, onProgress);
     } catch (e) {
       console.warn("[fetchLocated] - 坐标过滤没生效，退回全量筛选:", e);
-      return this.fetchPhotos();
+      return this.fetchPhotos(null, PHOTO_PROJECTION, onProgress);
     }
   },
 
-  // 分页拉已过审照片，上限 MAX_PAGES * PAGE_SIZE 张；extra 是「有定位 / 缺定位」的过滤条件
-  async fetchPhotos(extra) {
+  // 拉全部已过审照片，读到不满一页为止；extra 是「有定位」之类的附加条件。
+  // 按 _id 排序保证分页稳定；照片的日期排序在 buildGroup 里本地做，不依赖查询顺序。
+  // count 只用来决定每轮发几页和显示进度，扫描期间有新增照片也会继续往后读，不会漏。
+  async fetchPhotos(extra, projection, onProgress) {
     const qf = Object.assign({ verified: true, deleted: { $ne: 1 } }, extra || {});
+    const col = app.cloud.db.collection("photo");
+    const { result: total } = await col.count(qf);
     const all = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const { result } = await app.cloud.db.collection("photo").find(qf, {
-        sort: { shooting_date: -1, _id: -1 },
-        skip: page * PAGE_SIZE,
-        limit: PAGE_SIZE,
-        projection: PHOTO_PROJECTION,
+    let skip = 0;
+    for (;;) {
+      const left = Math.max(1, Math.ceil(((total || 0) - skip) / PAGE_SIZE));
+      const pages = [];
+      // 同一轮同步发出，db 层合并成一次云函数调用
+      for (let i = 0; i < Math.min(PAGES_PER_ROUND, left); i++) {
+        pages.push(col.find(qf, {
+          sort: { _id: 1 },
+          skip: skip + i * PAGE_SIZE,
+          limit: PAGE_SIZE,
+          projection,
+        }));
+      }
+      const results = await Promise.all(pages);
+      let ended = false;
+      results.forEach(({ result }) => {
+        const list = result || [];
+        all.push(...list);
+        if (list.length < PAGE_SIZE) ended = true;
       });
-      const list = result || [];
-      all.push(...list);
-      if (list.length < PAGE_SIZE) return { list: all, truncated: false };
+      skip += pages.length * PAGE_SIZE;
+      if (onProgress) onProgress(all.length, Math.max(total || 0, all.length));
+      if (ended) return all;
     }
-    return { list: all, truncated: true };
   },
 
   // 批量补猫名 / 校区（每 20 个一批 $in）；多次调用是「合并」不是覆盖
@@ -235,7 +289,8 @@ Page({
       const chunk = ids.slice(i, i + 20);
       const { result } = await app.cloud.db.collection("cat").find(
         { _id: { $in: chunk } },
-        { projection: { name: 1, campus: 1, area: 1 } }
+        // adopt / to_star：已领养、已去喵星的猫不判离群（见 buildGroup）
+        { projection: { name: 1, campus: 1, area: 1, adopt: 1, to_star: 1 } }
       );
       (result || []).forEach((c) => { map[c._id] = c; });
     }
@@ -311,17 +366,35 @@ Page({
     });
 
     const cat = (this._catMap || {})[catId] || {};
+    // 已领养（adopt == 1）和已去喵星（to_star 历史上存过 1 / true）的猫不在校园里，
+    // 照片位置只是旧记录，不做离群和其他可疑判断；「寻找领养中」（adopt == 2）照常判。
+    const atStar = cat.to_star === true || Number(cat.to_star) === 1;
+    const adopted = Number(cat.adopt) === 1;
+    const statusTag = atStar ? "喵星" : adopted ? "已领养" : "";
     const valid = list.filter((p) => {
       const lat = this.toNum(p.latitude);
       const lng = this.toNum(p.longitude);
       return this.isCoordOk(lat, lng);
     });
-    const center = valid.length
-      ? {
-          lat: this.median(valid.map((p) => this.toNum(p.latitude))),
-          lng: this.median(valid.map((p) => this.toNum(p.longitude))),
-        }
-      : null;
+    // 先按距离聚堆：两张以上的堆是这只猫的常驻点（可能不止一个），只有落单的点才算离群。
+    // 一堆都凑不出来（全是零散点）时没法判断谁错，不标离群，免得满屏警告。
+    const clusters = clusterPoints(
+      valid.map((p) => ({ lat: this.toNum(p.latitude), lng: this.toNum(p.longitude) })),
+      CLUSTER_LINK_M
+    );
+    const spots = clusters.filter((c) => c.members.length >= 2);
+    const spotOf = {};   // _id → 所在的多点堆
+    spots.forEach((c) => c.members.forEach((i) => { spotOf[valid[i]._id] = c; }));
+    // 离这张最近、且不是它自己所在的那一堆
+    const nearestSpot = (pid, lat, lng) => {
+      let best = null;
+      spots.forEach((c) => {
+        if (spotOf[pid] === c) return;
+        const d = distanceMeters(lat, lng, c.lat, c.lng);
+        if (!best || d < best.dist) best = { lat: c.lat, lng: c.lng, dist: d, size: c.members.length };
+      });
+      return best;
+    };
 
     // 只有两个点时，算一下它们相距多远，用来提示「可能一个对一个错」
     let pairDist = NaN;
@@ -343,32 +416,38 @@ Page({
       const tags = [];
       let suspect = false;
 
-      if (!coordOk) {
-        tags.push({ text: "坐标异常", kind: "danger" });
+      // 已领养 / 喵星的猫下面三项都跳过，只在「全部」页签留坐标文本
+      if (!statusTag && !coordOk) {
+        tags.push({ text: "坐标异常", kind: "status-rejected" });
         suspect = true;
       }
-      if (!DATE_RE.test(date)) {
-        tags.push({ text: "拍摄日期格式不对", kind: "warn" });
+      if (!statusTag && !DATE_RE.test(date)) {
+        // 空日期和非 YYYY-MM-DD 分开提示；地图按日期字符串选锚点，两种都会选错
+        tags.push({ text: date ? "日期不规范" : "缺拍摄日期", kind: "status-pending" });
         suspect = true;
       }
 
       let dist = NaN;
-      if (coordOk && center) {
-        dist = distanceMeters(lat, lng, center.lat, center.lng);
+      let snap = null;
+      if (coordOk && !statusTag) {
         const inCampus = this.campusOf(lat, lng);
         if (inCampus && !inCampus.area) {
-          tags.push({ text: "不在任何校区范围内", kind: "danger" });
+          tags.push({ text: "校区外", kind: "status-rejected" });
           suspect = true;
         }
-        if (valid.length >= 3 && dist > OUTLIER_M) {
-          tags.push({ text: "离群", kind: "warn" });
+        snap = nearestSpot(p._id, lat, lng);
+        if (spots.length && !spotOf[p._id] && snap) {
+          dist = snap.dist;
+          tags.push({ text: "离群", kind: "status-pending" });
           suspect = true;
         }
         if (valid.length === 2 && pairDist > PAIR_FAR_M) {
-          tags.push({ text: "两点相距 " + fmtMeters(pairDist), kind: "warn" });
+          tags.push({ text: "两点相距 " + fmtMeters(pairDist), kind: "status-pending" });
           suspect = true;
         }
       }
+      // 本来就在某个常驻点里的照片，不提供「移到聚集点」
+      if (snap && spotOf[p._id]) snap = null;
 
       return {
         _id: p._id,
@@ -384,6 +463,10 @@ Page({
           ? lat.toFixed(6) + ", " + lng.toFixed(6)
           : (p.latitude === "" || p.longitude === "" ? "坐标是空字符串" : "坐标无法解析"),
         distText: isFinite(dist) ? fmtMeters(dist) : "",
+        snapLat: snap ? snap.lat : null,
+        snapLng: snap ? snap.lng : null,
+        snapSize: snap ? snap.size : 0,
+        snapText: snap ? fmtMeters(snap.dist) : "",
         isAnchor,
         suspect,
         tags,
@@ -402,6 +485,7 @@ Page({
       // 猫文档没了 / 没关联：脏数据兜底，排序时压到最后，别挡在正常猫前面
       orphan: catId === "__unknown__" || !cat.name,
       subtitle: [cat.campus, cat.area].filter(Boolean).join(" · ") || "未填常驻地",
+      statusTag,
       total: points.length,
       suspectCount: points.filter((p) => p.suspect).length,
       anchorDate: anchor ? anchor.date : "",
@@ -747,8 +831,7 @@ Page({
 
   // 清除定位：这张不再参与地图。清除前按「这只猫还剩几张带定位的照片」给不同警告，
   // 因为清掉最后一张等于让这只猫从喵地图上消失，而原文案只提到「退回上一张」，会让人误操作。
-  async clearLocation(e) {
-    const { id, cat } = e.currentTarget.dataset;
+  async clearLocation(id, cat) {
     const group = (this.jsData.groups || []).filter((g) => g.cat_id === cat)[0];
     // groups 里的照片全部带坐标，所以 total 就是这只猫「有定位的照片数」
     const locatedCount = group ? group.total : 1;
@@ -757,10 +840,7 @@ Page({
     );
     let tip = "猫的位置会退回上一张带定位的照片。";
     if (locatedCount <= 1) {
-      // 列表被截断时更早的照片没进来，不能断言「唯一」，只说范围内的
-      tip = this.data.truncated
-        ? "已加载的照片里只有这一张带定位（列表已截断），清除后地图上可能就没有这只猫了。"
-        : "这是这只猫唯一带定位的照片，清除后它会从喵地图上消失。";
+      tip = "这是这只猫唯一带定位的照片，清除后它会从喵地图上消失。";
     } else if (isAnchor) {
       tip = "它是喵地图上这只猫当前位置的来源，清除后会退回上一张带定位的照片。";
     }
@@ -800,9 +880,8 @@ Page({
   },
 
   // 修正位置：打开页内选点浮层（与 addPhoto 同一套交互，不另起页面）
-  // 浮层默认落在两个地方之一：这张照片现有坐标 → 这只猫其它照片的中心 → 配置的地图中心
-  fixLocation(e) {
-    const { id, cat, lat, lng, from } = e.currentTarget.dataset;
+  // 浮层起点依次取：这张照片现有坐标 → 这只猫其它照片的中心 → 配置的地图中心
+  fixLocation(id, cat, lat, lng, from) {
     const nLat = this.toNum(lat);
     const nLng = this.toNum(lng);
     let center = this.isCoordOk(nLat, nLng) ? { latitude: nLat, longitude: nLng } : null;
@@ -810,16 +889,8 @@ Page({
     if (!center) center = config.map_center || { latitude: 23.1026, longitude: 113.2996 };
 
     this._fixTarget = { id, cat, from };
-    this._mapPickerSession = (this._mapPickerSession || 0) + 1;
-    this._mapPickerCenter = { latitude: center.latitude, longitude: center.longitude };
-    this._mapPickerScale = 17;
     this.setData({
-      mapPickerVisible: true,
-      mapPickerConfirming: false,
-      pageMetaStyle: "overflow: hidden;",
-      mapPickerInitLat: center.latitude,
-      mapPickerInitLng: center.longitude,
-      mapPickerScale: 17,
+      picker: { show: true, latitude: center.latitude, longitude: center.longitude, scale: 17 },
     });
   },
 
@@ -835,123 +906,92 @@ Page({
     };
   },
 
-  // 手势结束后只在实例上记中心，不回写绑定属性：
-  // 改动 map 任一绑定属性都会让地图跳回绑定的经纬度，拖动就被弹回去
-  onMapRegionChange(e) {
-    if (e.type !== "end" || e.causedBy === "update") return;
-    const { centerLocation, scale } = e.detail || {};
-    if (centerLocation) {
-      this._mapPickerCenter = {
-        latitude: centerLocation.latitude,
-        longitude: centerLocation.longitude,
-      };
-    }
-    if (scale !== undefined) this._mapPickerScale = scale;
-  },
-
-  async confirmMapPicker() {
+  async onPickerConfirm(e) {
     const target = this._fixTarget;
-    if (!this.data.mapPickerVisible || this.data.mapPickerConfirming) return;
-    if (!target) {
-      this.cancelMapPicker();
-      return;
-    }
-    const session = this._mapPickerSession;
-    this.setData({ mapPickerConfirming: true });
-    try {
-      const center = await new Promise((resolve, reject) => {
-        wx.createMapContext("photoLocationPicker", this).getCenterLocation({
-          success: resolve,
-          fail: reject,
-        });
-      });
-      if (this._mapPickerSession !== session) return;
-      this.setData({ mapPickerVisible: false, pageMetaStyle: "" });
-      await this.applyFix(target.id, target.cat, {
-        latitude: center.latitude,
-        longitude: center.longitude,
-      }, { from: target.from });
-    } catch (err) {
-      console.warn("[confirmMapPicker] - 读取地图中心失败:", err);
-      if (this._mapPickerSession === session) {
-        wx.showToast({ title: "无法读取地图位置，请重试", icon: "none" });
-      }
-    } finally {
-      if (this._mapPickerSession === session) {
-        this.setData({ mapPickerConfirming: false });
-      }
-    }
-  },
-
-  cancelMapPicker() {
     this._fixTarget = null;
-    // 递增 session：浮层关闭后，迟到的 getCenterLocation 回调不再回填
-    this._mapPickerSession = (this._mapPickerSession || 0) + 1;
-    this.setData({ mapPickerVisible: false, mapPickerConfirming: false, pageMetaStyle: "" });
+    this.setData({ "picker.show": false });
+    if (!target) return;
+    const { latitude, longitude } = e.detail;
+    await this.applyFix(target.id, target.cat, { latitude, longitude }, { from: target.from });
   },
 
-  // 缩放时把当前中心一起写回，地图不会跳回打开时的位置
-  zoomMap(delta) {
-    const session = this._mapPickerSession;
-    wx.createMapContext("photoLocationPicker", this).getCenterLocation({
-      success: (res) => {
-        if (!this.data.mapPickerVisible || this._mapPickerSession !== session) return;
-        const current = this._mapPickerScale || this.data.mapPickerScale;
-        const target = Math.max(3, Math.min(20, Math.round(current) + delta));
-        this._mapPickerScale = target;
-        this._mapPickerCenter = { latitude: res.latitude, longitude: res.longitude };
-        // 目标级别可能恰好等于绑定值，值不变 setData 不会通知地图，微调一点让它生效
-        const bound = Math.abs(target - this.data.mapPickerScale) < 0.0005
-          ? target + 0.001
-          : target;
-        this.setData({
-          mapPickerInitLat: res.latitude,
-          mapPickerInitLng: res.longitude,
-          mapPickerScale: bound,
-        });
-      },
-    });
+  onPickerCancel() {
+    this._fixTarget = null;
+    this.setData({ "picker.show": false });
   },
 
-  zoomMapIn() {
-    this.zoomMap(1);
-  },
-
-  zoomMapOut() {
-    this.zoomMap(-1);
-  },
-
-  // 一键归位：把它拉到这只猫其它点的中心。手抖点歪几十米时比手拖快得多
-  async snapToCenter(e) {
-    const { id, cat } = e.currentTarget.dataset;
+  // 一键归位：移到离它最近的那个常驻点（多张照片聚成的一堆），手抖点歪时比手拖快得多。
+  // 不再取全部照片的中位点：两个常驻点的猫会被拉到两点中间，哪边都不对。
+  async snapToSpot(id, cat) {
     const group = (this.jsData.groups || []).filter((g) => g.cat_id === cat)[0];
-    if (!group) return;
-    const others = (group.points || []).filter(
-      (p) => p._id !== id && this.isCoordOk(p.raw_lat, p.raw_lng)
-    );
-    if (!others.length) {
-      wx.showToast({ title: "这只猫没有其它点可参照", icon: "none" });
+    const cur = group && (group.points || []).filter((p) => p._id === id)[0];
+    if (!cur || cur.snapLat == null) {
+      wx.showToast({ title: "这只猫没有可参照的聚集点", icon: "none" });
       return;
     }
-    const target = {
-      latitude: this.median(others.map((p) => p.raw_lat)),
-      longitude: this.median(others.map((p) => p.raw_lng)),
-    };
-    const cur = (group.points || []).filter((p) => p._id === id)[0];
-    const d = cur && this.isCoordOk(cur.raw_lat, cur.raw_lng)
-      ? distanceMeters(cur.raw_lat, cur.raw_lng, target.latitude, target.longitude)
-      : NaN;
-
+    const target = { latitude: cur.snapLat, longitude: cur.snapLng };
     const res = await wx.showModal({
-      title: "移到多数点",
+      title: "移到同一聚集点",
       content:
-        "移到这只猫其它 " + others.length + " 张照片的中心" +
-        (isFinite(d) ? "（移动约 " + fmtMeters(d) + "）" : "") +
-        "。\n" + target.latitude.toFixed(6) + ", " + target.longitude.toFixed(6),
+        "移到最近的聚集点（" + cur.snapSize + " 张照片），移动约 " + cur.snapText + "。\n" +
+        target.latitude.toFixed(6) + ", " + target.longitude.toFixed(6),
       confirmText: "移动",
     });
     if (!res.confirm) return;
     await this.applyFix(id, cat, target, {});
+  },
+
+  // ==================== 「更多」菜单 ====================
+
+  openSheet(e) {
+    const { id, cat, from } = e.currentTarget.dataset;
+    const src = from === "missing" ? this.jsData.missingGroups : this.jsData.groups;
+    const group = (src || []).filter((g) => g.cat_id === cat)[0];
+    const p = group && (group.points || []).filter((x) => x._id === id)[0];
+    if (!p) return;
+    this._sheetPoint = { id, cat, from, lat: p.latitude, lng: p.longitude };
+    this.setData({
+      sheetShow: true,
+      sheet: {
+        id,
+        title: group.cat_name + " · " + p.date,
+        thumb: (this._pointById[id] || p).thumb || "",
+        missing: from === "missing",
+        canSnap: p.snapLat != null,
+        snapText: p.snapText || "",
+      },
+    });
+  },
+
+  closeSheet() {
+    this.setData({ sheetShow: false });
+  },
+
+  // 先收起菜单再执行：地图选点和确认框都不该压在菜单上面
+  onSheetAction(e) {
+    const action = e.currentTarget.dataset.action;
+    const t = this._sheetPoint;
+    this.closeSheet();
+    if (!t) return;
+    if (action === "fix") this.fixLocation(t.id, t.cat, t.lat, t.lng, t.from);
+    else if (action === "snap") this.snapToSpot(t.id, t.cat);
+    else if (action === "clear") this.clearLocation(t.id, t.cat);
+  },
+
+  previewSheetPhoto() {
+    const t = this._sheetPoint;
+    if (!t) return;
+    this.previewPhoto({ currentTarget: { dataset: { src: this.data.sheet && this.data.sheet.thumb, id: t.id } } });
+  },
+
+  // 照片角上的定位标：说明它就是这只猫在喵地图上的位置来源
+  showAnchorTip() {
+    wx.showModal({
+      title: "决定地图位置",
+      content: "喵地图每只猫只用拍摄日期最新、带定位的那张照片当标记位置，其余照片只算轨迹点。这张错了，猫在地图上的位置就会跟着跳走。",
+      showCancel: false,
+      confirmText: "知道了",
+    });
   },
 
   async applyFix(id, catId, loc, opts) {

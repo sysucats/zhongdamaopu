@@ -1,5 +1,6 @@
 /* 喵友圈 */
 @import "../public/wxss/hFilter.wxss";
+@import "../public/wxss/button.wxss";
 
 page {
   height: 100%;
@@ -585,28 +586,45 @@ image {
 }
 
 /* ===== 推荐关注 ===== */
+/* 已有关注：头像栏下面一条横滑。和动态条一样不铺底色、用同样的分割线，卡片用白底 */
+/* 外层 scroll-view 开了 enable-flex，不定宽会被横滑的卡片撑开，标题行右侧的按钮跑出屏幕 */
+.rec-strip {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-md) 0 var(--space-lg);
+  border-top: 1rpx solid var(--color-gray);
+}
+
+.rec-strip .rec-head {
+  padding: 0 var(--space-lg);
+}
+
+.rec-row {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.rec-row .rec-card {
+  flex-shrink: 0;
+  width: 224rpx;
+  margin-left: var(--space-sm);
+}
+
+.rec-row .rec-card:first-child {
+  margin-left: var(--space-lg);
+}
+
+.rec-row .rec-card:last-child {
+  margin-right: var(--space-lg);
+}
+
+/* 还没关注：整块两列，放在页面主体 */
 .rec-section {
   width: 100%;
   box-sizing: border-box;
   padding: var(--space-lg);
-  background: var(--color-surface);
-  border-top: 1rpx solid var(--color-gray);
-}
-
-.rec-head {
-  margin-bottom: var(--space-md);
-}
-
-.rec-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--color-text-main);
-}
-
-.rec-sub {
-  margin-top: var(--space-xs);
-  font-size: 24rpx;
-  color: var(--color-text-muted);
 }
 
 .rec-grid {
@@ -615,44 +633,69 @@ image {
   gap: var(--space-sm);
 }
 
+.rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-sm);
+}
+
+.rec-title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+/* 换一批：标题右侧的纯图标按钮，点击区域 64rpx，负外边距抵回，不撑高标题行 */
+.rec-shuffle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  margin: calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)) 0;
+}
+
+.rec-shuffle .iconfont {
+  font-size: var(--font-size-section);
+  color: var(--color-text-secondary);
+}
+
+.rec-shuffle-hover {
+  opacity: 0.6;
+}
+
+/* 卡片：头像、名字、理由、按钮竖排居中 */
 .rec-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   box-sizing: border-box;
-  padding: var(--space-sm);
-  border-radius: var(--radius-lg);
-  background: var(--color-primary-bg);
-  border: 1rpx solid var(--color-border);
+  padding: var(--space-md) var(--space-sm);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  white-space: normal;
 }
 
 .rec-card-hover {
   opacity: 0.85;
 }
 
-/* 已去喵星：整卡降饱和，配合理由标签做标记 */
 .rec-card.is-star {
-  background: var(--color-bg-subtle);
-}
-
-.rec-card-top {
-  display: flex;
-  align-items: center;
+  opacity: 0.8;
 }
 
 .rec-avatar {
-  width: 72rpx;
-  height: 72rpx;
+  width: 104rpx;
+  height: 104rpx;
   border-radius: 50%;
   background: var(--color-gray-normal);
-  flex-shrink: 0;
-}
-
-.rec-card-name {
-  flex: 1;
-  min-width: 0;
-  margin-left: var(--space-xs);
 }
 
 .rec-name {
-  font-size: 28rpx;
+  max-width: 100%;
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--color-text-main);
   overflow: hidden;
@@ -660,85 +703,50 @@ image {
   text-overflow: ellipsis;
 }
 
-.rec-campus {
-  margin-top: 2rpx;
-  font-size: 20rpx;
-  color: var(--color-text-muted);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .rec-reason {
-  display: inline-block;
-  max-width: 100%;
-  margin-top: var(--space-xs);
-  padding: 4rpx 12rpx;
-  border-radius: var(--radius-pill);
-  font-size: 20rpx;
-  line-height: 1.6;
-  box-sizing: border-box;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.rec-reason.green {
-  color: var(--color-primary-text);
-  background: var(--color-primary-light);
-}
-
-.rec-reason.amber {
-  color: var(--color-primary-text);
-  background: var(--color-primary-light);
-}
-
-.rec-reason.pink {
-  color: var(--color-tag-pink);
-  background: var(--color-tag-pink-bg);
-}
-
-.rec-reason.gray {
-  color: var(--color-text-muted);
-  background: var(--color-gray-light);
-}
-
-.rec-btn {
-  margin-top: var(--space-sm);
-  padding: 8rpx 0;
-  text-align: center;
-  font-size: 24rpx;
-  border-radius: var(--radius-pill);
-  color: var(--color-primary);
-  border: 1rpx solid var(--color-primary);
-  background: var(--color-surface);
-}
-
-.rec-btn-hover {
-  opacity: 0.7;
-}
-
-.rec-btn.followed {
-  color: var(--color-text-muted);
-  border-color: var(--color-gray);
-  background: transparent;
-}
-
-.rec-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: var(--space-md);
-}
-
-.rec-shuffle {
-  font-size: 24rpx;
+  max-width: 100%;
+  margin-top: var(--space-xxs);
+  font-size: var(--font-size-caption);
   color: var(--color-text-secondary);
 }
 
-.rec-link {
-  font-size: 24rpx;
-  color: var(--color-primary);
+.rec-reason .iconfont {
+  flex-shrink: 0;
+  margin-right: var(--space-xxs);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-muted);
+}
+
+.rec-reason-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 关注按钮：爱心配文字的小胶囊，和详情页关注同一图标；点完原地变成描边的「已关注」 */
+.form-button.rec-btn {
+  --form-button-height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-sm);
+  padding: 0 var(--space-md);
+  font-weight: 600;
+}
+
+.form-button.rec-btn .iconfont {
+  margin-right: var(--space-xxs);
+  font-size: var(--font-size-caption);
+  color: inherit;
+}
+
+.form-button.rec-btn.done {
+  border: 2rpx solid var(--color-gray);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 400;
 }
 
 .rec-loading {
