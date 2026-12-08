@@ -1,3 +1,4 @@
+import { toCatBrief, MAX_NEWS_CATS } from "../../../utils/cat";
 import {
   generateUUID
 } from "../../../utils/utils";
@@ -32,10 +33,9 @@ Page({
     cover_pathId: "",
     uploading: false,
     // 关联猫猫（选填）
-    cat_id: "",
-    cat_name: "",
-    cat_avatar: "",
-    cat_initial: "",
+    cat_ids: [],
+    cats: [],
+    maxCats: MAX_NEWS_CATS,
     showCatPicker: false,
     buttons: [{
       id: 0,
@@ -293,31 +293,29 @@ Page({
     this.setData({ showCatPicker: false });
   },
 
+  // 选一只就追加一只（已选的在列表里标「已添加」），满了不再追加
   onCatSelected(e) {
     const cat = e.detail || {};
-    if (!cat._id) {
-      return;
-    }
-    const avatar = cat.avatar || {};
-    this.setData({
-      cat_id: cat._id,
-      cat_name: cat.name || "",
-      cat_avatar: avatar.photo_compressed || avatar.photo_id || "",
-      cat_initial: cat.name ? String(cat.name).slice(0, 1) : "",
-      showCatPicker: false,
-    });
     const picker = this.selectComponent("#newsCatPicker");
     if (picker) {
       picker.hide();
     }
+    this.setData({ showCatPicker: false });
+    const brief = toCatBrief(cat, cat.avatar);
+    if (!brief || this.data.cat_ids.includes(brief._id) || this.data.cat_ids.length >= MAX_NEWS_CATS) {
+      return;
+    }
+    this.setData({
+      cat_ids: this.data.cat_ids.concat(brief._id),
+      cats: this.data.cats.concat(brief),
+    });
   },
 
-  clearCat() {
+  removeCat(e) {
+    const id = e.detail.id;
     this.setData({
-      cat_id: "",
-      cat_name: "",
-      cat_avatar: "",
-      cat_initial: "",
+      cat_ids: this.data.cat_ids.filter(x => x !== id),
+      cats: this.data.cats.filter(c => c._id !== id),
     });
   },
 
@@ -360,7 +358,9 @@ Page({
       photosPathId: that.data.photos_pathId,
       class: classBelongto,
       setNewsModal: setNewsModal,
-      cat_id: that.data.cat_id || ""
+      // 新数据存 cat_ids；cat_id 留第一只，旧版本小程序也能显示
+      cat_ids: that.data.cat_ids,
+      cat_id: that.data.cat_ids[0] || ""
     };
     console.log("[bindSubmit] - data: ", data);
 
@@ -380,6 +380,8 @@ Page({
         duration: 1000
       });
     }
+    // 让下层的详情页、列表页回来时重新拉取
+    getCurrentPages().forEach(p => { p._newsDirty = true; });
     setTimeout(wx.navigateBack, 1000);
   },
 

@@ -3,11 +3,13 @@ import {
   regReplace,
   getDeltaHours,
   sleep,
-  getCurrentPath
+  getCurrentPath,
+  formatShortDate
 } from "../../utils/utils";
 import {
   getAvatar,
-  getCatItem,
+  getCatBrief,
+  catIdsOf,
   getVisitedDate
 } from "../../utils/cat";
 import {
@@ -58,6 +60,7 @@ Page({
     // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
     sort_key: 'default',
     sort_pick: 'default',
+    newsCatSheet: false, // 公告关联多只猫时的底部列表
     sort_tab: false,
     sort_name: '推荐',
     // 「推荐」即原来的默认排序（最近有照片的在前，每页打乱），已涵盖「照片更新」
@@ -515,7 +518,7 @@ Page({
         const modified_date = new Date(d.mphoto);
         const delta_days = (today - modified_date) / (1000 * 3600 * 24);
         d.mphoto_new = delta_days < 7;
-        d.mphoto_ago = delta_days < 1 ? '今天' : delta_days < 2 ? '昨天' : `${Math.floor(delta_days)} 天前`;
+        d.mphoto_ago = formatShortDate(modified_date, today);
         
         const visit_date = getVisitedDate(d._id);
         if (visit_date >= modified_date) {
@@ -1365,6 +1368,7 @@ Page({
       setNewsModal: true 
     }, { sort: { date: -1 } });
     
+    if (newsList.length) newsList[0].sdate = formatShortDate(newsList[0].date);
     this.setData({ newsList });
     if (!newsList.length) return;
     
@@ -1385,33 +1389,36 @@ Page({
     }
   },
 
-  // 弹窗里的关联猫猫：名称 + 随机精选头像
+  // 弹窗里的关联猫猫：名字和头像
   async loadNewsCat(news) {
-    if (!news || !news.cat_id) {
+    const ids = catIdsOf(news);
+    if (!ids.length) {
       return;
     }
-    try {
-      const [cat, avatar] = await Promise.all([getCatItem(news.cat_id), getAvatar(news.cat_id)]);
-      if (!cat) return;
-      this.setData({
-        'newsList[0].catName': cat.name || '',
-        'newsList[0].catAvatar': avatar ? (avatar.photo_compressed || avatar.photo_id) : '',
-        'newsList[0].catInitial': cat.name ? String(cat.name).slice(0, 1) : '',
+    const briefs = await getCatBrief(ids);
+    this.setData({ 'newsList[0].cats': ids.map(id => briefs[id]).filter(Boolean) });
+  },
+
+  // 点击弹窗内的关联猫：先关弹窗、记为已读；一只直接进主页，多只弹底部列表再选
+  _catTapEvent() {
+    const cats = (this.data.newsList[0] && this.data.newsList[0].cats) || [];
+    this.newsModal.hideNewsModal();
+    this.setNewsVisited();
+    if (cats.length > 1) {
+      this.setData({ newsCatSheet: true });
+    } else if (cats.length === 1) {
+      wx.navigateTo({
+        url: `/pages/genealogy/detailCat/detailCat?cat_id=${cats[0]._id}`,
       });
-    } catch (err) {
-      console.warn('[loadNewsCat] - 读取关联猫猫失败:', err);
     }
   },
 
-  // 点击弹窗内猫猫头像：关闭弹窗并进入猫咪主页
-  _catTapEvent() {
-    const news = this.data.newsList[0];
-    this.newsModal.hideNewsModal();
-    this.setNewsVisited();
-    if (!news || !news.cat_id) return;
-    wx.navigateTo({
-      url: `/pages/genealogy/detailCat/detailCat?cat_id=${news.cat_id}`,
-    });
+  // 选了猫就去主页；没选就关掉列表时把公告弹窗放回来，免得这条公告就此看不到（它已记为已读）
+  closeNewsCatSheet(e) {
+    this.setData({ newsCatSheet: false });
+    if (!(e && e.detail && e.detail.picked)) {
+      this.newsModal.showNewsModal();
+    }
   },
 
   _cancelEvent() {
