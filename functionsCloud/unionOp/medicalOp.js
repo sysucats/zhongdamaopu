@@ -9,14 +9,28 @@ const MEDICAL_TYPES = ['vaccine', 'sterilize', 'clinic', 'deworm', 'injury', 'ot
 // 医疗记录照片上限（所有类型通用）
 const MAX_PHOTOS = 3
 
-// 只接受字符串 URL、去空去重、最多 3 张（防止老客户端或异常数据写入超大数组）
+// 只清理这只猫医疗照片目录（/medical/{catId}/文件名）下的文件，其他地址一律不删
+function isCatMedicalPhoto(url, catId) {
+  if (typeof url !== 'string' || !catId) return false
+  try {
+    const path = decodeURIComponent(new URL(url).pathname)
+    const prefix = `/medical/${catId}/`
+    if (!path.startsWith(prefix)) return false
+    const name = path.slice(prefix.length)
+    return !!name && !name.includes('/') && !name.includes('..')
+  } catch (error) {
+    return false
+  }
+}
+
+// 只接受 http(s) 字符串 URL、去空去重、最多 3 张（防止老客户端或异常数据写入超大数组）
 function normalizePhotos(input) {
   if (!Array.isArray(input)) return []
   const out = []
   for (const item of input) {
     if (typeof item !== 'string') continue
     const url = item.trim()
-    if (!url || out.includes(url)) continue
+    if (!/^https?:\/\//i.test(url) || out.includes(url)) continue
     if (out.length >= MAX_PHOTOS) break
     out.push(url)
   }
@@ -24,10 +38,11 @@ function normalizePhotos(input) {
 }
 
 // 尽力删除被移除/随记录删除的照片文件，失败不影响主流程
-async function cleanupPhotos(ctx, urls) {
-  if (!urls || !urls.length) return
+async function cleanupPhotos(ctx, urls, catId) {
+  const targets = (Array.isArray(urls) ? urls : []).filter(url => isCatMedicalPhoto(url, catId))
+  if (!targets.length) return
   try {
-    await deleteCosFilesHandler(createInternalCtx(ctx, { photoUrls: urls }))
+    await deleteCosFilesHandler(createInternalCtx(ctx, { photoUrls: targets }))
   } catch (error) {
     console.warn('[medicalOp] 照片清理失败（忽略）:', error && error.message)
   }
@@ -41,6 +56,13 @@ function normalizeOwner(recordData) {
   if (recordData.owner_openid !== undefined) {
     recordData.owner_openid = typeof recordData.owner_openid === 'string' ? recordData.owner_openid.trim().slice(0, 128) : ''
   }
+}
+
+// 客户端不能写入的字段：记录 ID、录入人和创建时间只由服务端写
+function dropServerFields(recordData) {
+  delete recordData._id
+  delete recordData.created_by
+  delete recordData.created_at
 }
 
 async function syncSterilization(db, catId) {
@@ -125,6 +147,7 @@ module.exports = async (ctx) => {
       return { msg: '未知的记录类型', result: false }
     }
 
+    dropServerFields(recordData)
     recordData.created_by = openid
     recordData.created_at = new Date()
     recordData.updated_at = new Date()
@@ -158,6 +181,7 @@ module.exports = async (ctx) => {
     if (recordData.cat_id !== undefined) {
       return { msg: '不能修改记录所属猫咪', result: false }
     }
+    dropServerFields(recordData)
     recordData.updated_at = new Date()
 
     try {
@@ -183,7 +207,7 @@ module.exports = async (ctx) => {
       const oldPhotos = Array.isArray(oldRecord.photos) ? oldRecord.photos : []
       const keptPhotos = Array.isArray(recordData.photos) ? recordData.photos : oldPhotos
       const removedPhotos = oldPhotos.filter(url => !keptPhotos.includes(url))
-      await cleanupPhotos(ctx, removedPhotos)
+      await cleanupPhotos(ctx, removedPhotos, catId)
       if (wasSterilization || recordData.type === 'sterilize') {
         await syncSterilization(db, catId)
       }
@@ -206,7 +230,7 @@ module.exports = async (ctx) => {
         _id: record_id
       })
       // 记录删掉后，照片文件一并清理
-      await cleanupPhotos(ctx, oldRecord.photos)
+      await cleanupPhotos(ctx, oldRecord.photos, oldRecord.cat_id)
       if (oldRecord.type === 'sterilize') {
         await syncSterilization(db, oldRecord.cat_id)
       }

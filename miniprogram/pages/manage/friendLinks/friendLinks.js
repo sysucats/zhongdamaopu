@@ -415,9 +415,17 @@ Page({
     // 猫谱宇宙账号
     account: { logged: false },
     accountMode: "login",
-    accountForm: { username: "", password: "", password2: "" },
+    accountForm: { username: "", password: "", password2: "", email: "", code: "", captchaCode: "" },
     accountBusy: false,
     accountError: "",
+    // 图形验证码：图片由中心生成，答案只存在中心；填满 4 位就自动发信
+    captchaId: "",
+    captchaImage: "",
+    captchaBusy: false,
+    // 验证码：codeBusy 是正在发，codeWait 是重发倒计时（秒），codeSent 表示这一轮已经发过
+    codeBusy: false,
+    codeWait: 0,
+    codeSent: false,
     center: null,
     centerApp: null,
     centerAppsText: "",
@@ -482,6 +490,10 @@ Page({
     this._drag = null;
     this._dragRects = null;
     this.stopAutoScroll();
+    if (this._codeTimer) {
+      clearInterval(this._codeTimer);
+      this._codeTimer = null;
+    }
     this.data.booting = false;
   },
 
@@ -650,11 +662,109 @@ Page({
   switchAccountMode(e) {
     const mode = e.currentTarget.dataset.mode === "login" ? "login" : "register";
     this.setData({ accountMode: mode, accountError: "" });
+    if (mode === "register" && !this.data.captchaImage) this.loadCaptcha();
   },
 
   onAccountInput(e) {
     const field = e.currentTarget.dataset.field;
-    this.setData({ ["accountForm." + field]: e.detail.value, accountError: "" });
+    const value = e.detail.value;
+    this.setData({ ["accountForm." + field]: value, accountError: "" });
+    // 图形验证码填满就自动发信，不用再点一次按钮
+    if (field === "captchaCode" && String(value || "").replace(/\s/g, "").length === 4) {
+      this.sendCode();
+    }
+  },
+
+  /** 换一张图。答案在中心，这边只认 id，所以换图必须重新要一个 id */
+  async loadCaptcha() {
+    if (this.data.accountMode !== "register") return;
+    this.setData({
+      captchaBusy: true,
+      captchaId: "",
+      captchaImage: "",
+      codeSent: false,
+      codeWait: 0,
+      "accountForm.captchaCode": "",
+    });
+    try {
+      const res = await api.friendLinkOp({ op: "captcha" });
+      if (!res || res.ok === false) {
+        this.setData({ accountError: (res && res.errMsg) || "验证码图片没取到，点一下重试" });
+        return;
+      }
+      this.setData({ captchaId: res.id, captchaImage: res.image });
+    } catch (e) {
+      this.setData({ accountError: (e && e.message) || "验证码图片没取到，点一下重试" });
+    } finally {
+      this.setData({ captchaBusy: false });
+    }
+  },
+
+  refreshCaptcha() {
+    if (this.data.captchaBusy) return;
+    this.setData({ accountError: "" });
+    this.loadCaptcha();
+  },
+
+  /** 发注册验证码：图形验证码过关才发，中心 60 秒冷却，这里跟着跑倒计时 */
+  async sendCode() {
+    if (this.data.codeBusy || this.data.codeWait > 0 || this.data.codeSent) return;
+    const email = String(this.data.accountForm.email || "").trim();
+    const captchaCode = String(this.data.accountForm.captchaCode || "").replace(/\s/g, "");
+    if (!this.data.captchaId) return this.setData({ accountError: "点一下图片，重新取一张验证码" });
+    if (captchaCode.length !== 4) return this.setData({ accountError: "先填图片里的 4 位字符" });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return this.setData({ accountError: "请填正确的邮箱" });
+    }
+
+    this.setData({ codeBusy: true, accountError: "" });
+    try {
+      const res = await api.friendLinkOp({
+        op: "sendcode",
+        email,
+        captchaId: this.data.captchaId,
+        captchaCode,
+      });
+      if (!res || res.ok === false) {
+        const msg = (res && res.errMsg) || "验证码没发出去";
+        // 图作废了就换一张，留着一张已经用过的图只会一直报错
+        if ((res && res.code) === "CAPTCHA_DEAD" || /换一张|用过|过期/.test(msg)) {
+          this.setData({ accountError: msg });
+          await this.loadCaptcha();
+          return;
+        }
+        this.setData({ accountError: msg, "accountForm.captchaCode": "" });
+        return;
+      }
+      this.setData({ codeSent: true });
+      wx.showToast({ title: "验证码已发送", icon: "none" });
+      this.startCodeWait(Number(res.retryAfter) || 60);
+    } catch (e) {
+      this.setData({ accountError: (e && e.message) || "验证码没发出去" });
+    } finally {
+      this.setData({ codeBusy: false });
+    }
+  },
+
+  resendCode() {
+    if (this.data.codeWait > 0) return;
+    this.setData({ codeSent: false });
+    this.loadCaptcha();
+  },
+
+  startCodeWait(seconds) {
+    if (this._codeTimer) clearInterval(this._codeTimer);
+    this.setData({ codeWait: seconds });
+    this._codeTimer = setInterval(() => {
+      const left = Number(this.data.codeWait) - 1;
+      if (left <= 0) {
+        clearInterval(this._codeTimer);
+        this._codeTimer = null;
+        this.setData({ codeWait: 0 });
+        return;
+      }
+      this.setData({ codeWait: left });
+    }, 1000);
   },
 
   async submitAccount() {
@@ -662,11 +772,18 @@ Page({
     const username = String(this.data.accountForm.username || "").trim().toLowerCase();
     const password = String(this.data.accountForm.password || "");
     const password2 = String(this.data.accountForm.password2 || "");
+    const email = String(this.data.accountForm.email || "").trim();
+    const code = String(this.data.accountForm.code || "").trim();
 
     if (!username) return this.setData({ accountError: "请填用户名" });
     if (password.length < 8) return this.setData({ accountError: "密码至少 8 位" });
-    if (mode === "register" && password !== password2) {
-      return this.setData({ accountError: "两次输入的密码不一致" });
+    if (mode === "register") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return this.setData({ accountError: "请填正确的邮箱" });
+      if (!this.data.codeSent) return this.setData({ accountError: "先填图形验证码，验证码会自动发到邮箱" });
+      if (!/^\d{6}$/.test(code)) return this.setData({ accountError: "请填 6 位验证码" });
+      if (password !== password2) {
+        return this.setData({ accountError: "两次输入的密码不一致" });
+      }
     }
 
     this.setData({ accountBusy: true, accountError: "" });
@@ -674,13 +791,26 @@ Page({
       const op = mode === "register" ? "register" : "login";
       // 带上本机 appid：云函数登录成功后会自动备好密钥并落库，
       // 用户不用再点一次「启用上报」才能提交资料
-      const res = await api.friendLinkOp({ op, username, password, appid: currentAppId() });
+      const payload = { op, username, password, appid: currentAppId() };
+      if (mode === "register") {
+        payload.email = email;
+        payload.code = code;
+      }
+      const res = await api.friendLinkOp(payload);
       if (!res || res.ok === false) {
         this.setData({ accountError: (res && res.errMsg) || "操作失败" });
         return;
       }
+      if (this._codeTimer) {
+        clearInterval(this._codeTimer);
+        this._codeTimer = null;
+      }
       this.setData({
-        accountForm: { username: "", password: "", password2: "" },
+        accountForm: { username: "", password: "", password2: "", email: "", code: "", captchaCode: "" },
+        codeWait: 0,
+        codeSent: false,
+        captchaId: "",
+        captchaImage: "",
         account: { logged: true, username: res.username || username },
       });
       wx.showToast({ title: mode === "register" ? "注册成功" : "已登录", icon: "success" });

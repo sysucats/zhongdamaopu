@@ -154,10 +154,17 @@ Page({
       return list;
     }
 
-    const [cats, avatars] = await Promise.all([
-      getCatItemMulti(ids),
-      getAvatar(ids)
-    ]);
+    // 关联猫只是附加信息，加载失败时公告列表照常显示
+    let cats = null;
+    let avatars = null;
+    try {
+      [cats, avatars] = await Promise.all([
+        getCatItemMulti(ids),
+        getAvatar(ids)
+      ]);
+    } catch (error) {
+      console.warn('[news] 关联猫加载失败', error);
+    }
     const infoMap = {};
     ids.forEach((id, i) => {
       const cat = cats ? cats[i] : null;

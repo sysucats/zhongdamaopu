@@ -45,6 +45,32 @@
           <input class="field-input" value="{{accountForm.username}}" data-field="username"
                  bindinput="onAccountInput" maxlength="24" placeholder="小写字母、数字、下划线" />
 
+          <block wx:if="{{accountMode === 'register'}}">
+            <view class="field-label field-required">邮箱</view>
+            <input class="field-input" value="{{accountForm.email}}" data-field="email"
+                   bindinput="onAccountInput" type="text" maxlength="120" placeholder="you@example.com" />
+
+            <view class="field-label field-required">图形验证码</view>
+            <view class="cap-row">
+              <view class="cap-pic" bindtap="refreshCaptcha">
+                <image wx:if="{{captchaImage}}" class="cap-img" src="{{captchaImage}}" mode="aspectFit" />
+                <view wx:else class="cap-img cap-img-empty">{{captchaBusy ? '取图中' : '点此取图'}}</view>
+              </view>
+              <input class="field-input cap-input" value="{{accountForm.captchaCode}}" data-field="captchaCode"
+                     bindinput="onAccountInput" maxlength="4" placeholder="图里的 4 位字符" />
+            </view>
+            <view class="field-hint">不区分大小写，填完自动发送</view>
+
+            <view class="field-label field-required">邮箱验证码</view>
+            <input class="field-input" value="{{accountForm.code}}" data-field="code"
+                   bindinput="onAccountInput" type="number" maxlength="6" placeholder="6 位数字" />
+            <view class="field-hint cap-sent" wx:if="{{codeSent}}">
+              已发到 {{accountForm.email}}
+              <text wx:if="{{codeWait > 0}}" class="cap-wait">{{codeWait}}s 后可重发</text>
+              <text wx:else class="cap-resend" bindtap="resendCode">重新发送</text>
+            </view>
+          </block>
+
           <view class="field-label field-required">密码</view>
           <input class="field-input" value="{{accountForm.password}}" data-field="password"
                  bindinput="onAccountInput" password maxlength="64" placeholder="至少 8 位" />
