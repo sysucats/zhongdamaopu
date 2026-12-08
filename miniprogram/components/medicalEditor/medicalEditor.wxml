@@ -1,0 +1,88 @@
+<popup show="{{show}}" position="bottom" max-height="78vh" bind:close="close">
+  <popup-header slot="header" title="{{editingId ? '编辑记录' : '添加记录'}}" close-position="left" confirm="{{true}}" disabled="{{!canSave}}" busy="{{submitting}}" bind:close="close" bind:confirm="save" />
+  <view class="editor-fields form-section">
+    <view class="medical-field">
+      <view class="field-label field-required">类型</view>
+      <picker range="{{types}}" range-key="name" value="{{form.typeIndex}}" bindchange="onTypeChange">
+        <view class="field-picker">{{types[form.typeIndex].name}}<view class="picker-arrow"></view></view>
+      </picker>
+    </view>
+
+    <view class="medical-field" wx:if="{{types[form.typeIndex].key !== 'sterilize'}}">
+      <view class="field-label field-required">{{types[form.typeIndex].key === 'vaccine' ? '疫苗名称' : '标题'}}</view>
+      <input class="field-input" value="{{form.title}}" data-field="title" bindinput="onInput" placeholder="{{types[form.typeIndex].key === 'vaccine' ? '如：猫三联' : '请输入标题'}}" />
+    </view>
+
+    <view class="medical-field">
+      <view class="field-label field-required">{{types[form.typeIndex].key === 'vaccine' ? '接种日期' : '日期'}}</view>
+      <picker mode="date" value="{{form.record_date}}" data-field="record_date" bindchange="onDateChange">
+        <view class="field-picker">{{form.record_date || '请选择日期'}}<view class="picker-arrow"></view></view>
+      </picker>
+    </view>
+
+    <!-- 疫苗：有效期 + 下次接种；驱虫：下次驱虫（同样存在 expire_date） -->
+    <view class="medical-field" wx:if="{{types[form.typeIndex].key === 'vaccine' || types[form.typeIndex].key === 'deworm'}}">
+      <view class="field-label">{{types[form.typeIndex].key === 'vaccine' ? '有效期至' : '下次驱虫'}}</view>
+      <picker mode="date" value="{{form.expire_date}}" data-field="expire_date" bindchange="onDateChange">
+        <view class="field-picker">{{form.expire_date || '请选择日期'}}<view class="picker-arrow"></view></view>
+      </picker>
+    </view>
+    <view class="medical-field" wx:if="{{types[form.typeIndex].key === 'vaccine'}}">
+      <view class="field-label">下次接种</view>
+      <picker mode="date" value="{{form.next_vaccine_date}}" data-field="next_vaccine_date" bindchange="onDateChange">
+        <view class="field-picker">{{form.next_vaccine_date || '请选择日期'}}<view class="picker-arrow"></view></view>
+      </picker>
+    </view>
+
+    <!-- 照片：张数由格子本身表达，满 3 张后「添加」格消失 -->
+    <view class="medical-field">
+      <view class="field-label">照片</view>
+      <view class="image-grid">
+        <view class="image-cell" wx:for="{{form.photos}}" wx:key="index">
+          <image class="image-thumb" src="{{photoViews[index]}}" mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
+          <view class="image-remove" data-index="{{index}}" catchtap="removePhoto" aria-role="button" aria-label="删除这张照片">
+            <text class="iconfont icon-close"></text>
+          </view>
+        </view>
+        <view class="image-upload image-upload-tile" wx:if="{{form.photos.length < maxPhotos}}" bindtap="chooseRecordPhotos" aria-role="button" aria-label="添加照片">
+          <text class="iconfont icon-photo-up upload-icon"></text>
+          <view class="upload-label">添加照片</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="medical-field">
+      <view class="field-label">{{types[form.typeIndex].key === 'vaccine' ? '接种地点' : '医院/地点'}}</view>
+      <input class="field-input" value="{{form.hospital}}" data-field="hospital" bindinput="onInput" placeholder="请输入地点" />
+    </view>
+
+    <view class="medical-field">
+      <view class="field-label">主导人</view>
+      <view class="owner-row">
+        <view class="owner-input-wrap">
+          <input class="field-input owner-input" value="{{form.owner}}" bindinput="onOwnerInput" maxlength="30" placeholder="直接输入用户名" />
+          <view class="owner-clear" wx:if="{{form.owner}}" catchtap="clearOwner" aria-role="button" aria-label="清空主导人">
+            <view class="iconfont icon-close"></view>
+          </view>
+        </view>
+        <view class="owner-pick {{showUserPicker ? 'active' : ''}}" bindtap="toggleUserPicker">选择用户</view>
+      </view>
+      <view class="user-picker" wx:if="{{showUserPicker}}">
+        <input class="user-picker-search" value="{{pickerKeyword}}" bindinput="onPickerKeyword" confirm-type="search" placeholder="搜索用户的昵称" />
+        <view class="user-picker-tip" wx:if="{{pickerLoading}}">加载中...</view>
+        <scroll-view class="user-picker-list" scroll-y="1" wx:else>
+          <view class="user-picker-item" wx:for="{{pickerUsers}}" wx:key="openid" data-openid="{{item.openid}}" data-name="{{item.name}}" bindtap="pickUser">
+            <image class="user-picker-avatar" src="{{item.avatar || '/pages/public/images/system/user.png'}}" mode="aspectFill" />
+            <text class="user-picker-name">{{item.name}}</text>
+          </view>
+          <view class="user-picker-tip" wx:if="{{!pickerUsers.length}}">没有匹配的用户</view>
+        </scroll-view>
+      </view>
+    </view>
+
+    <view class="medical-field">
+      <view class="field-label">备注</view>
+      <textarea class="description-input" value="{{form.description}}" data-field="description" bindinput="onInput" maxlength="300" placeholder="请输入相关信息"></textarea>
+    </view>
+  </view>
+</popup>

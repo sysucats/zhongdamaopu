@@ -76,7 +76,7 @@
             <view class="field-label field-required">系列</view>
             <input class="field-input" value="{{form.series}}" maxlength="20" placeholder="例如：日常" data-field="series" bindinput="onInput" aria-label="系列" />
           </view>
-          <text class="path-sep">›</text>
+          <text class="iconfont icon-chevron-right path-sep"></text>
           <view class="path-col">
             <view class="field-label field-required">类别</view>
             <picker range="{{metricOptions}}" range-key="name" value="{{metricIndex}}" data-field="metric" bindchange="onPick" disabled="{{ruleLocked}}">

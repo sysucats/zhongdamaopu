@@ -57,3 +57,15 @@
   color: var(--color-black-min);
   font-size: 22rpx;
 }
+
+/* 可点的列表行：按下的灰底比内容大一圈——左右各多出 --space-sm、用负外边距抵回去，内容仍与标题对齐。
+   用法：class 加 press-row，hover-class="press-row-hover"。 */
+.press-row {
+  margin: 0 calc(-1 * var(--space-sm));
+  padding: var(--space-sm);
+  border-radius: var(--radius-lg);
+}
+
+.press-row-hover {
+  background-color: var(--color-gray-light);
+}

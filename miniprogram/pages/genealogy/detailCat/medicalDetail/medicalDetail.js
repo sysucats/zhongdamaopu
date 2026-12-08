@@ -1,16 +1,7 @@
 import api from "../../../../utils/cloudApi";
-import { formatDate } from "../../../../utils/utils";
 import { signCosUrl } from "../../../../utils/common";
 import { isManagerAsync } from "../../../../utils/user";
-
-const TYPE_NAMES = {
-  vaccine: '疫苗',
-  sterilize: '绝育',
-  clinic: '就诊',
-  deworm: '驱虫',
-  injury: '伤病',
-  other: '其他',
-};
+import { formatMedicalRecord, MAX_MEDICAL_PHOTOS, pickMedicalPhotos, uploadMedicalPhoto } from "../../../../utils/medical";
 
 Page({
   data: {
@@ -18,6 +9,7 @@ Page({
     errorText: '',
     record: null,
     photos: [],
+    maxPhotos: MAX_MEDICAL_PHOTOS,
     isManager: false,
   },
 
@@ -25,7 +17,7 @@ Page({
     this.recordId = options.record_id || '';
     this.catId = options.cat_id || '';
     this.loadRecord();
-    // 无照片时给管理员一句「去哪补图」的提示，普通用户不显示
+    // 管理员：底部有编辑、删除，照片区可以直接添加
     isManagerAsync().then(isManager => {
       this.setData({ isManager: !!isManager });
     }).catch(error => {
@@ -44,10 +36,10 @@ Page({
       if (!res || res.result !== true || !res.data) {
         throw new Error((res && res.msg) || '加载失败');
       }
-      const raw = res.data;
-      const rawPhotos = Array.isArray(raw.photos) ? raw.photos.filter(url => typeof url === 'string' && url) : [];
+      const record = formatMedicalRecord(res.data);
+      if (!this.catId) this.catId = record.cat_id || '';
       // 私有读桶：库里的裸地址必须签名后才能加载，否则 403（图片空白）
-      const photos = await Promise.all(rawPhotos.map(async url => {
+      const photos = await Promise.all(record.photos.map(async url => {
         try {
           return await signCosUrl(url);
         } catch (error) {
@@ -55,20 +47,8 @@ Page({
           return url;
         }
       }));
-      const todayStr = formatDate(new Date(), 'yyyy-MM-dd');
-      const expireStr = raw.expire_date ? formatDate(raw.expire_date, 'yyyy-MM-dd') : '';
-      const record = {
-        ...raw,
-        typeName: TYPE_NAMES[raw.type] || '记录',
-        record_date_formatted: raw.record_date ? formatDate(raw.record_date, 'yyyy-MM-dd') : '',
-        expire_date_formatted: expireStr,
-        next_vaccine_date_formatted: raw.next_vaccine_date ? formatDate(raw.next_vaccine_date, 'yyyy-MM-dd') : '',
-        // 用 yyyy-MM-dd 字符串比较，避免 new Date('Sat Nov 21 2026') 这类非标准格式在 iOS 上的告警
-        is_expired: !!expireStr && expireStr < todayStr,
-        photos,
-      };
       this.setData({ loading: false, record, photos });
-      wx.setNavigationBarTitle({ title: record.typeName === '疫苗' ? '疫苗详情' : '医疗记录' });
+      wx.setNavigationBarTitle({ title: record.type === 'vaccine' ? '疫苗详情' : '医疗记录' });
     } catch (error) {
       console.error('[medicalDetail] 加载失败', error);
       this.setData({ loading: false, record: null, errorText: error.message || '加载失败' });
@@ -79,6 +59,72 @@ Page({
     const current = e.currentTarget.dataset.src;
     if (!current) return;
     wx.previewImage({ current, urls: this.data.photos });
+  },
+
+  editRecord() {
+    if (this.data.record) this.selectComponent('#medicalEditor').open(this.data.record);
+  },
+
+  // 照片区的「添加」格：选完直接上传并追加到这条记录，不经过编辑弹窗
+  async addPhotos() {
+    const record = this.data.record;
+    if (!record || this.addingPhotos) return;
+    const paths = await pickMedicalPhotos(MAX_MEDICAL_PHOTOS - record.photos.length);
+    if (!paths.length) return;
+    this.addingPhotos = true;
+    wx.showLoading({ title: '上传中...', mask: true });
+    try {
+      const urls = [];
+      for (const path of paths) urls.push(await uploadMedicalPhoto(record.cat_id || this.catId, path));
+      const res = await api.medicalOp({ operation: 'update', record_id: record._id, data: { photos: record.photos.concat(urls) } });
+      if (!res?.result) throw new Error(res?.msg || '保存失败');
+      wx.hideLoading();
+      wx.showToast({ title: '已添加', icon: 'success' });
+      this.onSaved();
+    } catch (error) {
+      console.error('[medicalDetail] 添加照片失败', error);
+      wx.hideLoading();
+      wx.showToast({ title: error.message || '添加失败', icon: 'none' });
+    } finally {
+      this.addingPhotos = false;
+    }
+  },
+
+  onSaved() {
+    this.loadRecord();
+    this.notifyChanged();
+  },
+
+  async deleteRecord() {
+    const record = this.data.record;
+    if (!record) return;
+    const confirmation = await wx.showModal({
+      title: '删除记录',
+      content: `确定删除「${record.title || record.typeName}」吗？`,
+      confirmText: '删除',
+      confirmColor: '#d84a43',
+    });
+    if (!confirmation.confirm) return;
+    wx.showLoading({ title: '删除中...', mask: true });
+    try {
+      const res = await api.medicalOp({ operation: 'remove', record_id: record._id });
+      if (!res?.result) throw new Error(res?.msg || '删除失败');
+      wx.hideLoading();
+      this.notifyChanged();
+      wx.navigateBack();
+      wx.showToast({ title: '已删除', icon: 'success' });
+    } catch (error) {
+      console.error('[medicalDetail] 删除失败', error);
+      wx.hideLoading();
+      wx.showToast({ title: error.message || '删除失败', icon: 'none' });
+    }
+  },
+
+  // 让上一页（猫详情的时间线、管理页的医疗 tab）回来时刷新
+  notifyChanged() {
+    const pages = getCurrentPages();
+    const prev = pages[pages.length - 2];
+    if (prev && typeof prev.onMedicalRecordsChanged === 'function') prev.onMedicalRecordsChanged();
   },
 
   retry() {

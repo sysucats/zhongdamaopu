@@ -34,16 +34,21 @@
     <view class="form-section">
       <view class="section-title">图片配置</view>
       <view class="field-label">封面图</view>
-      <view class="field-hint news-media-hint">封面图会在公告栏界面显示（长按删除）</view>
-      <image wx:if="{{cover != 0}}" class="image-preview" src="{{cover.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{cover.path}}" bindlongpress="deleteCover" />
+      <view class="field-hint news-media-hint">封面图会在公告栏界面显示</view>
+      <view wx:if="{{cover != 0}}" class="image-cell">
+        <image class="image-preview" src="{{cover.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{cover.path}}" />
+        <view class="image-remove" catchtap="deleteCover" aria-role="button" aria-label="删除封面"><text class="iconfont icon-close"></text></view>
+      </view>
       <view class="image-upload" wx:else bindtap="chooseCover" aria-role="button" aria-label="添加封面">
         <text class="iconfont icon-photo-up upload-icon"></text>
         <view class="upload-label">添加封面</view>
       </view>
       <view class="field-label spaced-label">图片</view>
-      <view class="field-hint news-media-hint">长按删除图片</view>
       <view class="image-grid">
-        <image class="image-thumb" wx:for="{{photos}}" wx:key="_id" src="{{item.file.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{item.file.path}}" bindlongpress="deleteImg" data-index="{{index}}" />
+        <view class="image-cell" wx:for="{{photos}}" wx:key="_id">
+          <image class="image-thumb" src="{{item.file.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{item.file.path}}" />
+          <view class="image-remove" catchtap="deleteImg" data-index="{{index}}" aria-role="button" aria-label="删除这张图片"><text class="iconfont icon-close"></text></view>
+        </view>
         <view class="image-upload image-upload-tile" wx:if="{{photos.length < 9}}" bindtap="chooseImg" aria-role="button" aria-label="添加图片">
           <text class="iconfont icon-photo-up upload-icon"></text>
           <view class="upload-label">添加图片</view>
