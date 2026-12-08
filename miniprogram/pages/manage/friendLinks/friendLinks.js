@@ -51,13 +51,13 @@ const CENTER_STATUS_TEXT = {
   rejected: "已驳回",
 };
 
-// 标签配色沿用页面上报状态那套 class
+// 标签配色：值是 tag.wxss 里 .status-* 的后缀，与上报状态共用一套
 const CENTER_STATUS_CLASS = {
   pending: "pending",
-  active: "active",
-  hidden: "off",
-  blocked: "error",
-  rejected: "error",
+  active: "approved",
+  hidden: "cancelled",
+  blocked: "rejected",
+  rejected: "rejected",
 };
 
 // 状态下面那句话：把「接下来该干什么」说清楚，比只放一个标签有用
@@ -252,18 +252,18 @@ function hubState(app, manual) {
   if (manual) return { statusText: "", statusClass: "", updateText: "", silent: false };
   const days = daysSince(app.lastReportAt);
   if (days === null) {
-    return { statusText: "还没上报过", statusClass: "off", updateText: "还没上报过", silent: true };
+    return { statusText: "还没上报过", statusClass: "cancelled", updateText: "还没上报过", silent: true };
   }
   if (days >= SILENT_DAYS) {
     const text = `已沉默 ${days} 天`;
-    return { statusText: text, statusClass: "off", updateText: text, silent: true };
+    return { statusText: text, statusClass: "cancelled", updateText: text, silent: true };
   }
   if (days <= 0) {
-    return { statusText: "活跃 · 今天有上报", statusClass: "active", updateText: "今天更新", silent: false };
+    return { statusText: "活跃 · 今天有上报", statusClass: "approved", updateText: "今天更新", silent: false };
   }
   return {
     statusText: `活跃 · ${days} 天前上报`,
-    statusClass: "active",
+    statusClass: "approved",
     updateText: `${days} 天前更新`,
     silent: false,
   };
@@ -367,6 +367,11 @@ function toStored(apps) {
   }));
 }
 
+// 「保存」会提交的内容（同 save()），序列化后和上次保存 / 加载时的快照比，没变就不让点保存
+function saveSnapshot(data) {
+  return JSON.stringify({ apps: toStored(data.apps), profile: data.profile, display: data.display });
+}
+
 Page({
   data: {
     auth: false,
@@ -408,8 +413,12 @@ Page({
     display: Object.assign({}, DEFAULT_DISPLAY),
 
     sortOptions: SORT_OPTIONS,
+    // 「最多显示」滑杆的刻度：每个值一个点太密，只标 1、5、10、15、20
+    maxCountTicks: [1, 5, 10, 15, 20],
 
-    saving: false,    reporting: false,
+    saving: false,
+    // 与快照比有没有改动；没改动时保存按钮置灰
+    dirty: false,    reporting: false,
     logoUploading: false,
 
     // 猫谱宇宙账号
@@ -536,23 +545,23 @@ Page({
           stateTagClass = "pending";
         } else {
           stateText = res.hasKey || res.appid ? "已停用" : "未启用";
-          stateTagClass = "off";
+          stateTagClass = "cancelled";
         }
       } else if (state && state.status === "pending") {
         stateText = "等待审核";
         stateTagClass = "pending";
       } else if (state && state.status === "active") {
         stateText = "已上线";
-        stateTagClass = "active";
+        stateTagClass = "approved";
       } else if (state && state.status === "needProfile") {
         stateText = "缺名称";
         stateTagClass = "pending";
       } else if (state && state.status === "unconfigured") {
         stateText = "未启用";
-        stateTagClass = "off";
+        stateTagClass = "cancelled";
       } else if (state && (state.status === "rejected" || state.status === "error")) {
         stateText = "上报异常";
-        stateTagClass = "error";
+        stateTagClass = "rejected";
       }
 
       // 手动添加的图标存在本机私有桶，先换成带签名的临时地址再渲染
@@ -580,6 +589,7 @@ Page({
         ...decorateDisplay(display),
         ...cv,
       });
+      this.resetSnapshot();
 
       // 内容已经能看了就撤遮罩：后面的补图、自动启用还要再走几轮网络，
       // 让它们挡在首屏上没有意义
@@ -647,7 +657,7 @@ Page({
       centerApp: own,
       centerAppsText: text,
       centerStatusText: own ? CENTER_STATUS_TEXT[own.status] || own.status || "" : "",
-      centerStatusClass: own ? CENTER_STATUS_CLASS[own.status] || "off" : "",
+      centerStatusClass: own ? CENTER_STATUS_CLASS[own.status] || "cancelled" : "",
       reportReady,
       centerNote: (own && own.adminNote) || "",
       centerHint: own ? centerHint(own) : "",
@@ -1092,6 +1102,7 @@ Page({
   onProfileInput(e) {
     const field = e.currentTarget.dataset.field;
     this.setData({ ["profile." + field]: e.detail.value });
+    this.syncDirty();
   },
 
   // ---------- 友链列表 ----------
@@ -1156,6 +1167,7 @@ Page({
       // 手动加回来的就从跳过名单里摘掉，别再拦着自动补充
       "display.autoFillSkip": (this.data.display.autoFillSkip || []).filter((id) => id !== appid),
     });
+    this.syncDirty();
   },
 
   openManual() {
@@ -1260,6 +1272,7 @@ Page({
       manualVisible: false,
       manualSaving: false,
     });
+    this.syncDirty();
     wx.showToast({ title: "已添加，记得保存", icon: "none", duration: 2400 });
   },
 
@@ -1330,6 +1343,7 @@ Page({
       apps.splice(to, 0, item);
     }
     this.setData({ apps, dragIndex: -1, dragOffset: 0, hoverIndex: -1 });
+    this.syncDirty();
   },
 
   // 浮起的那行跟着手指走。页面自动滚动后元素本身会随页面往上移，
@@ -1408,6 +1422,7 @@ Page({
       patch["display.autoFillSkip"] = skip.slice(-100);
     }
     this.setData(patch);
+    this.syncDirty();
     wx.showToast({ title: `已移除 ${removed ? removed.name : ""}`, icon: "none", duration: 2400 });
   },
 
@@ -1419,11 +1434,13 @@ Page({
       "display.sortBy": sortBy,
       sortOptions: SORT_OPTIONS.map((o) => Object.assign({}, o, { active: o.key === sortBy })),
     });
+    this.syncDirty();
   },
 
   onMaxCountChange(e) {
     // 最小 1：0 不再代表隐藏，隐藏整块交给上面的开关
     this.setData({ "display.maxCount": Math.max(1, Number(e.detail.value) || 1) });
+    this.syncDirty();
   },
 
   // 开「不限制」就顺手取消隐藏：想看全部，先得让它显示
@@ -1432,6 +1449,7 @@ Page({
     const patch = { "display.unlimited": unlimited };
     if (unlimited) patch["display.hideAll"] = false;
     this.setData(patch);
+    this.syncDirty();
   },
 
   // 隐藏整块不动「不限制」的设定，取消隐藏后回到原来的显示条数
@@ -1444,18 +1462,22 @@ Page({
       patch["display.maxCount"] = DEFAULT_DISPLAY.maxCount;
     }
     this.setData(patch);
+    this.syncDirty();
   },
 
   toggleSilent() {
     this.setData({ "display.hideSilent": !this.data.display.hideSilent });
+    this.syncDirty();
   },
 
   toggleSelf() {
     this.setData({ "display.showSelf": !this.data.display.showSelf });
+    this.syncDirty();
   },
 
   toggleAutoFill() {
     this.setData({ "display.autoFill": !this.data.display.autoFill });
+    this.syncDirty();
   },
 
   // ---------- 保存 / 上报 ----------
@@ -1463,6 +1485,17 @@ Page({
   // 落库：服务端只认 apps / profile / display，并做长度与来源清洗。
   // 名称只有上报时才必须——「我的友链」「展示设置」两个 Tab 不登录也能改，
   // 新部署还没填名称时不该被这里挡住。
+  resetSnapshot(snapshot) {
+    this._snapshot = snapshot || saveSnapshot(this.data);
+    this.syncDirty();
+  },
+
+  // 拖动排序、开关、chip、滑杆、增删友链、改资料之后都调一次
+  syncDirty() {
+    const dirty = saveSnapshot(this.data) !== this._snapshot;
+    if (dirty !== this.data.dirty) this.setData({ dirty });
+  },
+
   async save({ silent = false, requireName = false } = {}) {
     const { apps, profile, display } = this.data;
     const name = String(profile.name || "").trim();
@@ -1472,6 +1505,7 @@ Page({
     }
 
     if (!silent) this.setData({ saving: true });
+    const sent = saveSnapshot(this.data);
     try {
       const res = await api.friendLinkOp({
         op: "save",
@@ -1480,6 +1514,10 @@ Page({
         display,
       });
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || "保存失败");
+      // 快照取提交时的内容：保存途中又改了的话，按钮仍然可点
+      this.resetSnapshot(sent);
+      // 关于页据此在下次 onShow 时重载友链
+      getApp().globalData.eventBus.$emit('friendLinksUpdated');
       if (!silent) wx.showToast({ title: "已保存", icon: "success" });
       return true;
     } finally {
