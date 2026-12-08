@@ -185,6 +185,13 @@ Page({
     this.setData({ filters: filters });
   },
 
+  // 收起新增选项的输入框：表单随 wx:if 一起销毁，输入也就清掉了，不写库
+  cancelAddOption(e) {
+    const filters_sub = e.currentTarget.dataset.filterssub;
+    const index = e.currentTarget.dataset.cateindex;
+    this.setData({ [`filters[${filters_sub}].category[${index}].adding`]: false });
+  },
+
   async addOptionConfirm(e) {
     if (this.data.campusSaving) return;
     var filters = this.data.filters;
@@ -305,7 +312,7 @@ Page({
     await this.uploadFilters();
   },
 
-  // 确定上传
+  // 把选项写回数据库；新增、删除、排序选项后都会调用它（页面没有单独的「确定上传」按钮，每一步都即时保存）
   async uploadFilters() {
     if (this.data.campusSaving) return;
     var filters = this.data.filters;
@@ -349,6 +356,11 @@ Page({
       addingCampus: true,
     })
   },
+  // 收起新增校区的输入框，不写库
+  cancelAddCampus() {
+    this.setData({ addingCampus: false });
+  },
+
   async addCampusConfirm(e) {
     if (this.data.campusSaving) return;
     const category = this.data.filters[0].category;

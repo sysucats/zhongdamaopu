@@ -1,5 +1,10 @@
 @import "/pages/public/wxss/form.wxss";
 
+/* 每一步都即时保存，没有底部「确定上传」栏，不用给它预留 .form-page 的底部留白 */
+.form-page {
+  padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
+}
+
 .filter-row {
   display: flex;
   align-items: center;
