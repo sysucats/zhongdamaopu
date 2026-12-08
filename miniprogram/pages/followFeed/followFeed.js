@@ -3,7 +3,7 @@ import {
   deepcopy,
   getDateWithDiffHours
 } from "../../utils/utils";
-import { gt } from "../../utils/dateQuery";
+import { gt, toTime } from "../../utils/dateQuery";
 import {
   fillUserInfo,
   getUser
@@ -297,8 +297,8 @@ Page({
       const catLatestComment = latestComments.find(comment => comment.cat_id === cat._id);
       // 记录最近照片，评论的创建时间
       cat.latestTime = Math.max(
-        catLatestPhoto ? catLatestPhoto.create_date : 0,
-        catLatestComment ? catLatestComment.create_date : 0
+        catLatestPhoto ? toTime(catLatestPhoto.create_date) : 0,
+        catLatestComment ? toTime(catLatestComment.create_date) : 0
       );
 
       // 动态改变不同状态猫的svg颜色 => 旧动态：#ccc；新动态：#gradient
@@ -615,10 +615,10 @@ Page({
 
     // 排序优化：只在必要时进行排序
     if (waitingList.photo.length > 1) {
-      waitingList.photo.sort((a, b) => b.create_date - a.create_date);
+      waitingList.photo.sort((a, b) => toTime(b.create_date) - toTime(a.create_date));
     }
     if (waitingList.comment.length > 1) {
-      waitingList.comment.sort((a, b) => b.create_date - a.create_date);
+      waitingList.comment.sort((a, b) => toTime(b.create_date) - toTime(a.create_date));
     }
 
     // 创建新的数组以存储要添加的feed项

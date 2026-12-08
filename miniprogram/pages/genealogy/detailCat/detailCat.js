@@ -34,6 +34,7 @@ import { trackViewCat, refreshAchievements } from "../../../utils/achievement";
 const app = getApp();
 
 import { loadUserBadge, loadBadgeDefMap, loadCatBadge, mergeAndSortBadges, } from "../../../utils/badge";
+import { toTime } from "../../../utils/dateQuery";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
@@ -862,7 +863,7 @@ Page({
       await this.checkBadgeDefEmpty();
     }
     let badges = await loadCatBadge(catId);
-    badges.sort((a, b) => b.givenTime - a.givenTime);
+    badges.sort((a, b) => toTime(b.givenTime) - toTime(a.givenTime));
     let mergedBadges = await mergeAndSortBadges(badges, this.jsData.badgeDefMap);
     this.setData({
       catBadges: mergedBadges,
