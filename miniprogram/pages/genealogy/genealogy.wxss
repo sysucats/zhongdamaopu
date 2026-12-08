@@ -463,9 +463,8 @@ scroll-view {
   line-height: 1;
 }
 
-/* 筛选 / 排序：同一套圆形玻璃按钮；生效时浅黄底黄描边，筛选另有已筛项数角标 */
-.filter-btn,
-.sort-btn {
+/* 排序与筛选合成一个按钮：生效时浅黄底黄描边，已筛项数角标挂在右上角 */
+.filter-btn {
   position: relative;
   flex-shrink: 0;
   display: flex;
@@ -486,8 +485,7 @@ scroll-view {
 }
 
 /* 按下：轻微缩小，松手回弹 */
-.filter-btn.pressed,
-.sort-btn.pressed {
+.filter-btn.pressed {
   transform: scale(0.9);
 }
 
@@ -499,25 +497,14 @@ scroll-view {
   transform: translateX(4rpx) rotate(90deg);
 }
 
-/* 排序图标：iconfont 的双向箭头横着排，转 90° 就是上下，语义正好对上「排序」。
-   走字形而不是 mask，颜色直接由 .sort-btn 的 color 继承，.open / .active 时跟漏斗一起变色 */
-.sort-btn .iconfont {
-  display: block;
-  font-size: 36rpx;
-  line-height: 1;
-  transform: rotate(90deg);
-}
-
 /* 卡片展开中：白底黄描边 */
-.filter-btn.open,
-.sort-btn.open {
+.filter-btn.open {
   border: 3rpx solid var(--color-primary);
   background-color: var(--color-surface);
   color: var(--color-primary-text);
 }
 
-.filter-btn.active,
-.sort-btn.active {
+.filter-btn.active {
   border: 3rpx solid var(--color-primary);
   background-color: var(--color-primary-light);
   color: var(--color-primary-text);
@@ -816,59 +803,6 @@ scroll-view {
 .sort-list {
   flex-shrink: 0;
   padding: 0 var(--space-md) var(--space-sm);
-}
-
-.sort-item {
-  display: flex;
-  align-items: center;
-  min-height: 96rpx;
-  padding: 8rpx 0;
-  border-bottom: 1rpx solid var(--color-gray-normal);
-  box-sizing: border-box;
-}
-
-.sort-item:last-child {
-  border-bottom: none;
-}
-
-.sort-item-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-}
-
-.sort-item-name {
-  color: var(--color-black-min);
-  font-size: var(--font-size-body);
-  line-height: 1.3;
-}
-
-/* 副标题说明这一项按什么排，避免「照片数」和「照片更新」被混读 */
-.sort-item-hint {
-  color: var(--color-gray-max);
-  font-size: 22rpx;
-  line-height: 1.3;
-}
-
-/* 勾选标记：未选中时透明占位，避免选中时文字左右跳动 */
-.sort-item-check {
-  flex-shrink: 0;
-  width: 40rpx;
-  color: transparent;
-  font-size: 32rpx;
-  line-height: 1;
-  text-align: center;
-}
-
-.sort-item.active .sort-item-name {
-  color: var(--color-primary-text);
-  font-weight: 600;
-}
-
-.sort-item.active .sort-item-check {
-  color: var(--color-primary-text);
 }
 
 /* 寻找领养按钮 */
