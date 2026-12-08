@@ -277,27 +277,25 @@
 .hub-add-row { display: flex; gap: 16rpx; margin-top: 24rpx; }
 .hub-add-row .form-button { flex: 1; }
 
-.hub-chip {
-  padding: 10rpx 24rpx;
-  border: 1rpx solid var(--color-gray-light);
-  border-radius: var(--radius-pill);
-  color: var(--color-gray-max);
-  font-size: 25rpx;
-  line-height: 1.6;
-}
-
-.hub-chip.active {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-text-onPrimary);
-  font-weight: 600;
-}
-
 /* 分组小标题：和上一段内容拉开距离，贴着上面的输入框/开关会显得挤 */
 .field-label { margin-top: 32rpx; }
 .section-title + .field-label,
 .section-heading + .field-label,
 .hub-manual-form > .field-label:first-child { margin-top: 0; }
+
+/* 排序选项和公告分类一样用 button.chip（view 版点未选中项会闪一下主题色，公告那边不闪）；
+   button 默认定宽，这里按内容撑开 */
+.hub-sort-chip { width: auto; }
+
+/* 「最多显示」滑杆两端的刻度文字，同成就展示「立体厚度」 */
+.hub-range-limits {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
 
 .hub-switch-row {
   display: flex;

@@ -243,8 +243,8 @@
 
         <view class="field-label">排序</view>
         <view class="chip-row">
-          <view class="hub-chip {{item.active ? 'active' : ''}}" wx:for="{{sortOptions}}" wx:key="key"
-                data-value="{{item.key}}" bindtap="onSortChange">{{item.label}}</view>
+          <button class="chip hub-sort-chip {{item.active ? 'active' : ''}}" wx:for="{{sortOptions}}" wx:key="key"
+                  data-value="{{item.key}}" bindtap="onSortChange">{{item.label}}</button>
         </view>
 
         <view class="field-label">显示条数</view>
@@ -262,7 +262,8 @@
         </view>
         <block wx:if="{{!display.unlimited && !display.hideAll}}">
           <view class="field-label">最多显示：{{display.maxCount}} 个</view>
-          <slider min="1" max="20" step="1" value="{{display.maxCount}}" show-value bindchange="onMaxCountChange" />
+          <slider-control min="1" max="20" step="1" value="{{display.maxCount}}" bind:changing="onMaxCountChange" bind:change="onMaxCountChange" aria-label="关于页最多显示的友链个数，当前 {{display.maxCount}} 个，范围 1 到 20 个" />
+          <view class="hub-range-limits" aria-hidden="true"><text>1 个</text><text>20 个</text></view>
         </block>
 
         <view class="hub-switch-row {{account.logged ? '' : 'is-off'}}">
