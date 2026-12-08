@@ -142,8 +142,8 @@
               </view>
               <view class="field-hint hub-shot-tip">小程序码</view>
             </view>
-            <view class="field-hint hub-shot-note">PNG / JPG，单张 100KB 以内；点击图片可更换</view>
           </view>
+          <view class="field-hint">PNG / JPG，单张 100KB 以内；点击图片可更换</view>
 
           <button class="form-button primary hub-report-btn" bindtap="submitCenter" disabled="{{centerBusy}}">
             {{centerBusy ? '提交中…' : '保存并提交到猫谱宇宙'}}
@@ -262,7 +262,7 @@
         </view>
         <block wx:if="{{!display.unlimited && !display.hideAll}}">
           <view class="field-label">最多显示：{{display.maxCount}} 个</view>
-          <slider-control min="1" max="20" step="1" value="{{display.maxCount}}" bind:changing="onMaxCountChange" bind:change="onMaxCountChange" aria-label="关于页最多显示的友链个数，当前 {{display.maxCount}} 个，范围 1 到 20 个" />
+          <slider-control min="1" max="20" step="1" value="{{display.maxCount}}" ticks="{{maxCountTicks}}" bind:changing="onMaxCountChange" bind:change="onMaxCountChange" aria-label="关于页最多显示的友链个数，当前 {{display.maxCount}} 个，范围 1 到 20 个" />
           <view class="hub-range-limits" aria-hidden="true"><text>1 个</text><text>20 个</text></view>
         </block>
 
@@ -291,7 +291,7 @@
 
     <!-- 保存：友链与展示设置两个 Tab 共用 -->
     <view class="save-bar" wx:if="{{tab !== 'hub'}}">
-      <button class="form-button primary save-button" bindtap="onSave" disabled="{{saving}}">
+      <button class="form-button primary save-button {{saving || !dirty ? 'is-disabled' : ''}}" bindtap="onSave" disabled="{{saving || !dirty}}">
         {{saving ? '保存中…' : '保存'}}
       </button>
     </view>
@@ -343,11 +343,9 @@
           </view>
           <view class="hub-logo-busy {{manual.logoSrc ? 'is-round' : ''}}" wx:if="{{manualLogoSaving}}">上传中</view>
         </view>
-        <view class="hub-shot-note hub-manual-note">
-          <view class="field-hint">选填，方形图最好看；自动压到 300KB 内。</view>
-          <view class="field-hint hub-err" wx:if="{{manual.logoError}}">{{manual.logoError}}</view>
-        </view>
       </view>
+      <view class="field-hint">选填，方形图最好看；自动压到 300KB 内。</view>
+      <view class="field-hint hub-err" wx:if="{{manual.logoError}}">{{manual.logoError}}</view>
 
       <view class="field-hint">中心里也有这个 appid 的话，会自动补齐简介与统计。</view>
     </view>

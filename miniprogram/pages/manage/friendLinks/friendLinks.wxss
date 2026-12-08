@@ -157,11 +157,6 @@
 
 .hub-shot-tip { text-align: center; }
 
-/* 说明文字占格子顶端对齐，不要 field-hint 自带的上边距 */
-.hub-shot-note { margin-top: 0; }
-.hub-manual-note { grid-column: span 2; }
-.hub-manual-note > .field-hint:first-child { margin-top: 0; }
-
 .hub-empty { padding: 24rpx 0; color: var(--color-gray-max); font-size: 25rpx; }
 
 .hub-link-row {
