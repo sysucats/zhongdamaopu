@@ -30,7 +30,6 @@ const DEFAULT_SORT = { mphoto: -1, popularity: -1 };
 // 能直接交给数据库排的几档。另外两档没有可排字段，走本地算序（见 getNotesOrder / getPopOrder）：
 // 留言数没有持久化计数；热力值是 popularity 与照片数的加权和，find 的 sort 不支持表达式。
 const SORT_SPECS = {
-  mphoto: { mphoto: -1 },
   photos: { photo_count_total: -1 },
   create_time: { create_time: -1 },
 };
@@ -42,6 +41,7 @@ Page({
     filters_sub: 0,
     filters_show: false,
     filters_tab_counts: [],
+    filterBodyH: 0,
     campus_on: [],
     // 自定义导航栏：尺寸变量（挂在根节点）、折叠参数（给 collapseNav.wxs）、筛选卡片起点
     navVars: '',
@@ -58,15 +58,15 @@ Page({
     // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
     sort_key: 'default',
     sort_pick: 'default',
-    sort_show: false,
-    sort_name: '默认排序',
+    sort_tab: false,
+    sort_name: '推荐',
+    // 「推荐」即原来的默认排序（最近有照片的在前，每页打乱），已涵盖「照片更新」
     sorts: [
-      { key: 'default', name: '默认排序', hint: '最近有照片的在前' },
-      { key: 'mphoto', name: '照片更新', hint: '按最近一张照片的时间' },
-      { key: 'popularity', name: '热力值', hint: '浏览数与照片数综合' },
-      { key: 'notes', name: '留言数', hint: '按便利贴数量' },
-      { key: 'photos', name: '照片数', hint: '按累计照片张数' },
-      { key: 'create_time', name: '入驻时间', hint: '按档案建立时间，新的在前' },
+      { key: 'default', name: '推荐', icon: 'icon-star' },
+      { key: 'popularity', name: '热力值', icon: 'icon-fire' },
+      { key: 'notes', name: '留言数', icon: 'icon-message' },
+      { key: 'photos', name: '照片数', icon: 'icon-photo' },
+      { key: 'create_time', name: '入驻时间', icon: 'icon-clock' },
     ],
     catsMax: 0,
     loading: false,
@@ -819,17 +819,29 @@ Page({
 
   // 卡片与按钮、蒙层同一次更新出现，过渡同时开始。位置按搜索栏最终状态直接算：收起时导航栏下沿、展开时搜索栏下沿，再往下 16rpx
   fShow: function () {
-    if (this.data.sort_show) this.setData({ sort_show: false }); // 与排序面板互斥
     this.jsData.filtersSnapshot = JSON.parse(JSON.stringify(this.data.filters));
     const { navCollapsed, navBottom, searchBottom } = this.jsData;
     const rpx = wx.getWindowInfo().windowWidth / 750;
     const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
-    this.setFilters(this.data.filters, { filters_show: true, filterTop });
+    // 排序每次从「当前生效项」起步，上次没点完成的选择不带进来
+    this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
   // collapseNav.wxs 回报搜索栏最终是否收起
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
+  },
+
+  // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
+  // 停在收起阈值内（即本该展开）就通过 navReset 让 WXS 展开
+  checkNavTop: function () {
+    wx.createSelectorQuery().select('.cards').scrollOffset().exec(res => {
+      const info = res && res[0];
+      if (!info || !this.jsData.navCollapsed) return;
+      if (info.scrollTop <= this.jsData.navOn) {
+        this.setData({ navReset: this.data.navReset + 1 });
+      }
+    });
   },
 
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，折叠参数交给 WXS
@@ -891,7 +903,7 @@ Page({
   },
 
   fClickMain: function (e) {
-    this.setData({ filters_sub: e.currentTarget.dataset.index });
+    this.setData({ filters_sub: e.currentTarget.dataset.index, sort_tab: false }, () => this.fitFilterBody());
   },
 
   // 写回筛选，并算出面板要用的派生数据：各组已选项数、各校区是否选中
@@ -905,7 +917,17 @@ Page({
     });
     const campusF = filters.find(mainF => mainF.cateKey);
     const campus_on = campusF ? campusF.category.map((c, i) => i > 0 && isOn(c)) : [];
-    this.setData({ ...extra, filters, filters_tab_counts, campus_on });
+    this.setData({ ...extra, filters, filters_tab_counts, campus_on }, () => this.fitFilterBody());
+  },
+
+  // 内容区高度跟着当前页签的内容走，配合 CSS 的 height 过渡平滑伸缩；超过 max-height 时由 CSS 截住、内部滚动
+  fitFilterBody: function () {
+    if (!this.data.filters_show) return;
+    this.createSelectorQuery().select('.filter-body-inner').boundingClientRect(rect => {
+      if (rect && rect.height && rect.height !== this.data.filterBodyH) {
+        this.setData({ filterBodyH: rect.height });
+      }
+    }).exec();
   },
 
   // 面板里点选项：data-cat 为分类下标，data-item 为分类内选项下标（缺省表示点分类本身）
@@ -954,7 +976,7 @@ Page({
       c.all_active = c.name.includes('全部');
       c.items.forEach(it => { it.active = false; });
     }));
-    this.setFilters(filters);
+    this.setFilters(filters, { sort_pick: 'default' });
   },
 
   // advance版状态过滤器，临时添加，期待完全重构。（TODO）
@@ -1143,52 +1165,27 @@ Page({
   
   // 筛选面板的各种点选都保证至少有一项（「全部」也算），这里直接应用
   fConfirm: function() {
+    const key = this.data.sort_pick || 'default';
+    if (key !== this.data.sort_key) {
+      const picked = this.data.sorts.find(s => s.key === key);
+      this.setData({ sort_key: key, sort_name: picked ? picked.name : '推荐' });
+    }
     this.lockBtn();
     this.reloadCats();
     this.fHide();
     this.unlockBtn();
   },
 
-  // ---------- 排序面板：与筛选同一套动作，点蒙层放弃、点「完成」应用 ----------
-  sToggle: function () {
-    if (this.data.sort_show) this.sCancel();
-    else this.sShow();
-  },
-
-  sShow: function () {
-    if (this.data.filters_show) this.fHide(); // 两个面板互斥，避免叠在一起
-    // 与筛选卡片同一水平位置：按搜索栏最终状态直接算（收起时导航栏下沿、展开时搜索栏下沿），再往下 16rpx
-    const { navCollapsed, navBottom, searchBottom } = this.jsData;
-    const rpx = wx.getWindowInfo().windowWidth / 750;
-    const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
-    // 每次展开都从「当前生效项」起步，上次没点完成的选择不带进来
-    this.setData({ sort_show: true, sort_pick: this.data.sort_key, filterTop });
-  },
-
-  sCancel: function () {
-    this.setData({ sort_show: false });
-  },
-
+  // ---------- 排序页签（在筛选卡片里，跟筛选一起点「完成」生效） ----------
   sPick: function (e) {
     this.setData({ sort_pick: e.currentTarget.dataset.key });
   },
 
-  sReset: function () {
-    this.setData({ sort_pick: 'default' });
+  // 排序页签；打开卡片时停在上次用的页签
+  sClickTab: function () {
+    this.setData({ sort_tab: true }, () => this.fitFilterBody());
   },
 
-  sConfirm: function () {
-    const key = this.data.sort_pick;
-    this.setData({ sort_show: false });
-    if (key === this.data.sort_key) return; // 没变就不重新拉数据，省一次全量查询
-    const picked = this.data.sorts.find(s => s.key === key);
-    this.setData({ sort_key: key, sort_name: picked ? picked.name : '默认排序' });
-    this.clearOrderCache();
-    this.lockBtn();
-    this.reloadCats();
-    this.unlockBtn();
-  },
-  
   fReset: async function() {
     const filters = this.data.filters.map(mainF => ({
       ...mainF,
