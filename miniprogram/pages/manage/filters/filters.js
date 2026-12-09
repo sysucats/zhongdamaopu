@@ -12,17 +12,8 @@ Page({
     filters: [],
     campusCenters: {},
     campusCenterStrs: {},
-    pageMetaStyle: '',       // 地图选点时锁定页面滚动
-    // 地图选点
-    mapPickerVisible: false,
-    mapPickerCampus: '',
-    mapPickerInitLat: 23.1026,  // 地图初始中心（绑定到 map 组件，创建后不变）
-    mapPickerInitLng: 113.2996,
-    mapPickerLat: 23.1026,      // 拖拽追踪坐标（用于显示与保存）
-    mapPickerLng: 113.2996,
-    mapPickerInitScale: 14,     // 地图初始缩放（绑定到 map 组件，只有按钮改变它）
-    mapPickerScale: 14,         // 追踪缩放（用于显示与保存）
-    mapPickerHasCenter: false,   // 当前校区是否已有中心坐标
+    // 地图选点浮层（components/mapPicker），campus 是正在设置中心的校区
+    picker: { show: false, campus: '', latitude: 23.1026, longitude: 113.2996, scale: 14, hasCenter: false },
   },
 
   /**
@@ -110,65 +101,25 @@ Page({
       lat = 23.1026; lng = 113.2996; scale = 14;
     }
     this.setData({
-      mapPickerVisible: true,
-      pageMetaStyle: 'overflow: hidden;',
-      mapPickerCampus: campus,
-      mapPickerHasCenter: !!(centers && centers[campus]),
-      mapPickerInitLat: lat,    // 初始中心，创建 map 后不再变动
-      mapPickerInitLng: lng,
-      mapPickerInitScale: scale, // 初始缩放，仅按钮改变
-      mapPickerLat: lat,        // 追踪当前坐标
-      mapPickerLng: lng,
-      mapPickerScale: scale,
+      picker: {
+        show: true,
+        campus: campus,
+        latitude: lat,
+        longitude: lng,
+        scale: scale,
+        hasCenter: !!(centers && centers[campus]),
+      },
     });
   },
 
-  // 地图区域变化（拖拽/缩放结束）—— 仅更新追踪坐标，不触动 map 组件绑定值
-  onMapRegionChange(e) {
-    if (e.type === 'end') {
-      var lat, lng, scale;
-      if (e.detail && e.detail.centerLocation) {
-        lat = e.detail.centerLocation.latitude;
-        lng = e.detail.centerLocation.longitude;
-        // scale = this.data.mapPickerInitScale;
-        console.log(lat, lng);
-        this.setData({
-          mapPickerLat: lat,
-          mapPickerLng: lng,
-          // mapPickerScale: scale,
-        });
-      } else {
-        // 降级：通过 MapContext 获取
-        var that = this;
-        var mapCtx = wx.createMapContext('campusMapPicker');
-        mapCtx.getCenterLocation({
-          success: function (res) {
-            that.setData({
-              mapPickerLat: res.latitude,
-              mapPickerLng: res.longitude,
-            });
-          }
-        });
-        mapCtx.getScale({
-          success: function (res) {
-            that.setData({ mapPickerScale: res.scale });
-          }
-        });
-      }
-    }
-  },
-
-  // 确认选择坐标
-  async confirmMapPicker() {
+  // 确认选择坐标：保存这个校区的中心和缩放级别
+  async onPickerConfirm(e) {
+    var campus = this.data.picker.campus;
+    var { latitude, longitude, scale } = e.detail;
     var campusCenters = this.data.campusCenters || {};
-    campusCenters[this.data.mapPickerCampus] = {
-      latitude: this.data.mapPickerLat,
-      longitude: this.data.mapPickerLng,
-      scale: this.data.mapPickerScale,
-    };
+    campusCenters[campus] = { latitude, longitude, scale };
     var centerStrs = this.data.campusCenterStrs || {};
-    centerStrs[this.data.mapPickerCampus] =
-      this.data.mapPickerLat.toFixed(6) + ', ' + this.data.mapPickerLng.toFixed(6) + ' | ' + this.data.mapPickerScale + '级';
+    centerStrs[campus] = latitude.toFixed(6) + ', ' + longitude.toFixed(6) + ' | ' + scale + '级';
 
     wx.showLoading({ title: '保存中...' });
     await api.curdOp({
@@ -180,22 +131,21 @@ Page({
     this.setData({
       campusCenters: campusCenters,
       campusCenterStrs: centerStrs,
-      mapPickerVisible: false,
-      mapPickerHasCenter: true,
-      pageMetaStyle: '',
+      'picker.show': false,
+      'picker.hasCenter': true,
     });
     wx.hideLoading();
     wx.showToast({ title: '已保存', icon: 'success' });
   },
 
   // 取消选点
-  cancelMapPicker() {
-    this.setData({ mapPickerVisible: false, mapPickerHasCenter: false, pageMetaStyle: '' });
+  onPickerCancel() {
+    this.setData({ 'picker.show': false });
   },
 
   // 删除当前校区的中心坐标
   async deleteCampusCenter() {
-    var campus = this.data.mapPickerCampus;
+    var campus = this.data.picker.campus;
     var campusCenters = this.data.campusCenters || {};
     var campusCenterStrs = this.data.campusCenterStrs || {};
     delete campusCenters[campus];
@@ -211,39 +161,11 @@ Page({
     this.setData({
       campusCenters: campusCenters,
       campusCenterStrs: campusCenterStrs,
-      mapPickerVisible: false,
-      pageMetaStyle: '',
+      'picker.show': false,
+      'picker.hasCenter': false,
     });
     wx.hideLoading();
     wx.showToast({ title: '已删除坐标', icon: 'success' });
-  },
-
-  // 地图缩放 +
-  zoomMapIn() {
-    var s = this.data.mapPickerInitScale;
-    console.log("S", s);
-    if (s < 18) {
-      var ns = s + 1;
-      console.log("NS", ns);
-      this.setData({
-        mapPickerInitScale: ns,
-        mapPickerScale: ns,
-      });
-    }
-  },
-
-  // 地图缩放 −
-  zoomMapOut() {
-    var s = this.data.mapPickerInitScale;
-    console.log("S", s);
-    if (s > 3) {
-      var ns = s - 1;
-      console.log("NS", ns);
-      this.setData({
-        mapPickerInitScale: ns,
-        mapPickerScale: ns,
-      });
-    }
   },
 
   // ==================== 校区管理 ====================
@@ -261,6 +183,13 @@ Page({
     var category = filters[filters_sub].category[index];
     category.adding = true;
     this.setData({ filters: filters });
+  },
+
+  // 收起新增选项的输入框：表单随 wx:if 一起销毁，输入也就清掉了，不写库
+  cancelAddOption(e) {
+    const filters_sub = e.currentTarget.dataset.filterssub;
+    const index = e.currentTarget.dataset.cateindex;
+    this.setData({ [`filters[${filters_sub}].category[${index}].adding`]: false });
   },
 
   async addOptionConfirm(e) {
@@ -383,7 +312,7 @@ Page({
     await this.uploadFilters();
   },
 
-  // 确定上传
+  // 把选项写回数据库；新增、删除、排序选项后都会调用它（页面没有单独的「确定上传」按钮，每一步都即时保存）
   async uploadFilters() {
     if (this.data.campusSaving) return;
     var filters = this.data.filters;
@@ -427,6 +356,11 @@ Page({
       addingCampus: true,
     })
   },
+  // 收起新增校区的输入框，不写库
+  cancelAddCampus() {
+    this.setData({ addingCampus: false });
+  },
+
   async addCampusConfirm(e) {
     if (this.data.campusSaving) return;
     const category = this.data.filters[0].category;
