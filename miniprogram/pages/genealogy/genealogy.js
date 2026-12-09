@@ -3,15 +3,18 @@ import {
   regReplace,
   getDeltaHours,
   sleep,
-  getCurrentPath
+  getCurrentPath,
+  formatShortDate
 } from "../../utils/utils";
 import {
   getAvatar,
-  getCatItem,
+  getCatBrief,
+  catIdsOf,
   getVisitedDate
 } from "../../utils/cat";
 import {
-  getCatCommentCount
+  getCatCommentCount,
+  getCatCommentCounts
 } from "../../utils/comment";
 import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
@@ -29,7 +32,6 @@ const DEFAULT_SORT = { mphoto: -1, popularity: -1 };
 // 能直接交给数据库排的几档。另外两档没有可排字段，走本地算序（见 getNotesOrder / getPopOrder）：
 // 留言数没有持久化计数；热力值是 popularity 与照片数的加权和，find 的 sort 不支持表达式。
 const SORT_SPECS = {
-  mphoto: { mphoto: -1 },
   photos: { photo_count_total: -1 },
   create_time: { create_time: -1 },
 };
@@ -41,6 +43,7 @@ Page({
     filters_sub: 0,
     filters_show: false,
     filters_tab_counts: [],
+    filterBodyH: 0,
     campus_on: [],
     // 自定义导航栏：尺寸变量（挂在根节点）、折叠参数（给 collapseNav.wxs）、筛选卡片起点
     navVars: '',
@@ -57,15 +60,16 @@ Page({
     // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
     sort_key: 'default',
     sort_pick: 'default',
-    sort_show: false,
-    sort_name: '默认排序',
+    newsCatSheet: false, // 公告关联多只猫时的底部列表
+    sort_tab: false,
+    sort_name: '推荐',
+    // 「推荐」即原来的默认排序（最近有照片的在前，每页打乱），已涵盖「照片更新」
     sorts: [
-      { key: 'default', name: '默认排序', hint: '最近有照片的在前' },
-      { key: 'mphoto', name: '照片更新', hint: '按最近一张照片的时间' },
-      { key: 'popularity', name: '热力值', hint: '浏览数与照片数综合' },
-      { key: 'notes', name: '留言数', hint: '按便利贴数量' },
-      { key: 'photos', name: '照片数', hint: '按累计照片张数' },
-      { key: 'create_time', name: '入驻时间', hint: '按档案建立时间，新的在前' },
+      { key: 'default', name: '推荐', icon: 'icon-star' },
+      { key: 'popularity', name: '热力值', icon: 'icon-fire' },
+      { key: 'notes', name: '留言数', icon: 'icon-message' },
+      { key: 'photos', name: '照片数', icon: 'icon-photo' },
+      { key: 'create_time', name: '入驻时间', icon: 'icon-clock' },
     ],
     catsMax: 0,
     loading: false,
@@ -514,7 +518,7 @@ Page({
         const modified_date = new Date(d.mphoto);
         const delta_days = (today - modified_date) / (1000 * 3600 * 24);
         d.mphoto_new = delta_days < 7;
-        d.mphoto_ago = delta_days < 1 ? '今天' : delta_days < 2 ? '昨天' : `${Math.floor(delta_days)} 天前`;
+        d.mphoto_ago = formatShortDate(modified_date, today);
         
         const visit_date = getVisitedDate(d._id);
         if (visit_date >= modified_date) {
@@ -581,21 +585,8 @@ Page({
     // 1) 取回所有符合筛选条件的猫（只取排序列），量大时分批
     const cats = await this.fetchAllCatsForOrder(query, { _id: 1, mphoto: 1 });
 
-    // 2) 统计便利贴数。一批 40 只、单批上限 1000 条，足够覆盖单批留言量而不被截断
-    const db = app.cloud.db;
-    const tally = new Map();
-    const CHUNK = 40;
-    for (let i = 0; i < cats.length; i += CHUNK) {
-      const ids = cats.slice(i, i + CHUNK).map(c => c._id);
-      const { result } = await db.collection('comment').find(
-        { cat_id: { $in: ids }, deleted: { $ne: true } },
-        { projection: { cat_id: 1, photo_id: 1 }, limit: 1000 }
-      );
-      (result || []).forEach(c => {
-        if (!c || c.photo_id) return; // 照片评论不算便利贴
-        tally.set(c.cat_id, (tally.get(c.cat_id) || 0) + 1);
-      });
-    }
+    // 2) 统计便利贴数，口径与卡片上显示的数字一致
+    const tally = await getCatCommentCounts(cats.map(c => c._id));
 
     // 3) 留言多的在前，同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
     const scored = cats.map(c => ({
@@ -831,17 +822,29 @@ Page({
 
   // 卡片与按钮、蒙层同一次更新出现，过渡同时开始。位置按搜索栏最终状态直接算：收起时导航栏下沿、展开时搜索栏下沿，再往下 16rpx
   fShow: function () {
-    if (this.data.sort_show) this.setData({ sort_show: false }); // 与排序面板互斥
     this.jsData.filtersSnapshot = JSON.parse(JSON.stringify(this.data.filters));
     const { navCollapsed, navBottom, searchBottom } = this.jsData;
     const rpx = wx.getWindowInfo().windowWidth / 750;
     const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
-    this.setFilters(this.data.filters, { filters_show: true, filterTop });
+    // 排序每次从「当前生效项」起步，上次没点完成的选择不带进来
+    this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
   // collapseNav.wxs 回报搜索栏最终是否收起
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
+  },
+
+  // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
+  // 停在收起阈值内（即本该展开）就通过 navReset 让 WXS 展开
+  checkNavTop: function () {
+    wx.createSelectorQuery().select('.cards').scrollOffset().exec(res => {
+      const info = res && res[0];
+      if (!info || !this.jsData.navCollapsed) return;
+      if (info.scrollTop <= this.jsData.navOn) {
+        this.setData({ navReset: this.data.navReset + 1 });
+      }
+    });
   },
 
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，折叠参数交给 WXS
@@ -903,7 +906,7 @@ Page({
   },
 
   fClickMain: function (e) {
-    this.setData({ filters_sub: e.currentTarget.dataset.index });
+    this.setData({ filters_sub: e.currentTarget.dataset.index, sort_tab: false }, () => this.fitFilterBody());
   },
 
   // 写回筛选，并算出面板要用的派生数据：各组已选项数、各校区是否选中
@@ -917,7 +920,17 @@ Page({
     });
     const campusF = filters.find(mainF => mainF.cateKey);
     const campus_on = campusF ? campusF.category.map((c, i) => i > 0 && isOn(c)) : [];
-    this.setData({ ...extra, filters, filters_tab_counts, campus_on });
+    this.setData({ ...extra, filters, filters_tab_counts, campus_on }, () => this.fitFilterBody());
+  },
+
+  // 内容区高度跟着当前页签的内容走，配合 CSS 的 height 过渡平滑伸缩；超过 max-height 时由 CSS 截住、内部滚动
+  fitFilterBody: function () {
+    if (!this.data.filters_show) return;
+    this.createSelectorQuery().select('.filter-body-inner').boundingClientRect(rect => {
+      if (rect && rect.height && rect.height !== this.data.filterBodyH) {
+        this.setData({ filterBodyH: rect.height });
+      }
+    }).exec();
   },
 
   // 面板里点选项：data-cat 为分类下标，data-item 为分类内选项下标（缺省表示点分类本身）
@@ -966,7 +979,7 @@ Page({
       c.all_active = c.name.includes('全部');
       c.items.forEach(it => { it.active = false; });
     }));
-    this.setFilters(filters);
+    this.setFilters(filters, { sort_pick: 'default' });
   },
 
   // advance版状态过滤器，临时添加，期待完全重构。（TODO）
@@ -1155,52 +1168,27 @@ Page({
   
   // 筛选面板的各种点选都保证至少有一项（「全部」也算），这里直接应用
   fConfirm: function() {
+    const key = this.data.sort_pick || 'default';
+    if (key !== this.data.sort_key) {
+      const picked = this.data.sorts.find(s => s.key === key);
+      this.setData({ sort_key: key, sort_name: picked ? picked.name : '推荐' });
+    }
     this.lockBtn();
     this.reloadCats();
     this.fHide();
     this.unlockBtn();
   },
 
-  // ---------- 排序面板：与筛选同一套动作，点蒙层放弃、点「完成」应用 ----------
-  sToggle: function () {
-    if (this.data.sort_show) this.sCancel();
-    else this.sShow();
-  },
-
-  sShow: function () {
-    if (this.data.filters_show) this.fHide(); // 两个面板互斥，避免叠在一起
-    // 与筛选卡片同一水平位置：按搜索栏最终状态直接算（收起时导航栏下沿、展开时搜索栏下沿），再往下 16rpx
-    const { navCollapsed, navBottom, searchBottom } = this.jsData;
-    const rpx = wx.getWindowInfo().windowWidth / 750;
-    const filterTop = Math.round((navCollapsed ? navBottom : searchBottom) + 16 * rpx);
-    // 每次展开都从「当前生效项」起步，上次没点完成的选择不带进来
-    this.setData({ sort_show: true, sort_pick: this.data.sort_key, filterTop });
-  },
-
-  sCancel: function () {
-    this.setData({ sort_show: false });
-  },
-
+  // ---------- 排序页签（在筛选卡片里，跟筛选一起点「完成」生效） ----------
   sPick: function (e) {
     this.setData({ sort_pick: e.currentTarget.dataset.key });
   },
 
-  sReset: function () {
-    this.setData({ sort_pick: 'default' });
+  // 排序页签；打开卡片时停在上次用的页签
+  sClickTab: function () {
+    this.setData({ sort_tab: true }, () => this.fitFilterBody());
   },
 
-  sConfirm: function () {
-    const key = this.data.sort_pick;
-    this.setData({ sort_show: false });
-    if (key === this.data.sort_key) return; // 没变就不重新拉数据，省一次全量查询
-    const picked = this.data.sorts.find(s => s.key === key);
-    this.setData({ sort_key: key, sort_name: picked ? picked.name : '默认排序' });
-    this.clearOrderCache();
-    this.lockBtn();
-    this.reloadCats();
-    this.unlockBtn();
-  },
-  
   fReset: async function() {
     const filters = this.data.filters.map(mainF => ({
       ...mainF,
@@ -1380,6 +1368,7 @@ Page({
       setNewsModal: true 
     }, { sort: { date: -1 } });
     
+    if (newsList.length) newsList[0].sdate = formatShortDate(newsList[0].date);
     this.setData({ newsList });
     if (!newsList.length) return;
     
@@ -1400,33 +1389,36 @@ Page({
     }
   },
 
-  // 弹窗里的关联猫猫：名称 + 随机精选头像
+  // 弹窗里的关联猫猫：名字和头像
   async loadNewsCat(news) {
-    if (!news || !news.cat_id) {
+    const ids = catIdsOf(news);
+    if (!ids.length) {
       return;
     }
-    try {
-      const [cat, avatar] = await Promise.all([getCatItem(news.cat_id), getAvatar(news.cat_id)]);
-      if (!cat) return;
-      this.setData({
-        'newsList[0].catName': cat.name || '',
-        'newsList[0].catAvatar': avatar ? (avatar.photo_compressed || avatar.photo_id) : '',
-        'newsList[0].catInitial': cat.name ? String(cat.name).slice(0, 1) : '',
+    const briefs = await getCatBrief(ids);
+    this.setData({ 'newsList[0].cats': ids.map(id => briefs[id]).filter(Boolean) });
+  },
+
+  // 点击弹窗内的关联猫：先关弹窗、记为已读；一只直接进主页，多只弹底部列表再选
+  _catTapEvent() {
+    const cats = (this.data.newsList[0] && this.data.newsList[0].cats) || [];
+    this.newsModal.hideNewsModal();
+    this.setNewsVisited();
+    if (cats.length > 1) {
+      this.setData({ newsCatSheet: true });
+    } else if (cats.length === 1) {
+      wx.navigateTo({
+        url: `/pages/genealogy/detailCat/detailCat?cat_id=${cats[0]._id}`,
       });
-    } catch (err) {
-      console.warn('[loadNewsCat] - 读取关联猫猫失败:', err);
     }
   },
 
-  // 点击弹窗内猫猫头像：关闭弹窗并进入猫咪主页
-  _catTapEvent() {
-    const news = this.data.newsList[0];
-    this.newsModal.hideNewsModal();
-    this.setNewsVisited();
-    if (!news || !news.cat_id) return;
-    wx.navigateTo({
-      url: `/pages/genealogy/detailCat/detailCat?cat_id=${news.cat_id}`,
-    });
+  // 选了猫就去主页；没选就关掉列表时把公告弹窗放回来，免得这条公告就此看不到（它已记为已读）
+  closeNewsCatSheet(e) {
+    this.setData({ newsCatSheet: false });
+    if (!(e && e.detail && e.detail.picked)) {
+      this.newsModal.showNewsModal();
+    }
   },
 
   _cancelEvent() {

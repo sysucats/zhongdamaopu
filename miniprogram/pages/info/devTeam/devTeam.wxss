@@ -82,13 +82,13 @@ page { background: var(--color-gray-light); }
 }
 
 .release-tag.is-new {
-  background: var(--color-red-light);
-  color: var(--color-red-deep);
+  background: var(--color-status-error-bg);
+  color: var(--color-red-dark);
 }
 
 .release-tip {
   margin-top: var(--space-xs);
-  color: var(--color-red-deep);
+  color: var(--color-red-dark);
   font-size: var(--font-size-caption);
   line-height: 1.6;
 }

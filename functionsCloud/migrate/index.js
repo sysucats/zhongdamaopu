@@ -10,7 +10,8 @@
 // 支持的操作：
 //   ping                                    自检
 //   count    { collection }                  统计条数
-//   truncate { collection }                  清空集合（导入前用）
+//   truncate { collection, keepIds? }        清空集合（导入前用），keepIds 里的文档保留
+//   count / sample / truncate 的 keepIds 都表示「以新库为准，不计入、不读取、不删除」
 //   insert   { collection, docs }            批量写入（$date 会被还原成 Date）
 
 const MAX_DOCS = 1000
@@ -62,7 +63,7 @@ exports.main = async function (event) {
 
   const op = args.op
   if (op === 'ping') {
-    return { ok: true, version: 'v1', node: process.version, collections: COLLECTIONS.size }
+    return { ok: true, version: 'v2', node: process.version, collections: COLLECTIONS.size }
   }
 
   const collection = args.collection
@@ -77,22 +78,25 @@ exports.main = async function (event) {
   try {
     // 平台不接受空条件，_id 存在等价于全量
     const all = { _id: { $exists: true } }
+    // keepIds：以新库为准的文档，count / truncate 都把它们排除在外
+    const keepIds = Array.isArray(args.keepIds) ? args.keepIds.filter((id) => typeof id === 'string' && id) : []
+    const scope = keepIds.length ? { _id: { $nin: keepIds } } : all
 
     if (op === 'count') {
-      const res = await col.where(all).count()
+      const res = await col.where(scope).count()
       return { ok: true, total: (res && res.total) || 0 }
     }
 
     if (op === 'sample') {
       const limit = Math.min(Number(args.limit) || 1, 10)
-      const rows = await col.where(all).limit(limit).get()
+      const rows = await col.where(scope).limit(limit).get()
       return { ok: true, docs: rows || [] }
     }
 
     if (op === 'truncate') {
-      const before = await col.where(all).count()
-      await col.where(all).remove()
-      const after = await col.where(all).count()
+      const before = await col.where(scope).count()
+      await col.where(scope).remove()
+      const after = await col.where(scope).count()
       return { ok: true, removed: ((before && before.total) || 0) - ((after && after.total) || 0) }
     }
 

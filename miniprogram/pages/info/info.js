@@ -154,6 +154,8 @@ Page({
     // 跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
     flRows: [],
     friendDetail: null,
+    // 弹窗开关单独一个字段：关闭动画期间 friendDetail 还要留着，内容不能先没了
+    friendDetailShow: false,
     friendLinkImgLoaded: false,
     text_cfg: text_cfg,
 
@@ -305,6 +307,7 @@ Page({
   },
 
   onUnload() {
+    app.globalData.eventBus.$off('friendLinksUpdated', this.onFriendLinksUpdated);
     this.stopFriendMarquee();
     clearTimeout(this._flResume);
     this._flOffs = null;
@@ -312,20 +315,10 @@ Page({
   },
 
   onLoad: async function (options) {
-    const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
-
-    const { apps } = buildFriendApps(friendLinkRes, selfAppid());
-    for (let i = 0; i < apps.length; i++) {
-      apps[i].logo = await signCosUrl(apps[i].logo);
-    }
-    this.setData({
-      friendApps: apps,
-      flRows: buildFriendRows(apps),
-    }, () => this.startFriendMarquee());
-
-    // 中心托管的 logo 只有 10 分钟有效的临时链接，库里存的那张早过期了，
-    // 这里现取一批新的；取不到就保留旧值（binderror 会兜成默认图）。
-    this.refreshFriendLogos();
+    // 友链管理页保存后会发 friendLinksUpdated：这里只记一笔，回到本页 onShow 时再重载
+    this.onFriendLinksUpdated = () => { this._friendLinksDirty = true; };
+    app.globalData.eventBus.$on('friendLinksUpdated', this.onFriendLinksUpdated);
+    await this.loadFriendLinks();
 
     // 设置为特邀用户
     const { query } = wx.getLaunchOptionsSync();
@@ -339,8 +332,12 @@ Page({
   onShow: async function () {
     // 切换自定义tab
     showTab(this);
-    // 从别的页返回：跑马灯接着滚，位置沿用上次
-    if (this._flOffs && this._flOffs.length) {
+    // 友链管理页保存过：重新读友链，跑马灯从头开始
+    if (this._friendLinksDirty) {
+      this._friendLinksDirty = false;
+      this.loadFriendLinks();
+    } else if (this._flOffs && this._flOffs.length) {
+      // 从别的页返回：跑马灯接着滚，位置沿用上次
       this._flPaused = false;
       this.startFriendTimer();
     }
@@ -481,6 +478,28 @@ Page({
    * 先按默认份数渲染，量出一份内容宽度与视口宽度；
    * 份数不够铺满（短列表会露白）就加份后重量一次。
    */
+  // 读友链设置 → 签 logo → 排行 → 启动跑马灯。onLoad 调一次，友链管理页保存后返回时再调
+  async loadFriendLinks() {
+    const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
+
+    const { apps } = buildFriendApps(friendLinkRes, selfAppid());
+    for (let i = 0; i < apps.length; i++) {
+      apps[i].logo = await signCosUrl(apps[i].logo);
+    }
+    // 重载时旧行的滚动状态作废；隐藏整块后 friendApps 为空，startFriendMarquee 不会重建这些
+    this.stopFriendMarquee();
+    this._flOffs = null;
+    this._flPeriods = null;
+    this.setData({
+      friendApps: apps,
+      flRows: buildFriendRows(apps),
+    }, () => this.startFriendMarquee());
+
+    // 中心托管的 logo 只有 10 分钟有效的临时链接，库里存的那张早过期了，
+    // 这里现取一批新的；取不到就保留旧值（binderror 会兜成默认图）。
+    this.refreshFriendLogos();
+  },
+
   startFriendMarquee() {
     this.stopFriendMarquee();
     if (!this.data.friendApps.length) return;
@@ -533,6 +552,8 @@ Page({
         const vw = boxes[i] ? boxes[i].width : 0;
         if (periods[i] && vw && periods[i] * row.copies <= vw) periods[i] = 0;
       });
+      // 一屏 4 格：一行不超过 4 个就放得下，不启动滚动（正好 4 个时上面按宽度的判断会因浮点误差漏掉）
+      rows.forEach((row, i) => { if (row.apps.length <= 4) periods[i] = 0; });
 
       // 位移区间固定为 (-一份内容宽, 0]：右移的行从 -p 走到 0，左移的行从 0 走到 -p。
       // 走到边界时等价瞬跳回另一端，画面相同看不出。
@@ -721,11 +742,11 @@ Page({
     const appid = e.currentTarget.dataset.appid;
     const hit = (this.data.friendApps || []).filter((a) => a.appid === appid)[0];
     if (!hit) return;
-    this.setData({ friendDetail: hit });
+    this.setData({ friendDetail: hit, friendDetailShow: true });
   },
 
   closeFriendDetail() {
-    this.setData({ friendDetail: null });
+    this.setData({ friendDetailShow: false });
   },
 
   // 弹窗内点图片：全屏预览
@@ -738,7 +759,7 @@ Page({
   openFriendApp() {
     const d = this.data.friendDetail;
     if (!d) return;
-    this.setData({ friendDetail: null });
+    this.setData({ friendDetailShow: false });
     wx.navigateToMiniProgram({
       appId: d.appid,
       fail: (err) => {
@@ -754,9 +775,6 @@ Page({
       },
     });
   },
-
-  // 阻止点弹窗本体时冒泡到遮罩（会直接把弹窗关掉）
-  noop() {},
 
   /**
    * 图裂了先别认输：快照里的链接可能已过期，现取一张新的再试一次；还是不行才换默认图。

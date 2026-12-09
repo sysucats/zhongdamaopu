@@ -590,9 +590,10 @@ swiper-item image {
 .badge-item.tap {
   background-color: var(--color-gray-light);
 }
+/* 关系和徽章两行同一套尺寸：圆 110rpx、小标、名字 24rpx */
 .relation-cat-avatar {
-  width: 100rpx;
-  height: 100rpx;
+  width: 110rpx;
+  height: 110rpx;
   border-radius: 100%;
   background-color: var(--color-white-dark);
 }
@@ -690,14 +691,14 @@ swiper-item image {
 }
 
 /* 徽章 */
-.badge-item-name {
-  font-size: 20rpx;
-}
-
 .badge-item-avatar {
-  width: 120rpx;
-  height: 120rpx;
+  width: 110rpx;
+  height: 110rpx;
   border-radius: 100%;
+}
+/* 五角星插画的下面两个角超出内切圆，不能按圆形裁 */
+.badge-item-avatar.add-art {
+  border-radius: 0;
 }
 
 /* .badge-level-A .badge-item-avatar {
@@ -724,7 +725,6 @@ swiper-item image {
   color: var(--color-badge-C);
 }
 
-.badge-item-count,
 .user-badge-item-count {
   font-size: 18rpx;
   background-color: var(--color-gray-light);
@@ -732,6 +732,8 @@ swiper-item image {
   padding: 3rpx 6rpx;
 }
 
+/* 「添加」格不显示小标，只留透明占位，让下面的文字和其他格对齐 */
+.relation-name.hidden,
 .badge-item-count.hidden {
   opacity: 0;
 }
@@ -932,44 +934,43 @@ one-rating-title {
   font-size: 26rpx;
 }
 
+.timeline-chevron {
+  flex: none;
+  margin-right: -8rpx;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+}
+
+/* 第二行：图标代替「医院/地点：」这类文字标签，照片数贴右 */
 .timeline-body {
-  margin-top: 14rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx solid var(--color-gray-light);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6rpx 20rpx;
+  margin-top: 10rpx;
   color: var(--color-gray-max);
   font-size: 24rpx;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 .timeline-info {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
   word-break: break-all;
-  margin-bottom: 6rpx;
+}
+
+.timeline-info .iconfont {
+  font-size: var(--font-size-caption);
 }
 
 .timeline-info.expired {
   color: var(--color-red-dark);
 }
 
-/* 时间线底部：照片张数 + 查看详情入口 */
-.timeline-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10rpx;
-}
-
-.timeline-photo-tag {
-  padding: 2rpx 14rpx;
-  border-radius: 999rpx;
-  font-size: 22rpx;
-  color: var(--color-vaccine);
-  background: var(--color-vaccine-light);
-}
-
-.timeline-open-hint {
+.timeline-photos {
   margin-left: auto;
-  font-size: 22rpx;
-  color: var(--color-gray-max);
 }
 
 /* 领养入口保留原来的浅橙渐变，内容居中。 */

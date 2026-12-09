@@ -5,7 +5,7 @@
 </view>
 
 <block wx:if="{{auth}}">
-  <view class="form-page">
+  <view class="form-page {{tab === 'hub' ? 'no-save-bar' : ''}}">
 
     <!-- 顶部 Tab：复用照片审核页的 admin-segments -->
     <view class="admin-segments">
@@ -23,7 +23,7 @@
 
         <block wx:if="{{account.logged}}">
           <view class="hub-status-row">
-            <text class="hub-tag active">已登录</text>
+            <text class="tag status-approved">已登录</text>
             <text class="field-hint hub-appid">@{{account.username}}</text>
           </view>
           <view class="field-hint" wx:if="{{center && center.ok}}">
@@ -102,11 +102,11 @@
         <view class="form-section">
           <view class="section-heading">
             <view class="section-title">实例资料</view>
-            <text class="hub-tag {{centerStatusClass}}" wx:if="{{centerStatusText}}">{{centerStatusText}}</text>
+            <text class="tag status-{{centerStatusClass}}" wx:if="{{centerStatusText}}">{{centerStatusText}}</text>
           </view>
 
           <view class="field-hint hub-center-hint" wx:if="{{centerHint}}">{{centerHint}}</view>
-          <view class="field-hint {{centerStatusClass === 'error' ? 'hub-err' : ''}}" wx:if="{{centerNote}}">审核备注：{{centerNote}}</view>
+          <view class="field-hint {{centerStatusClass === 'rejected' ? 'hub-err' : ''}}" wx:if="{{centerNote}}">审核备注：{{centerNote}}</view>
           <view class="field-hint" wx:if="{{centerSubmittedText}}">首次提交：{{centerSubmittedText}}</view>
 
           <view class="field-label field-required">小程序名称</view>
@@ -131,23 +131,23 @@
           </view>
 
           <view class="field-label">小程序图片</view>
-          <view class="hub-shot-row">
+          <view class="image-grid">
             <view class="hub-shot">
-              <image class="hub-shot-box" mode="aspectFit" src="{{logoSrc}}"
+              <image class="image-thumb hub-shot-img is-logo" mode="aspectFill" src="{{logoSrc}}"
                      data-kind="logo" bindtap="chooseImage" />
-              <view class="hub-shot-tip">小程序 logo</view>
-              <view class="hub-shot-change">点击图片可更换</view>
+              <view class="field-hint hub-shot-tip">小程序 logo</view>
             </view>
             <view class="hub-shot">
-              <image class="hub-shot-box is-qr" mode="aspectFit" src="{{qrSrc}}"
+              <image wx:if="{{qrSrc}}" class="image-thumb hub-shot-img is-qr" mode="aspectFit" src="{{qrSrc}}"
                      data-kind="qr" bindtap="chooseImage" />
-              <view class="hub-shot-tip">小程序码</view>
-              <view class="hub-shot-change">点击图片可更换</view>
-            </view>
-            <view class="hub-shot-copy">
-              <view class="field-hint">PNG / JPG，单张 100KB 以内</view>
+              <view wx:else class="image-upload image-upload-tile" data-kind="qr" bindtap="chooseImage">
+                <text class="iconfont icon-photo-up upload-icon"></text>
+                <view class="upload-label">上传</view>
+              </view>
+              <view class="field-hint hub-shot-tip">小程序码</view>
             </view>
           </view>
+          <view class="field-hint">PNG / JPG，单张 100KB 以内；点击图片可更换</view>
 
           <button class="form-button primary hub-report-btn" bindtap="submitCenter" disabled="{{centerBusy}}">
             {{centerBusy ? '提交中…' : '保存并提交到猫谱宇宙'}}
@@ -158,7 +158,7 @@
           <view class="section-title">上传密钥</view>
 
           <view class="hub-status-row">
-            <text class="hub-tag {{hasKey ? 'active' : 'off'}}">{{hasKey ? '已配置' : '未配置'}}</text>
+            <text class="tag status-{{hasKey ? 'approved' : 'cancelled'}}">{{hasKey ? '已配置' : '未配置'}}</text>
             <text class="field-hint hub-appid" wx:if="{{hasKey}}">指纹 {{fingerprint || '—'}}</text>
           </view>
 
@@ -181,7 +181,7 @@
 
           <block wx:if="{{configured}}">
             <view class="hub-status-row">
-              <text class="hub-tag {{stateTagClass}}">{{stateText}}</text>
+              <text class="tag status-{{stateTagClass}}">{{stateText}}</text>
               <text class="field-hint hub-appid">{{appid}}</text>
             </view>
             <view class="field-hint" wx:if="{{state.message}}">{{state.message}}</view>
@@ -222,7 +222,7 @@
           <view class="hub-link-copy">
             <view class="hub-link-name">{{item.name}}</view>
             <view class="hub-link-meta">
-              <text class="hub-link-src {{item.manual ? 'is-manual' : 'is-hub'}}">{{item.sourceTag}}</text>
+              <text class="tag hub-link-src status-{{item.manual ? 'cancelled' : 'approved'}}">{{item.sourceTag}}</text>
               <text class="hub-link-updated {{item.silent ? 'is-silent' : ''}}"
                     wx:if="{{item.updateText}}">{{item.updateText}}</text>
             </view>
@@ -247,8 +247,8 @@
 
         <view class="field-label">排序</view>
         <view class="chip-row">
-          <view class="hub-chip {{item.active ? 'active' : ''}}" wx:for="{{sortOptions}}" wx:key="key"
-                data-value="{{item.key}}" bindtap="onSortChange">{{item.label}}</view>
+          <button class="chip hub-sort-chip {{item.active ? 'active' : ''}}" wx:for="{{sortOptions}}" wx:key="key"
+                  data-value="{{item.key}}" bindtap="onSortChange">{{item.label}}</button>
         </view>
 
         <view class="field-label">显示条数</view>
@@ -266,7 +266,8 @@
         </view>
         <block wx:if="{{!display.unlimited && !display.hideAll}}">
           <view class="field-label">最多显示：{{display.maxCount}} 个</view>
-          <slider min="1" max="20" step="1" value="{{display.maxCount}}" show-value bindchange="onMaxCountChange" />
+          <slider-control min="1" max="20" step="1" value="{{display.maxCount}}" ticks="{{maxCountTicks}}" bind:changing="onMaxCountChange" bind:change="onMaxCountChange" aria-label="关于页最多显示的友链个数，当前 {{display.maxCount}} 个，范围 1 到 20 个" />
+          <view class="hub-range-limits" aria-hidden="true"><text>1 个</text><text>20 个</text></view>
         </block>
 
         <view class="hub-switch-row {{account.logged ? '' : 'is-off'}}">
@@ -294,7 +295,7 @@
 
     <!-- 保存：友链与展示设置两个 Tab 共用 -->
     <view class="save-bar" wx:if="{{tab !== 'hub'}}">
-      <button class="form-button primary save-button" bindtap="onSave" disabled="{{saving}}">
+      <button class="form-button primary save-button {{saving || !dirty ? 'is-disabled' : ''}}" bindtap="onSave" disabled="{{saving || !dirty}}">
         {{saving ? '保存中…' : '保存'}}
       </button>
     </view>
@@ -313,7 +314,7 @@
         <view class="hub-link-name">{{item.name}}</view>
         <view class="field-hint">{{item.statsText || item.campus || item.appid}}</view>
         <view class="hub-link-state" wx:if="{{item.statusText}}">
-          <text class="hub-tag {{item.statusClass}}">{{item.statusText}}</text>
+          <text class="tag status-{{item.statusClass}}">{{item.statusText}}</text>
           <text class="hub-link-time" wx:if="{{item.lastReportText}}">{{item.lastReportText}}</text>
         </view>
       </view>
@@ -337,17 +338,18 @@
              maxlength="20" placeholder="展示用的名字" />
 
       <view class="field-label">图标</view>
-      <view class="hub-manual-logo">
-        <view class="hub-logo-slot" bindtap="chooseManualLogo">
-          <image wx:if="{{manual.logoSrc}}" class="hub-logo-img" mode="aspectFit" src="{{manual.logoSrc}}" />
-          <text wx:else class="hub-logo-plus">+</text>
-          <view class="hub-logo-busy" wx:if="{{manualLogoSaving}}">上传中</view>
-        </view>
-        <view class="hub-shot-copy">
-          <view class="field-hint">选填，方形图最好看；自动压到 300KB 内。</view>
-          <view class="field-hint hub-err" wx:if="{{manual.logoError}}">{{manual.logoError}}</view>
+      <view class="image-grid">
+        <view class="hub-shot" bindtap="chooseManualLogo">
+          <image wx:if="{{manual.logoSrc}}" class="image-thumb hub-shot-img is-logo" mode="aspectFill" src="{{manual.logoSrc}}" />
+          <view wx:else class="image-upload image-upload-tile">
+            <text class="iconfont icon-photo-up upload-icon"></text>
+            <view class="upload-label">选择图标</view>
+          </view>
+          <view class="hub-logo-busy {{manual.logoSrc ? 'is-round' : ''}}" wx:if="{{manualLogoSaving}}">上传中</view>
         </view>
       </view>
+      <view class="field-hint">选填，方形图最好看；自动压到 300KB 内。</view>
+      <view class="field-hint hub-err" wx:if="{{manual.logoError}}">{{manual.logoError}}</view>
 
       <view class="field-hint">中心里也有这个 appid 的话，会自动补齐简介与统计。</view>
     </view>

@@ -3,19 +3,29 @@
   <view slot="header">
     <image class="wx-modal-catlogo" mode='heightFix' src='/pages/public/images/news/cat.png'></image>
     <popup-header title="{{title}}" close-position="none" />
-    <view class="wx-modal-row">
-      <view class='tag wx-modal-class' wx:if="{{newsClass}}">{{ newsClass }}</view>
-      <view class='wx-modal-user'>{{ user }}</view>
-      <view class='wx-modal-time'>{{ time }}</view>
-    </view>
-    <view class="wx-modal-cat-chip" wx:if="{{catName}}" catchtap="_catTap" hover-class="wx-modal-cat-chip-hover">
-      <image wx:if="{{catAvatar}}" class="wx-modal-cat-avatar" mode="aspectFill" src="{{catAvatar}}"></image>
-      <view wx:else class="wx-modal-cat-avatar wx-modal-cat-empty">{{catInitial}}</view>
-      <text class="wx-modal-cat-name">{{catName}}</text>
+    <!-- 元信息：多只猫单独一行在上；一只猫放进署名行最前；署名行是「分类 · 发布人 · 时间」 -->
+    <!-- 点猫交给首页：先关弹窗、记为已读，一只直接进主页，多只弹列表 -->
+    <view class="wx-modal-meta" wx:if="{{cats.length || newsClass || user || time}}">
+      <view class="wx-modal-row" wx:if="{{cats.length > 1}}">
+        <view class="wx-modal-cat" catchtap="_catTap" hover-class="wx-modal-cat-hover">
+          <cat-chip cats="{{cats}}" link="{{false}}" />
+        </view>
+      </view>
+      <view class="meta-line wx-modal-byline" wx:if="{{cats.length == 1 || newsClass || user || time}}">
+        <view class="wx-modal-cat inline" wx:if="{{cats.length == 1}}" catchtap="_catTap" hover-class="wx-modal-cat-hover">
+          <cat-chip cats="{{cats}}" link="{{false}}" />
+        </view>
+        <text wx:if="{{newsClass}}" class="meta-accent">{{ newsClass }}</text>
+        <text wx:if="{{newsClass && (user || time)}}" class="meta-dot">·</text>
+        <text wx:if="{{user}}" class="meta-shrink">{{ user }}</text>
+        <text wx:if="{{user && time}}" class="meta-dot">·</text>
+        <text wx:if="{{time}}">{{ time }}</text>
+      </view>
     </view>
   </view>
   <view class='wx-modal'>
-    <view class='wx-modal-content {{imagePath == "" ? "full-height" : ""}}' wx:if="{{content.length != 0}}">{{ content }}</view>
+    <!-- 正文可长按选择复制 -->
+    <view class='wx-modal-content {{imagePath == "" ? "full-height" : ""}}' wx:if="{{content.length != 0}}"><text user-select>{{ content }}</text></view>
     <block wx:if="{{ imagePath != '' }}">
       <image class="wx-modal-image" mode='widthFix' src='{{ imagePath }}'></image>
     </block>

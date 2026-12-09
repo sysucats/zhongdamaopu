@@ -13,18 +13,15 @@
         <button class="chip news-choice {{item.checked ? 'active' : ''}}" wx:for="{{buttons}}" wx:key="id" data-id="{{item.id}}" bindtap="radioButtonTap">{{item.name}}</button>
       </view>
       <view class="field-label spaced-label">关联猫猫（选填）</view>
-      <view class="field-hint news-media-hint">关联后公告会展示这只猫的名字和头像，点击头像可进入猫咪主页</view>
-      <view wx:if="{{cat_id}}" class="news-cat-selected" bindtap="openCatPicker" hover-class="news-cat-hover">
-        <image wx:if="{{cat_avatar}}" class="news-cat-avatar" mode="aspectFill" src="{{cat_avatar}}" />
-        <view wx:else class="news-cat-avatar news-cat-avatar-empty">{{cat_initial}}</view>
-        <view class="news-cat-meta">
-          <view class="news-cat-name">{{cat_name}}</view>
-          <view class="news-cat-sub">点击可更换</view>
+      <view class="field-hint news-media-hint">公告里会附上这些猫，点头像可进它们的主页</view>
+      <view wx:if="{{cats.length}}" class="news-cat-picked">
+        <cat-chip wx:for="{{cats}}" wx:key="_id" cat="{{item}}" link="{{false}}" removable size="lg" bind:remove="removeCat" />
+        <view wx:if="{{cats.length < maxCats}}" class="news-cat-more" bindtap="openCatPicker" hover-class="news-cat-hover" aria-role="button" aria-label="再关联一只猫猫">
+          <text class="iconfont icon-circle-plus"></text><text>添加</text>
         </view>
-        <view class="news-cat-clear" catchtap="clearCat">×</view>
       </view>
       <view wx:else class="news-cat-add" bindtap="openCatPicker" hover-class="news-cat-hover">
-        <text class="news-cat-add-icon">＋</text>
+        <text class="iconfont icon-circle-plus news-cat-add-icon"></text>
         <text>选择猫猫</text>
       </view>
       <view class="field-label spaced-label">正文（选填）</view>
@@ -34,16 +31,21 @@
     <view class="form-section">
       <view class="section-title">图片配置</view>
       <view class="field-label">封面图</view>
-      <view class="field-hint news-media-hint">封面图会在公告栏界面显示（长按删除）</view>
-      <image wx:if="{{cover != 0}}" class="image-preview" src="{{cover.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{cover.path}}" bindlongpress="deleteCover" />
+      <view class="field-hint news-media-hint">封面图会在公告栏界面显示</view>
+      <view wx:if="{{cover != 0}}" class="image-cell">
+        <image class="image-preview" src="{{cover.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{cover.path}}" />
+        <view class="image-remove" catchtap="deleteCover" aria-role="button" aria-label="删除封面"><text class="iconfont icon-close"></text></view>
+      </view>
       <view class="image-upload" wx:else bindtap="chooseCover" aria-role="button" aria-label="添加封面">
         <text class="iconfont icon-photo-up upload-icon"></text>
         <view class="upload-label">添加封面</view>
       </view>
       <view class="field-label spaced-label">图片</view>
-      <view class="field-hint news-media-hint">长按删除图片</view>
       <view class="image-grid">
-        <image class="image-thumb" wx:for="{{photos}}" wx:key="_id" src="{{item.file.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{item.file.path}}" bindlongpress="deleteImg" data-index="{{index}}" />
+        <view class="image-cell" wx:for="{{photos}}" wx:key="_id">
+          <image class="image-thumb" src="{{item.file.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{item.file.path}}" />
+          <view class="image-remove" catchtap="deleteImg" data-index="{{index}}" aria-role="button" aria-label="删除这张图片"><text class="iconfont icon-close"></text></view>
+        </view>
         <view class="image-upload image-upload-tile" wx:if="{{photos.length < 9}}" bindtap="chooseImg" aria-role="button" aria-label="添加图片">
           <text class="iconfont icon-photo-up upload-icon"></text>
           <view class="upload-label">添加图片</view>
@@ -62,6 +64,6 @@
     </view>
     <view class="save-bar"><button class="form-button primary save-button" form-type="submit">发布公告</button></view>
   </form>
-  <searchCat id="newsCatPicker" show="{{showCatPicker}}" bind:select="onCatSelected" bind:close="closeCatPicker"></searchCat>
+  <searchCat id="newsCatPicker" show="{{showCatPicker}}" disabledIds="{{cat_ids}}" bind:select="onCatSelected" bind:close="closeCatPicker"></searchCat>
 </view>
 <no-auth wx:else tip-text="{{tipText}}" tip-btn="{{tipBtn}}"></no-auth>

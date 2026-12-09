@@ -9,7 +9,7 @@ import {
 } from "../../../utils/user";
 import api from "../../../utils/cloudApi";
 import { signCosUrl } from "../../../utils/common";
-import { getAvatar, getCatItem } from "../../../utils/cat";
+import { getCatBrief, catIdsOf } from "../../../utils/cat";
 
 const app = getApp();
 Page({
@@ -26,9 +26,7 @@ Page({
     cover_path: "",
     showManager: false,
     // 关联猫猫
-    catName: "",
-    catAvatar: "",
-    catInitial: "",
+    cats: [],
   },
 
   /**
@@ -45,6 +43,13 @@ Page({
       showManager: res
     })
 
+  },
+
+  // 从编辑页改完回来时刷新
+  onShow() {
+    if (!this._newsDirty) return;
+    this._newsDirty = false;
+    this.loadNews();
   },
 
   /**
@@ -79,6 +84,18 @@ Page({
     };
   },
 
+  // 下拉刷新：重新拉公告内容，结束后收起刷新动画（之前没有处理函数，动画会一直转）
+  async onPullDownRefresh() {
+    try {
+      await this.loadNews();
+    } catch (error) {
+      console.error('[detailNews] 刷新失败', error);
+      wx.showToast({ title: '刷新失败', icon: 'none' });
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
+
   async loadNews() {
     const that = this;
     var { result } = await app.cloud.db.collection('news').findOne({
@@ -93,9 +110,9 @@ Page({
     }
 
     var news = result;
-    news.ddate = formatDate(new Date(news.date), "yyyy年MM月dd日 hh:mm:ss");
+    news.ddate = formatDate(new Date(news.date), "yyyy-MM-dd hh:mm");
     if (news.dateLastModify) {
-      news.ddateLastModify = formatDate(new Date(news.dateLastModify), "yyyy年MM月dd日 hh:mm:ss");
+      news.ddateLastModify = formatDate(new Date(news.dateLastModify), "yyyy-MM-dd hh:mm");
     }
     // 签名 coverPath
     if (news.coverPath) {
@@ -111,38 +128,14 @@ Page({
       cover_path: news.coverPath,
     });
 
-    await that.loadCatInfo(news.cat_id);
+    await that.loadCatInfo(news);
   },
 
-  // 关联猫猫：名字 + 随机精选头像
-  async loadCatInfo(cat_id) {
-    if (!cat_id) {
-      this.setData({ catName: "", catAvatar: "", catInitial: "" });
-      return;
-    }
-    let cat = null;
-    let avatar = null;
-    try {
-      [cat, avatar] = await Promise.all([getCatItem(cat_id), getAvatar(cat_id)]);
-    } catch (err) {
-      console.warn("[loadCatInfo] - 读取关联猫猫失败:", err);
-    }
-    this.setData({
-      catName: cat ? (cat.name || "") : "",
-      catAvatar: avatar ? (avatar.photo_compressed || avatar.photo_id) : "",
-      catInitial: cat && cat.name ? String(cat.name).slice(0, 1) : "",
-    });
-  },
-
-  // 点击猫猫头像进入猫咪主页
-  clickCat() {
-    const cat_id = this.data.news && this.data.news.cat_id;
-    if (!cat_id) {
-      return;
-    }
-    wx.navigateTo({
-      url: `/pages/genealogy/detailCat/detailCat?cat_id=${cat_id}`,
-    });
+  // 关联猫猫：名字和头像
+  async loadCatInfo(news) {
+    const ids = catIdsOf(news);
+    const briefs = ids.length ? await getCatBrief(ids) : {};
+    this.setData({ cats: ids.map(id => briefs[id]).filter(Boolean) });
   },
 
   previewImg: function (event) {

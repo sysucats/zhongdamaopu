@@ -3,6 +3,12 @@
 @import "/pages/public/wxss/card.wxss";
 @import "/pages/public/wxss/formControls.wxss";
 @import "/pages/public/wxss/button.wxss";
+@import "/pages/public/wxss/tag.wxss";
+
+/* form-page 底部 180rpx 是给保存栏留的；猫谱宇宙 Tab 没有保存栏，只留和 content-page 一样的收尾 */
+.form-page.no-save-bar {
+  padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
+}
 
 .hub-tip {
   padding: 20rpx;
@@ -35,20 +41,7 @@
   white-space: nowrap;
 }
 
-.hub-tag {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  padding: 4rpx 16rpx;
-  border-radius: 999rpx;
-  font-size: 23rpx;
-  line-height: 1.6;
-}
-
-.hub-tag.off { background: var(--color-gray-normal); color: var(--color-gray-max); }
-.hub-tag.pending { background: var(--color-yellow-light); color: var(--color-yellow-deep); }
-.hub-tag.active { background: var(--color-green-light); color: var(--color-green-deep); }
-.hub-tag.error { background: var(--color-red-light); color: var(--color-red-deep); }
+/* 状态标签直接用 tag.wxss 的 .tag + .status-*，这里不再另配颜色 */
 
 .hub-report-btn { margin-top: 18rpx; }
 /* 停用是破坏性较小的次要操作，弱化成描边按钮，避免和「立即上报」抢注意力 */
@@ -69,7 +62,7 @@
   padding: 6rpx;
   margin: 20rpx 0 8rpx;
   background: var(--color-gray-normal);
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .hub-seg-item {
@@ -78,7 +71,7 @@
   text-align: center;
   font-size: 27rpx;
   color: var(--color-gray-max);
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .hub-seg-item.on {
@@ -87,7 +80,7 @@
   font-weight: 600;
 }
 
-.hub-err { color: var(--color-red-deep); }
+.hub-err { color: var(--color-red-dark); }
 
 /* 注册前的说明：出现在分段控件下面，只占一块灰底，不和字段抢注意力 */
 .hub-intro { margin: 8rpx 0 24rpx; }
@@ -141,52 +134,32 @@
   min-width: 0;
 }
 
-.cap-sent { color: var(--color-green-deep); }
+.cap-sent { color: var(--color-green-dark); }
 .cap-wait { color: var(--color-gray-max); }
 .cap-resend { margin-left: 12rpx; color: var(--color-text-main); text-decoration: underline; }
 
-/* 两张图：logo 方形，小程序码圆形 */
-.hub-shot-row {
-  display: flex;
-  gap: 20rpx;
-  align-items: flex-start;
+/* 小程序图片 / 手动添加的图标：排版用公共的 image-grid、image-thumb、image-upload-tile，
+ * 这里只补形状。logo 按微信里的样子圆形展示，要正方形，边长取 image-thumb 的高度 */
+.hub-shot {
+  position: relative;
+  min-width: 0;
 }
 
-.hub-shot { flex-shrink: 0; width: 150rpx; }
-
-.hub-shot-box {
-  display: block;
-  width: 150rpx;
-  height: 150rpx;
-  border-radius: 22rpx;
-  background: var(--color-gray-normal);
-}
-
-.hub-shot-box.is-qr {
+.hub-shot-img.is-logo {
+  width: 190rpx;
+  margin: 0 auto;
   border-radius: 50%;
+}
+
+/* 小程序码保持原图比例（aspectFit），白底细边把码和灰底区分开 */
+.hub-shot-img.is-qr {
+  box-sizing: border-box;
   background: var(--color-surface);
   border: 1rpx solid var(--color-gray-light);
 }
 
-.hub-shot-tip {
-  margin-top: 10rpx;
-  text-align: center;
-  font-size: 23rpx;
-  color: var(--color-gray-max);
-}
+.hub-shot-tip { text-align: center; }
 
-.hub-shot-copy { flex: 1; min-width: 0; }
-
-/* 图下方的「点击可更换」：比说明文字更淡，看到就行，不抢注意力 */
-.hub-shot-change {
-  margin-top: 4rpx;
-  text-align: center;
-  color: var(--color-gray-max);
-  font-size: 20rpx;
-  opacity: 0.75;
-}
-
-.hub-hint { margin-bottom: 12rpx; }
 .hub-empty { padding: 24rpx 0; color: var(--color-gray-max); font-size: 25rpx; }
 
 .hub-link-row {
@@ -253,16 +226,6 @@
   overflow-wrap: break-word;
 }
 
-.hub-link-flag {
-  margin-left: 10rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 999rpx;
-  background: var(--color-gray-normal);
-  color: var(--color-gray-max);
-  font-size: 21rpx;
-}
-
-/* 来源标签：贴在名字后面，区分「这个条目从哪来」 */
 /* 来源标签与更新时间固定占第二行：跟着名字走的话，名字一长标签就被挤到下一行，
  * 列表里同一列的东西忽上忽下 */
 .hub-link-meta {
@@ -273,15 +236,10 @@
 }
 
 .hub-link-src {
-  flex-shrink: 0;
   padding: 2rpx 10rpx;
-  border-radius: 999rpx;
   font-size: 21rpx;
   line-height: 1.6;
 }
-
-.hub-link-src.is-hub { background: var(--color-green-light); color: var(--color-green-deep); }
-.hub-link-src.is-manual { background: var(--color-gray-normal); color: var(--color-gray-max); }
 
 .hub-link-updated {
   min-width: 0;
@@ -307,7 +265,7 @@
   font-size: 21rpx;
 }
 
-.hub-link-state .hub-tag {
+.hub-link-state .tag {
   padding: 2rpx 12rpx;
   font-size: 21rpx;
 }
@@ -317,27 +275,25 @@
 .hub-add-row { display: flex; gap: 16rpx; margin-top: 24rpx; }
 .hub-add-row .form-button { flex: 1; }
 
-.hub-chip {
-  padding: 10rpx 24rpx;
-  border: 1rpx solid var(--color-gray-light);
-  border-radius: 999rpx;
-  color: var(--color-gray-max);
-  font-size: 25rpx;
-  line-height: 1.6;
-}
-
-.hub-chip.active {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-primary-ink);
-  font-weight: 600;
-}
-
 /* 分组小标题：和上一段内容拉开距离，贴着上面的输入框/开关会显得挤 */
 .field-label { margin-top: 32rpx; }
 .section-title + .field-label,
 .section-heading + .field-label,
 .hub-manual-form > .field-label:first-child { margin-top: 0; }
+
+/* 排序选项和公告分类一样用 button.chip（view 版点未选中项会闪一下主题色，公告那边不闪）；
+   button 默认定宽，这里按内容撑开 */
+.hub-sort-chip { width: auto; }
+
+/* 「最多显示」滑杆两端的刻度文字，同成就展示「立体厚度」 */
+.hub-range-limits {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
 
 .hub-switch-row {
   display: flex;
@@ -374,38 +330,6 @@
   border-bottom: 1rpx solid var(--color-gray-light);
 }
 
-/* 手动添加：图标上传槽 */
-.hub-manual-logo {
-  display: flex;
-  align-items: flex-start;
-  gap: 20rpx;
-  margin-bottom: 8rpx;
-}
-
-.hub-logo-slot {
-  position: relative;
-  flex-shrink: 0;
-  width: 120rpx;
-  height: 120rpx;
-  border-radius: 20rpx;
-  background: var(--color-gray-normal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.hub-logo-img {
-  width: 120rpx;
-  height: 120rpx;
-}
-
-.hub-logo-plus {
-  color: var(--color-gray-max);
-  font-size: 44rpx;
-  line-height: 1;
-}
-
 .hub-logo-busy {
   position: absolute;
   left: 0;
@@ -415,9 +339,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius-md);
+  background: var(--color-black-transparent);
   color: var(--color-text-inverse);
   font-size: 22rpx;
+}
+
+/* 已有图标时遮罩跟着圆形 logo 走，别盖出一块方角 */
+.hub-logo-busy.is-round {
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  width: 190rpx;
+  height: 190rpx;
+  margin-left: -95rpx;
+  border-radius: 50%;
 }
 
 /* 上传密钥：两个按钮并排，现在挂在 popup 的底栏里，上下留白由底栏给 */

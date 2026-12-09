@@ -13,11 +13,26 @@
   padding: 15rpx 0;
 }
 
+/* 标题区自带较高的上下留白，元信息往上收一点，贴近标题；多猫行与署名行间距 8rpx */
+.wx-modal-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: calc(-1 * var(--space-sm)) 0 var(--space-sm);
+}
+
+/* 署名行用公共 .meta-line，这里只管居中 */
+.wx-modal-byline {
+  justify-content: center;
+  max-width: 100%;
+}
+
 .wx-modal-row {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  margin-bottom: 8rpx;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .wx-modal-content {
@@ -47,28 +62,9 @@
   width: 540rpx;
 }
 
-.wx-modal-class {
-  margin: 0 12rpx 0 0;
-}
 
-.wx-modal-user {
-  font-size: 26rpx;
-  color: var(--color-gray-dark);
-  margin-right: 20rpx;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
 
-.wx-modal-time {
-  font-size: 26rpx;
-  color: var(--color-gray-dark);
-  flex-grow: 1;
-  text-align: right;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
+
 
 .wx-modal-footer {
   /* 对话框式底栏铺满弹窗宽度并贴住底边：抵消底栏区域统一给出的留白 */
@@ -123,45 +119,21 @@
   transform: scaleX(0.5);
 }
 
-/* 关联猫猫标识 */
-.wx-modal-cat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8rpx;
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 4rpx 16rpx 4rpx 4rpx;
-  margin-bottom: 12rpx;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-bg);
-}
-
-.wx-modal-cat-chip-hover {
-  opacity: 0.75;
-}
-
-.wx-modal-cat-avatar {
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 50%;
-  background: var(--color-gray-normal);
-  flex-shrink: 0;
-}
-
-.wx-modal-cat-empty {
+/* 关联猫猫 */
+/* 只包住标签本身，名字过长时可收窄 */
+.wx-modal-cat {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--color-text-inverse);
-  background: var(--color-primary);
+  min-width: 0;
+  flex-shrink: 1;
 }
 
-.wx-modal-cat-name {
-  font-size: 22rpx;
-  color: var(--color-primary-text);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+/* 署名行里的单只猫：不被挤，空间不够时先省略发布人 */
+.wx-modal-cat.inline {
+  flex-shrink: 0;
+  max-width: 50%;
+  margin-right: var(--space-sm);
+}
+
+.wx-modal-cat-hover {
+  opacity: 0.75;
 }

@@ -2,6 +2,7 @@
   "usingComponents": {
     "no-auth": "/components/noAuth/noAuth",
     "popup": "/components/popup/popup",
+    "slider-control": "/components/slider/slider",
     "popup-header": "/components/popupHeader/popupHeader"
   },
   "navigationBarTitleText": "友链管理"

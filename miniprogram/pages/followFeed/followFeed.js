@@ -1,9 +1,10 @@
 import { serializeCommentPaper } from "../../utils/commentPaper";
 import {
   deepcopy,
-  getDateWithDiffHours
+  getDateWithDiffHours,
+  formatShortDate
 } from "../../utils/utils";
-import { gt } from "../../utils/dateQuery";
+import { gt, toTime } from "../../utils/dateQuery";
 import {
   fillUserInfo,
   getUser
@@ -34,9 +35,10 @@ const loadCount = 13;
 const maxNDaysAgo = 30;
 // 与 detailCat.js 的 max_follow_cats 保持一致
 const maxFollowCats = 30;
-// 关注少于这个数量时，顶部继续给推荐
+// 推荐关注：还没关注时在页面主体放整块两列；关注了 1 到 recommendThreshold-1 只时放在头像栏下面横滑；
+// 达到阈值就不再推荐（下次进入或刷新时生效，当场不收起，免得页面跳动）
 const recommendThreshold = 10;
-// 空态/低关注时一屏推荐几只
+// 一次推荐几只
 const recommendCount = 6;
 
 
@@ -65,6 +67,7 @@ Page({
     currentCatId: null,
     recommendCats: [],
     recommendLoading: false,
+    recommendCold: false,
   },
 
   /**
@@ -297,8 +300,8 @@ Page({
       const catLatestComment = latestComments.find(comment => comment.cat_id === cat._id);
       // 记录最近照片，评论的创建时间
       cat.latestTime = Math.max(
-        catLatestPhoto ? catLatestPhoto.create_date : 0,
-        catLatestComment ? catLatestComment.create_date : 0
+        catLatestPhoto ? toTime(catLatestPhoto.create_date) : 0,
+        catLatestComment ? toTime(catLatestComment.create_date) : 0
       );
 
       // 动态改变不同状态猫的svg颜色 => 旧动态：#ccc；新动态：#gradient
@@ -320,7 +323,7 @@ Page({
     this.setData({ followCatsList: followCatsList });
   },
 
-  // 加载「推荐关注」：关注 < recommendThreshold 只时才展示
+  // 加载「推荐关注」：关注少于 recommendThreshold 只时才展示
   async loadRecommend(options = {}) {
     const { followCats } = this.data;
     if (followCats && followCats.length >= recommendThreshold) {
@@ -346,8 +349,9 @@ Page({
         rotate: !!options.rotate,
         force: !!options.force,
       });
-      // 换一批时保留已点过「关注」的卡片状态没有意义，直接整批替换
-      this.setData({ recommendCats: cats });
+      // 换一批时保留已点过「关注」的卡片状态没有意义，直接整批替换。
+      // 版式（两列整块 / 横滑条）也在这里定下，之后在卡片上关注、取关都不切版式
+      this.setData({ recommendCats: cats, recommendCold: !(followCats && followCats.length) });
       return cats;
     } catch (err) {
       console.error('加载推荐猫猫失败:', err);
@@ -367,7 +371,9 @@ Page({
     this.loadRecommend({ rotate: true });
   },
 
-  // 在推荐卡片上直接关注
+  // 推荐卡片上关注 / 再点一次取消关注。
+  // 只在原地切换按钮状态、刷新顶部头像栏，不清空重拉动态流（清空会整页闪白、滚动位置跳回）；
+  // 新关注猫的动态在下拉刷新或下次进入时并进来，和长按头像取关的处理一致。
   async followFromRecommend(e) {
     const { catid, index } = e.currentTarget.dataset;
     if (!catid || this.jsData.followingFromRecommend) {
@@ -375,10 +381,12 @@ Page({
     }
 
     const { followCats = [] } = this.data;
-    if (followCats.indexOf(catid) >= 0) {
+    const card = this.data.recommendCats[index];
+    if (!card || card._id !== catid) {
       return;
     }
-    if (followCats.length >= maxFollowCats) {
+    const unfollow = !!card.followed;
+    if (!unfollow && followCats.length >= maxFollowCats) {
       wx.showModal({
         title: '关注已满',
         content: `最多关注 ${maxFollowCats} 只猫猫，请到关于页-个人中心管理已关注的猫猫。`,
@@ -387,53 +395,48 @@ Page({
     }
 
     this.jsData.followingFromRecommend = true;
-    wx.showLoading({ title: '关注中...', mask: true });
+    const key = `recommendCats[${index}].followed`;
+    // 先切按钮，失败再切回来，点下去立刻有反馈
+    this.setData({ [key]: !unfollow });
 
     try {
       const res = await api.updateFollowCats({
-        updateCmd: "add",
+        updateCmd: unfollow ? "del" : "add",
         catId: catid,
       });
-      wx.hideLoading();
-
       if (!res) {
-        wx.showToast({ title: '关注失败，稍后再试', icon: 'none' });
-        return;
+        throw new Error('updateFollowCats 返回空');
       }
 
-      // 卡片就地变成「已关注」，不整批重排，避免视觉跳动
       this.setData({
-        [`recommendCats[${index}].followed`]: true,
-        followCats: followCats.concat(catid),
+        followCats: unfollow
+          ? followCats.filter(id => id !== catid)
+          : followCats.concat(catid),
       });
+      wx.showToast({ title: unfollow ? '已取消关注' : '关注成功', icon: 'success' });
 
-      wx.showToast({ title: '关注成功', icon: 'success' });
-
-      // 成就：关注猫猫
-      refreshAchievements();
-
-      // 重新算顶部关注栏（含新猫头像），再拉一次动态
-      await this.loadFollowCatsDetail();
-      this.setData({ feed: [], loadnomore: false }, () => {
-        this.resetFeedData();
-      });
-
-      // 关注数到阈值后，推荐区会自动隐藏
-      if (this.data.followCats.length >= recommendThreshold) {
-        this.setData({ recommendCats: [] });
+      if (!unfollow) {
+        // 成就：关注猫猫
+        refreshAchievements();
       }
+
+      // 顶部头像栏跟着增减
+      await this.loadFollowCatsDetail();
+      // 原本一只没关注时动态流是空的，重拉不会闪；已有动态时不动它
+      if (this.data.recommendCold) {
+        this.setData({ feed: [], loadnomore: false }, () => {
+          this.resetFeedData();
+        });
+      }
+
+      // 关注数到了阈值也先不收起推荐区：卡片留着「已关注」，下次进入或刷新时再隐藏，避免下面的动态整体跳动
     } catch (err) {
-      wx.hideLoading();
       console.error('推荐关注失败:', err);
-      wx.showToast({ title: '关注失败，稍后再试', icon: 'none' });
+      this.setData({ [key]: unfollow });
+      wx.showToast({ title: unfollow ? '取消失败，稍后再试' : '关注失败，稍后再试', icon: 'none' });
     } finally {
       this.jsData.followingFromRecommend = false;
     }
-  },
-
-  // 去猫谱逛逛
-  toGenealogy() {
-    wx.switchTab({ url: '/pages/genealogy/genealogy' });
   },
 
   async _loadData(coll, catId = null) {
@@ -488,7 +491,7 @@ Page({
       p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
 
       // 格式化时间
-      p.datetime = this.formatDateTime(new Date(p.create_date));
+      p.datetime = formatShortDate(p.create_date);
       if (coll === 'comment') p.create_date = serializeCommentPaper(p).create_date;
 
       if (coll == 'photo') {
@@ -510,38 +513,6 @@ Page({
     }
 
     return res;
-  },
-
-  // 格式化时间
-  // 1. 如果是当天：xx小时前；
-  // 2. 如果是一周内：xx天前；
-  // 3. 超过一周：1周前；
-  // 4. 超过两周：xx月xx日；
-  // 5. 超过一年：xxxx年xx月xx日（对于目前来说不需要，先写了）。
-  formatDateTime(date) {
-    const now = new Date();
-    const diff = now - date;
-    const secondsDiff = Math.floor(diff / 1000);
-    const minutesDiff = Math.floor(diff / (1000 * 60));
-    const hoursDiff = Math.floor(diff / (1000 * 60 * 60));
-    const daysDiff = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const weeksDiff = Math.floor(daysDiff / 7);
-    const yearsDiff = now.getFullYear() - date.getFullYear();
-
-    const formatMap = [
-      [() => secondsDiff < 60, '刚刚'],
-      [() => minutesDiff < 60, `${minutesDiff}分钟前`],
-      [() => hoursDiff < 24, `${hoursDiff}小时前`],
-      [() => daysDiff < 7, `${daysDiff}天前`],
-      [() => weeksDiff < 2, '1周前'],
-      [() => yearsDiff < 1, `${date.getMonth() + 1}月${date.getDate()}日`],
-      [() => true, `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`],
-    ];
-    for (const [condition, format] of formatMap) {
-      if (condition()) {
-        return format;
-      }
-    }
   },
 
   // 加载更多的猫猫照片和留言
@@ -615,10 +586,10 @@ Page({
 
     // 排序优化：只在必要时进行排序
     if (waitingList.photo.length > 1) {
-      waitingList.photo.sort((a, b) => b.create_date - a.create_date);
+      waitingList.photo.sort((a, b) => toTime(b.create_date) - toTime(a.create_date));
     }
     if (waitingList.comment.length > 1) {
-      waitingList.comment.sort((a, b) => b.create_date - a.create_date);
+      waitingList.comment.sort((a, b) => toTime(b.create_date) - toTime(a.create_date));
     }
 
     // 创建新的数组以存储要添加的feed项
@@ -1107,7 +1078,7 @@ Page({
         }
         newPhotos.forEach(async p => {
           p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
-          p.datetime = this.formatDateTime(new Date(p.create_date));
+          p.datetime = formatShortDate(p.create_date);
           p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
           p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
           p.dtype = 'photo';

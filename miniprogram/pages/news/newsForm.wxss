@@ -28,84 +28,47 @@
   margin-top: var(--space-md);
 }
 
-/* 关联猫猫（选填） */
+/* 关联猫猫 */
 .news-cat-add {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
   height: 96rpx;
-  border: 2rpx dashed var(--color-border);
+  border: 2rpx dashed var(--color-gray);
   border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
+  background: var(--color-gray-light);
   color: var(--color-text-muted);
-  font-size: 27rpx;
+  font-size: var(--font-size-body);
 }
 
-.news-cat-add-icon {
-  font-size: 30rpx;
-  line-height: 1;
-  color: var(--color-text-muted);
+.iconfont.news-cat-add-icon {
+  font-size: 32rpx;
+  color: inherit;
 }
 
-.news-cat-selected {
+/* 已选的猫：chip 内带 × 取消关联，末尾虚线「添加」再选一只 */
+.news-cat-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-gray-light);
+}
+
+.news-cat-more {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--color-primary-bg);
-  border: 2rpx solid var(--color-primary-light);
-}
-
-.news-cat-avatar {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 50%;
-  background: var(--color-gray-normal);
-  flex-shrink: 0;
-}
-
-.news-cat-avatar-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-inverse);
-  font-size: 34rpx;
-  font-weight: 600;
-  background: var(--color-primary);
-}
-
-.news-cat-meta {
-  flex: 1;
-  min-width: 0;
-}
-
-.news-cat-name {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--color-text-main);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.news-cat-sub {
-  margin-top: var(--space-xxs);
-  font-size: 22rpx;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  height: 72rpx;
+  padding: 0 var(--space-md);
+  border: 2rpx dashed var(--color-gray);
+  border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-}
-
-.news-cat-clear {
-  width: 48rpx;
-  height: 48rpx;
-  line-height: 44rpx;
-  text-align: center;
-  border-radius: 50%;
-  background: var(--color-ltblack-transparent);
-  color: var(--color-text-secondary);
-  font-size: 30rpx;
-  flex-shrink: 0;
+  font-size: var(--font-size-chip);
 }
 
 .news-cat-hover {

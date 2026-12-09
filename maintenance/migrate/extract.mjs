@@ -17,7 +17,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { SKIP, FIELD_FIXES } from './schema.mjs'
+import { SKIP, FIELD_FIXES, DOC_FILTERS } from './schema.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
@@ -115,15 +115,21 @@ for (const f of fs.readdirSync(DUMP).filter((n) => n.endsWith('.bson.gz')).sort(
   const buf = zlib.gunzipSync(fs.readFileSync(path.join(DUMP, f)))
   const lines = []
   const fieldTypes = {}
+  const filter = DOC_FILTERS[name]
+  let dropped = 0
   let off = 0
   while (off < buf.length) {
     const size = buf.readInt32LE(off)
     if (!size || size <= 0) break
     const doc = deserialize(buf.subarray(off, off + size))
+    off += size
+    if (filter && filter.drop(doc)) {
+      dropped++
+      continue
+    }
     applyFixes(doc, name)
     collectTypes(doc, fieldTypes)
     lines.push(JSON.stringify(convert(doc)))
-    off += size
   }
 
   const file = path.join(OUT, `${name}.ndjson`)
@@ -145,7 +151,8 @@ for (const f of fs.readdirSync(DUMP).filter((n) => n.endsWith('.bson.gz')).sort(
   manifest.push({ name, count: lines.length, bytes, indexes })
 
   const skip = SKIP[name] ? '（跳过：' + SKIP[name].why.slice(0, 12) + '…）' : ''
-  console.log(`${name.padEnd(22)} ${String(lines.length).padStart(7)} 条  ${(bytes / 1024).toFixed(0).padStart(6)}K ${skip}`)
+  const drop = dropped ? `（过滤 ${dropped} 条：${filter.why}）` : ''
+  console.log(`${name.padEnd(22)} ${String(lines.length).padStart(7)} 条  ${(bytes / 1024).toFixed(0).padStart(6)}K ${skip}${drop}`)
 }
 
 const total = manifest.reduce((s, m) => s + m.count, 0)

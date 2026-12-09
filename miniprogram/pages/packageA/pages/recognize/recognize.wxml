@@ -73,7 +73,7 @@
       </picker>
     </view>
 
-    <view wx:for="{{catList}}" wx:key="_id" class="cat-card" data-cat-id="{{item._id}}" bindtap="tapCatCard">
+    <view wx:for="{{catList}}" wx:key="_id" class="cat-card press-row" hover-class="press-row-hover" data-cat-id="{{item._id}}" bindtap="tapCatCard">
       <image class="cat-avatar" mode="aspectFill" src="{{item.photo.photo_compressed}}"></image>
       <view class="cat-info">
         <view class='line first'>

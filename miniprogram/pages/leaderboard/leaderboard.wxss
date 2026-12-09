@@ -8,7 +8,7 @@ page {
 
 /* 榜单区高度 = 窗口 - 频道栏 - tabBar；swiper 必须给定高度才能滑动 */
 page {
-  --thread-list-height: 42px;
+  --thread-list-height: 84rpx;
 }
 
 .rank-swiper {

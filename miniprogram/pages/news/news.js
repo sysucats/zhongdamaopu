@@ -1,10 +1,10 @@
 // miniprogram/pages/news/news.js
-import { sleep } from "../../utils/utils";
+import { sleep, formatShortDate } from "../../utils/utils";
 import { text as text_cfg, science_imgs } from "../../config";
 import { checkAuth } from "../../utils/user";
 import { showTab } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
-import { getAvatar, getCatItemMulti } from "../../utils/cat";
+import { getCatBrief, catIdsOf } from "../../utils/cat";
 const share_text = text_cfg.app_name + ' - ' + text_cfg.science.share_tip;
 
 const app = getApp();
@@ -15,6 +15,7 @@ Page({
     newsList: [],
     newsList_show: [],
     updateRequest: false,
+    showClassTag: true,
     auth: false,
     buttons: [{
       id: -1,
@@ -57,6 +58,9 @@ Page({
       }
     }
 
+    for (const item of result) {
+      item.sdate = formatShortDate(item.date);
+    }
     await this.attachCatInfo(result);
 
     this.setData({
@@ -71,6 +75,11 @@ Page({
   onShow: function () {
     // 切换自定义tab
     showTab(this);
+    // 新建或编辑公告后回来，重新拉取列表
+    if (this._newsDirty) {
+      this._newsDirty = false;
+      this.getData();
+    }
   },
 
   /**
@@ -139,54 +148,18 @@ Page({
     });
   },
 
-  // 关联猫猫：批量补全名字 + 随机精选头像
+  // 关联猫猫：批量补全名字和头像；读取失败时 getCatBrief 返回空，公告列表照常显示
   async attachCatInfo(list) {
     if (!Array.isArray(list) || !list.length) {
       return list;
     }
-    const ids = [];
+    const briefs = await getCatBrief([].concat(...list.map(catIdsOf)));
     for (const item of list) {
-      if (item && item.cat_id && ids.indexOf(item.cat_id) < 0) {
-        ids.push(item.cat_id);
+      if (item) {
+        item.cats = catIdsOf(item).map(id => briefs[id]).filter(Boolean);
       }
     }
-    if (!ids.length) {
-      return list;
-    }
-
-    const [cats, avatars] = await Promise.all([
-      getCatItemMulti(ids),
-      getAvatar(ids)
-    ]);
-    const infoMap = {};
-    ids.forEach((id, i) => {
-      const cat = cats ? cats[i] : null;
-      const avatar = avatars ? avatars[i] : null;
-      infoMap[id] = {
-        name: cat ? cat.name : "",
-        avatar: avatar ? (avatar.photo_compressed || avatar.photo_id) : "",
-        initial: cat && cat.name ? String(cat.name).slice(0, 1) : "",
-      };
-    });
-
-    for (const item of list) {
-      const info = item && item.cat_id ? infoMap[item.cat_id] : null;
-      item.catName = info ? info.name : "";
-      item.catAvatar = info ? info.avatar : "";
-      item.catInitial = info ? info.initial : "";
-    }
     return list;
-  },
-
-  // 点击公告卡片上的猫猫头像/名字，进入猫咪主页
-  clickCatAvatar(e) {
-    const cat_id = e.currentTarget.dataset.cat_id;
-    if (!cat_id) {
-      return;
-    }
-    wx.navigateTo({
-      url: `/pages/genealogy/detailCat/detailCat?cat_id=${cat_id}`,
-    });
   },
 
   clickScience() {
@@ -208,6 +181,9 @@ Page({
         button_chosen = this.data.buttons[i].name;
       }
     }
+
+    // 选了具体分类时卡片上不再重复显示分类
+    this.setData({ showClassTag: button_chosen == "全部" });
 
     if (button_chosen == "全部") {
       this.setData({

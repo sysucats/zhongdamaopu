@@ -5,28 +5,26 @@
 </view>
 
 
-<view class="content-page news-page">
+<view class="content-page news-page {{showManager && news != 0 ? 'has-action-bar' : ''}}">
 
     <view class='news-box' wx:if='{{news != 0}}'>
-        <view class='news title'>{{news.title}}</view>
-        <view class="news row-container">
-            <view class='news tag' wx:if="{{news.class}}">{{news.class}}</view>
-            <view class='news user'>{{news.userNicknameLastModify?news.userNicknameLastModify:news.userNickname}} </view>
-            <view class='news time'>{{news.ddate}} </view>
-        </view>
-
-        <!-- 关联猫猫 -->
-        <view wx:if="{{catName}}" class="news-cat-card" bindtap="clickCat" hover-class="news-cat-card-hover">
-            <image wx:if="{{catAvatar}}" class="news-cat-card-avatar" mode="aspectFill" src="{{catAvatar}}"></image>
-            <view wx:else class="news-cat-card-avatar news-cat-card-empty">{{catInitial}}</view>
-            <view class="news-cat-card-main">
-                <view class="news-cat-card-name">{{catName}}</view>
-                <view class="news-cat-card-sub">本篇公告关联的猫猫</view>
+        <view class='news title'><text user-select>{{news.title}}</text></view>
+        <!-- 元信息：多只猫逐只平铺单独一行在上；一只猫放进署名行最前；署名行是「分类 · 发布人 · 时间」 -->
+        <view class="news meta-block">
+            <view class="news row-container" wx:if="{{cats.length > 1}}">
+                <cat-chip wx:for="{{cats}}" wx:key="_id" cat="{{item}}" />
             </view>
-            <text class="news-cat-card-arrow">›</text>
+            <view class="meta-line">
+                <view class="news cat-inline" wx:if="{{cats.length == 1}}"><cat-chip cat="{{cats[0]}}" /></view>
+                <text wx:if="{{news.class}}" class="meta-accent">{{news.class}}</text>
+                <text wx:if="{{news.class}}" class="meta-dot">·</text>
+                <block wx:if="{{news.userNicknameLastModify || news.userNickname}}"><text class="meta-shrink">{{news.userNicknameLastModify || news.userNickname}}</text><text class="meta-dot">·</text></block>
+                <text>{{news.ddate}}</text>
+            </view>
         </view>
 
-        <view class='news content'>{{news.mainContent}}</view>
+        <!-- 正文可长按选择复制 -->
+        <view class='news content'><text user-select>{{news.mainContent}}</text></view>
 
         <!-- 文字结束，单图/多图部分 -->
         <view wx:if='{{photos_path.length == 1}}'>
@@ -40,11 +38,12 @@
             </view>
         </view>
         <view wx:if='{{news.ddateLastModify}}' class='news editTime'>修改于：{{news.ddateLastModify}} </view>
+    </view>
 
-        <view class="card-actions news-management-actions" wx:if="{{showManager}}">
-            <button class="form-button danger" bindtap='removeNews'>删除</button>
-            <button class="form-button primary" bindtap='modifyNews'>修改</button>
-        </view>
+    <!-- 管理员操作固定在底部，长公告不用滑到底才能编辑 -->
+    <view class="fixed-action-bar" wx:if="{{showManager && news != 0}}">
+        <button class="form-button danger with-icon action-delete" bindtap='removeNews'><text class="iconfont icon-clean"></text><text>删除</text></button>
+        <button class="form-button primary with-icon" bindtap='modifyNews'><text class="iconfont icon-edit"></text><text>编辑公告</text></button>
     </view>
     <view class='verify-box' wx:if='{{err}}'>
         <view class='news err'>喵公告消失了？</view>

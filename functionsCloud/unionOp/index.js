@@ -60,7 +60,8 @@ const {
 // v1.33 friendLinkOp 注册补齐中心的新要求：新增 op=captcha（图形验证码取图）/
 //       op=sendcode（带图答案发邮箱验证码），register 改成带 email + code
 // v1.34 friendLinkOp 新增 op=version：关于页读线上最新版本（公开，不写库）
-const FUNCTION_VERSION = 'v1.34'
+// v1.35 medicalOp 删除照片只清理本猫目录下的文件
+const FUNCTION_VERSION = 'v1.35'
 
 const actionMap = {
     curdOp: curdOpHandler,

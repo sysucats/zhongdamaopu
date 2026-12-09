@@ -22,14 +22,14 @@
     </view>
   </search-bar>
 
-  <!-- 排序：与筛选同款圆形按钮，生效时高亮 -->
-  <view class='sort-btn {{sort_show ? "open" : (sort_key != "default" ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='sToggle' aria-role="button" aria-label="排序，当前：{{sort_name}}">
+  <view class='filter-btn {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
     <view class='iconfont icon-switch-horizontal'></view>
-  </view>
-
-  <view class='filter-btn {{filters_show ? "open" : (filters_count ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="{{filters_count ? '筛选，已选 ' + filters_count + ' 项' : '筛选'}}">
-    <view class='iconfont icon-filtering'></view>
     <view class='filter-count' wx:if="{{filters_count}}">{{filters_count}}</view>
+    <!-- 「点此进行筛选」提示挂在按钮里，跟着按钮定位（按钮位置随胶囊和搜索栏收起变化） -->
+    <view class="adopt-filter-tip {{show_filter_tip? '': 'hide'}}" aria-hidden="true">
+      <view class="tri"></view>
+      <view class="content">{{text_cfg.genealogy.filter_tip}}</view>
+    </view>
   </view>
 </view>
 
@@ -39,16 +39,30 @@
   <mask show='{{filters_show}}' bind:close='fCancel'></mask>
 </view>
 <view class='filter-card {{filters_show ? "show" : ""}}' style='{{filterTop ? "--filter-top: " + filterTop + "px;" : ""}}' aria-hidden="{{!filters_show}}">
-  <!-- 分组标签：数字为该组已选项数 -->
+  <!-- 页签：排序 + 各筛选分组。排序页签在选了非默认项时显示小圆点，筛选页签数字为已选项数 -->
   <view class='filter-tabs'>
-    <view class='filter-tab {{filters_sub == index ? "active" : ""}}' wx:for='{{filters}}' wx:key='name' bindtap='fClickMain' data-index='{{index}}' aria-role="tab" aria-selected="{{filters_sub == index}}">
+    <view class='filter-tab {{sort_tab ? "active" : ""}}' bindtap='sClickTab' aria-role="tab" aria-selected="{{sort_tab}}">
+      <text class='filter-tab-label'>排序<text class='filter-tab-dot {{sort_pick != "default" ? "on" : ""}}'></text></text>
+    </view>
+    <view class='filter-tab {{!sort_tab && filters_sub == index ? "active" : ""}}' wx:for='{{filters}}' wx:key='name' bindtap='fClickMain' data-index='{{index}}' aria-role="tab" aria-selected="{{!sort_tab && filters_sub == index}}">
       {{item.name}}<text class='filter-tab-count' wx:if='{{filters_tab_counts[index]}}'>{{filters_tab_counts[index]}}</text>
     </view>
-    <view class='filter-tab-indicator' style='left: calc({{(filters_sub + 0.5) * 100 / filters.length}}% - 14rpx);'></view>
+    <view class='filter-tab-indicator' style='left: calc({{((sort_tab ? 0 : filters_sub + 1) + 0.5) * 100 / (filters.length + 1)}}% - 14rpx);'></view>
   </view>
 
+  <!-- 外层按内容高度做过渡（scroll-view 自身不吃 height 过渡），内层量高度；切页签、展开区域时卡片平滑伸缩 -->
+  <view class='filter-body-wrap' style='{{filterBodyH ? "height: " + filterBodyH + "px;" : ""}}'>
   <scroll-view class='filter-body' scroll-y='1'>
-    <block wx:for='{{filters[filters_sub].category}}' wx:key='name' wx:for-item='cat' wx:for-index='ci'>
+    <view class='filter-body-inner'>
+    <!-- 排序：单选列表，当前项打勾 -->
+    <view class='sort-list' wx:if='{{sort_tab}}' aria-role="radiogroup" aria-label="排序">
+      <view wx:for='{{sorts}}' wx:key='key' class='sort-row {{sort_pick == item.key ? "active" : ""}}' bindtap='sPick' data-key='{{item.key}}' aria-role="radio" aria-checked="{{sort_pick == item.key}}">
+        <view class='iconfont {{item.icon}} sort-row-icon'></view>
+        <text class='sort-row-name'>{{item.name}}</text>
+        <view class='iconfont icon-check sort-row-check'></view>
+      </view>
+    </view>
+    <block wx:if='{{!sort_tab}}' wx:for='{{filters[filters_sub].category}}' wx:key='name' wx:for-item='cat' wx:for-index='ci'>
       <!-- 第一项「全部 X」单独一行；校区把各校区放在同一行，选中后在下方展开区域 -->
       <view class='filter-chip-row' wx:if='{{ci == 0}}'>
         <view class='filter-chip {{cat.all_active ? "active" : ""}}' bindtap='fPick' data-cat='{{0}}' aria-role="button" aria-selected="{{cat.all_active}}">{{cat.name}}</view>
@@ -69,7 +83,9 @@
         </view>
       </view>
     </block>
+    </view>
   </scroll-view>
+  </view>
 
   <view class='filter-actions'>
     <button class='form-button medium reset-button' bindtap='fResetPanel'>重置</button>
@@ -77,27 +93,6 @@
   </view>
 </view>
 
-<!-- 排序：与筛选同一套展开/收起动作，单选，点「完成」才生效；蒙层同样用公共 mask 组件 -->
-<view class='mask-layer'>
-  <mask show='{{sort_show}}' bind:close='sCancel'></mask>
-</view>
-<view class='filter-card sort-card {{sort_show ? "show" : ""}}' style='{{filterTop ? "--filter-top: " + filterTop + "px;" : ""}}' aria-hidden="{{!sort_show}}">
-  <view class='sort-title'>排序方式</view>
-  <view class='sort-list'>
-    <view class='sort-item {{sort_pick == item.key ? "active" : ""}}' wx:for='{{sorts}}' wx:key='name' bindtap='sPick' data-key='{{item.key}}' aria-role="radio" aria-checked="{{sort_pick == item.key}}">
-      <view class='sort-item-text'>
-        <text class='sort-item-name'>{{item.name}}</text>
-        <text class='sort-item-hint'>{{item.hint}}</text>
-      </view>
-      <view class='iconfont icon-check sort-item-check'></view>
-    </view>
-  </view>
-
-  <view class='filter-actions'>
-    <button class='form-button reset-button' bindtap='sReset'>重置</button>
-    <button class='form-button primary' bindtap='sConfirm'>完成</button>
-  </view>
-</view>
 
 <scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
   <!-- 给浮动搜索栏让出位置 -->
@@ -224,11 +219,6 @@
 <view wx:if="{{!filters_empty}}" id="back-to-firstpage" bindtap="clickBackFirstPageBtn">
   <image class="back-btn" src="/pages/public/images/button/back_to_first_page.png"></image>
 </view>
-<!-- 点击漂浮后的提示 -->
-<view class="adopt-filter-tip {{show_filter_tip? '': 'hide'}}">
-  <view class="tri"></view>
-  <view class="content">{{text_cfg.genealogy.filter_tip}}</view>
-</view>
 
 <!-- 公告弹窗 -->
 <view class="news-container">
@@ -236,16 +226,15 @@
       title="{{newsList[0].title || ''}}"
       content="{{newsList[0].mainContent || ''}}"
       newsClass="{{newsList[0].class || ''}}"
-      user="{{newsList[0].userNickname}}"
-      time="{{newsList[0].ddate || ''}}"
+      user="{{newsList[0].userNicknameLastModify || newsList[0].userNickname || ''}}"
+      time="{{newsList[0].sdate || ''}}"
       imagePath="{{ newsImage }}"
-      catName="{{newsList[0].catName || ''}}"
-      catAvatar="{{newsList[0].catAvatar || ''}}"
-      catInitial="{{newsList[0].catInitial || ''}}"
+      cats="{{newsList[0].cats || []}}"
       bind:cancelEvent="_cancelEvent"  
       bind:confirmEvent="_confirmEvent"
       bind:catTap="_catTapEvent">
     </newsModal>
+    <cat-sheet show="{{newsCatSheet}}" cats="{{newsList[0].cats || []}}" bind:close="closeNewsCatSheet" />
 </view>
 
 </view>

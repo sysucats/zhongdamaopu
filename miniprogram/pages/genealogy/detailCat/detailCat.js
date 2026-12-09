@@ -1,4 +1,5 @@
 import config from "../../../config";
+import { formatMedicalRecord, sortMedicalRecords } from "../../../utils/medical";
 import {
   shareTo,
   getCurrentPath,
@@ -34,6 +35,7 @@ import { trackViewCat, refreshAchievements } from "../../../utils/achievement";
 const app = getApp();
 
 import { loadUserBadge, loadBadgeDefMap, loadCatBadge, mergeAndSortBadges, } from "../../../utils/badge";
+import { toTime } from "../../../utils/dateQuery";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
@@ -92,14 +94,6 @@ Page({
     // 医疗记录相关
     showMedicalHistory: false,
     medicalTimeline: [],
-    medicalTypeName: {
-      vaccine: '疫苗',
-      sterilize: '绝育',
-      clinic: '就诊',
-      deworm: '驱虫',
-      injury: '伤病',
-      other: '其他',
-    },
 
   },
 
@@ -224,9 +218,7 @@ Page({
   onShow: function () {
     if (!this.jsData.medicalTabOpened) return;
     this.jsData.medicalTabOpened = false;
-    this.setData({
-      medicalTimeline: [],
-    });
+    // 不先清空列表：新数据回来前继续显示旧的，否则会闪一下「暂无医疗记录」
     app.cloud.db.collection('cat').findOne({ _id: this.jsData.cat_id }).then(({ result: cat }) => {
       if (cat) this.setData({
         'cat.sterilized': cat.sterilized,
@@ -862,7 +854,7 @@ Page({
       await this.checkBadgeDefEmpty();
     }
     let badges = await loadCatBadge(catId);
-    badges.sort((a, b) => b.givenTime - a.givenTime);
+    badges.sort((a, b) => toTime(b.givenTime) - toTime(a.givenTime));
     let mergedBadges = await mergeAndSortBadges(badges, this.jsData.badgeDefMap);
     this.setData({
       catBadges: mergedBadges,
@@ -1004,20 +996,8 @@ Page({
       });
 
       if (result?.result === true && Array.isArray(result.data)) {
-        const medicalTimeline = result.data.map(record => ({
-          ...record,
-          photoCount: Array.isArray(record.photos) ? record.photos.length : 0,
-          record_date_formatted: record.record_date ? formatDate(record.record_date, "yyyy-MM-dd") : '',
-          expire_date_formatted: record.expire_date ? formatDate(record.expire_date, "yyyy-MM-dd") : '',
-          next_vaccine_date_formatted: record.next_vaccine_date ? formatDate(record.next_vaccine_date, "yyyy-MM-dd") : '',
-          is_expired: record.expire_date ? new Date(record.expire_date) < new Date() : false,
-        }));
-        // 按日期降序
-        medicalTimeline.sort((a, b) => {
-          const dateA = a.record_date ? new Date(a.record_date).getTime() : 0;
-          const dateB = b.record_date ? new Date(b.record_date).getTime() : 0;
-          return dateB - dateA;
-        });
+        // 按日期倒序；类型名、日期、到期状态（疫苗过期 / 下次驱虫）统一由 utils/medical 算
+        const medicalTimeline = sortMedicalRecords(result.data).map(formatMedicalRecord);
         this.setData({ medicalTimeline });
       }
     } catch (error) {
@@ -1046,6 +1026,11 @@ Page({
     wx.navigateTo({
       url: '/pages/genealogy/detailCat/medicalDetail/medicalDetail?record_id=' + recordId + '&cat_id=' + this.jsData.cat_id,
     });
+  },
+
+  // 医疗记录详情页里编辑或删除后回调：回到本页时刷新时间线
+  onMedicalRecordsChanged() {
+    this.jsData.medicalTabOpened = true;
   },
 
   // 跳转猫猫管理的医疗选项卡（管理员）
