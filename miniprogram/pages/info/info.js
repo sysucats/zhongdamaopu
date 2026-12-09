@@ -3,6 +3,7 @@ import { isManagerAsync } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
 import { showTab } from "../../utils/page";
 import { getNewBadgeCount } from "../../utils/achievement";
+import { checkUpdate, seenVersion } from "../../utils/version";
 import { signCosUrl, formatCount } from "../../utils/common";
 import { fallbackLogo, appLogo } from "../../utils/assets";
 import api from "../../utils/cloudApi";
@@ -179,6 +180,7 @@ Page({
         icon: "/pages/public/images/info/btn/team.svg",
         label: "开发团队",
         path: "/pages/info/devTeam/devTeam",
+        dot: "numUpdate",
       }, {
         icon: "/pages/public/images/info/btn/reward.svg",
         label: "投喂罐头",
@@ -353,6 +355,9 @@ Page({
       .then(count => this.setData({ "nums.numNewBadges": count }))
       .catch(error => console.warn('读取新成就失败', error));
 
+    // 线上发了新版：「开发团队」入口加红点（进去看过就收了，同一个版本不再点）
+    this.checkAppUpdate();
+
     // 获取普通用户也能看的数据
     // 所有猫猫数量
     const allCatQf = { deleted: { $ne: 1 } };
@@ -419,6 +424,21 @@ Page({
       "nums.numChkAdoptions": numChkAdoptions,
       "showCond.manager": true,
     });
+  },
+
+  /**
+   * 线上版本比本机这版新，就在「开发团队」上点一颗红点。
+   * 用户进去看过（开发团队页会记下这个线上版本）就不再点，
+   * 下一个线上版本发布时重新点起来。判断逻辑见 utils/version.js。
+   */
+  checkAppUpdate() {
+    checkUpdate()
+      .then((res) => {
+        const version = (res.online && res.online.version) || "";
+        const show = res.hasUpdate && version && seenVersion() !== version;
+        this.setData({ "nums.numUpdate": show ? 1 : 0 });
+      })
+      .catch((error) => console.warn('读取线上版本失败', error));
   },
 
   /**

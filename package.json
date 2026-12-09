@@ -8,7 +8,9 @@
     "upload": "node maintenance/scripts/upload.mjs",
     "deploy": "node maintenance/scripts/deploy.mjs",
     "test:cloud": "node maintenance/test-cloud/run.mjs",
-    "login": "node maintenance/scripts/login.mjs"
+    "login": "node maintenance/scripts/login.mjs",
+    "release": "node wb_code/release.mjs",
+    "release:check": "node wb_code/release.mjs --check"
   },
   "devDependencies": {
     "miniprogram-ci": "^2.1.48"

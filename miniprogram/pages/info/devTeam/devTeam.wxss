@@ -6,9 +6,9 @@ page { background: var(--color-gray-light); }
   align-items: center;
   gap: var(--space-sm);
   width: 100%;
-  min-height: 88rpx;
-  min-height: max(88rpx, 44px);
-  margin: var(--space-sm) 0 0;
+  min-height: 76rpx;
+  min-height: max(76rpx, 44px);
+  margin: var(--space-xxs) 0 0;
   padding: 0;
   background: transparent;
   text-align: left;
@@ -28,4 +28,67 @@ page { background: var(--color-gray-light); }
   flex-shrink: 0;
   color: var(--color-primary-text);
   font-size: 32rpx;
+}
+
+/* 上游版本：标签 + 版本号 + 发布时间，右侧一枚状态签 */
+.release {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.release-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  flex: 1;
+  min-width: 0;
+}
+
+/* 「上游版本」是分类标签，「最新 / 上游有新版」是状态签，两者故意长得不一样 */
+.release-label {
+  flex-shrink: 0;
+  padding: 2rpx 10rpx;
+  border-radius: var(--radius-xs);
+  background: var(--color-gray-light);
+  color: var(--color-gray-max);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.release-version {
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.release-date {
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+}
+
+.release-tag {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-gray-light);
+  color: var(--color-gray-max);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.release-tag.is-new {
+  background: var(--color-red-light);
+  color: var(--color-red-deep);
+}
+
+.release-tip {
+  margin-top: var(--space-xs);
+  color: var(--color-red-deep);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
 }

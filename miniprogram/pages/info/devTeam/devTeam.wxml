@@ -6,11 +6,21 @@
 
   <view class="content-card">
     <view class="content-title">开源代码</view>
-    <view class="content-text">小程序代码开源啦！配备部署教程~</view>
+    <view class="content-text">小程序代码开源啦，用AI快速部署！</view>
     <button class="source-row" bindtap="copyOpenSourceLink" aria-label="复制开源链接">
       <text class="iconfont icon-copy source-copy"></text>
-      <text class="source-link content-text">{{github_link}}</text>
+      <text class="source-link content-text">{{open_source_link}}</text>
     </button>
+
+    <view class="release" wx:if="{{online_version}}">
+      <view class="release-main">
+        <text class="release-label">上游版本</text>
+        <text class="release-version">{{online_version}}</text>
+        <text class="release-date">{{online_time}} 发布</text>
+      </view>
+      <text class="release-tag {{need_update ? 'is-new' : ''}}">{{need_update ? '上游有新版' : '最新'}}</text>
+    </view>
+    <view class="release-tip" wx:if="{{need_update}}">当前 {{local_version}} · 需维护者同步上游代码后重新发布</view>
   </view>
 
   <view class="content-card">

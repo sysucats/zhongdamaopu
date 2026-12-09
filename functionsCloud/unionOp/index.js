@@ -59,7 +59,8 @@ const {
 // v1.32 display 增加 displayV=2：「不限制个数」「自动补充」默认开，隐藏整块不再清掉不限制
 // v1.33 friendLinkOp 注册补齐中心的新要求：新增 op=captcha（图形验证码取图）/
 //       op=sendcode（带图答案发邮箱验证码），register 改成带 email + code
-const FUNCTION_VERSION = 'v1.33'
+// v1.34 friendLinkOp 新增 op=version：关于页读线上最新版本（公开，不写库）
+const FUNCTION_VERSION = 'v1.34'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -116,6 +117,9 @@ const PUBLIC_ACTIONS = {
     getTempCOS: true,
     getURL: true,
 }
+
+// friendLinkOp 里不需要登录的 op：都是纯读、不碰用户数据，关于页未登录也要看
+const PUBLIC_FRIENDLINK_OPS = { logos: true, version: true }
 
 // 云函数入口：把 event 组装成 handler 统一使用的 ctx
 // （ctx.args / ctx.cloud / ctx.httpclient / ctx.openid）。
@@ -191,9 +195,11 @@ exports.main = async (event, context) => {
 
     // 需要身份的动作：没有登录态直接拒绝，避免出现「匿名调用以 null 身份写库」这种半吊子状态。
     // dbOp 只读且走白名单，公开页面首屏可能先于登录完成，故放行。
-    // friendLinkOp 的 logos 同理：关于页对未登录用户也展示友链，它只取图片链接、不写库。
-    const isPublicLogos = action === 'friendLinkOp' && String(args.op || '') === 'logos'
-    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !isPublicLogos) {
+    // friendLinkOp 的 logos / version 同理：关于页对未登录用户也展示友链和版本号，
+    // 它们只读中心、不写库。
+    const publicFriendLink = action === 'friendLinkOp' &&
+        PUBLIC_FRIENDLINK_OPS[String(args.op || '')] === true
+    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !publicFriendLink) {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 

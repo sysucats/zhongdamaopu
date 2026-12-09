@@ -17,6 +17,7 @@
 //   captcha  取一张图形验证码（转中心 auth.captcha，PNG data URI 原样回给小程序）
 //   sendcode 发注册验证码（转中心 auth.sendcode，必须带上图形验证码的 id 与答案）
 //   register 注册（带 email + code，中心核销通过才建账号）
+//   version  线上最新版本号与发布时间（关于页的版本提示用，公开）
 //
 // 配置存在 setting._id='hubConfig'
 // （appid / url / privateKey / publicKey / fingerprint / keySource / enabled / disabledBy），
@@ -709,6 +710,22 @@ async function uploadToCenter(ctx) {
     }
 }
 
+/**
+ * 线上最新版本。中心那边 10 分钟才真查一次 GitHub / Gitee，这里不另加缓存。
+ *
+ * 拿不到就返回 ok:false，页面按「不知道」处理——没有版本信息不该挡住任何操作。
+ */
+async function appVersion(ctx) {
+    try {
+        const d = await hubRpc(ctx, 'version', {})
+        const version = text(d && d.version, 20)
+        if (!version) return { ok: false, errMsg: '中心没有返回版本号' }
+        return { ok: true, version, publishedAt: text(d && d.publishedAt, 40) }
+    } catch (e) {
+        return { ok: false, errMsg: e.message, code: e.code }
+    }
+}
+
 async function listFromHub(ctx) {
     const cfg = await loadHubConfig(ctx)
     const url = cfg.url
@@ -906,6 +923,9 @@ module.exports = async (ctx) => {
 
     // 只读刷新图片链接：关于页对普通用户可见，不能要求管理员身份
     if (op === 'logos') return await freshLogos(ctx)
+
+    // 线上版本号：关于页所有用户都要看，同理不需要管理员
+    if (op === 'version') return await appVersion(ctx)
 
     const viewAuth = await requireManager(ctx, LEVEL_VIEW)
     if (!viewAuth.ok) return viewAuth
