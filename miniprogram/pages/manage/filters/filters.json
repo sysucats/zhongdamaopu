@@ -1,5 +1,6 @@
 {
   "usingComponents": {
-    "no-auth": "/components/noAuth/noAuth"
+    "no-auth": "/components/noAuth/noAuth",
+    "map-picker": "/components/mapPicker/mapPicker"
   }
 }

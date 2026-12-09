@@ -1,16 +1,5 @@
 <!-- 禁用页面滚动（地图选点打开时） -->
-<page-meta page-style="{{pageMetaStyle}}"></page-meta>
-
-<!-- 格式化工具 WXS -->
-<wxs module="fmt">
-function fixed6(val) {
-  if (val === undefined || val === null) return '--';
-  return val.toFixed(6);
-}
-module.exports = {
-  fixed6: fixed6
-};
-</wxs>
+<page-meta page-style="{{picker.show ? 'overflow: hidden;' : ''}}"></page-meta>
 
 <block wx:if="{{auth}}">
   <view class="form-page">
@@ -31,7 +20,7 @@ module.exports = {
       </view>
       <form class="filter-add-form" wx:if="{{addingCampus}}" bindsubmit="addCampusConfirm">
         <view class="field-label field-required">校区名称</view>
-        <view class="form-inline"><input class="field-input" name="name" placeholder="请输入校区名称" /><button disabled="{{campusSaving}}" class="form-button primary" form-type="submit">确定</button></view>
+        <view class="form-inline"><input class="field-input" name="name" placeholder="请输入校区名称" /><button disabled="{{campusSaving}}" class="form-button compact" bindtap="cancelAddCampus">取消</button><button disabled="{{campusSaving}}" class="form-button compact primary" form-type="submit">确定</button></view>
       </form>
       <button disabled="{{campusSaving}}" class="form-button filter-add" wx:else bindtap="addCampus" aria-label="新增校区"><text class="iconfont icon-circle-plus"></text></button>
     </view>
@@ -49,50 +38,26 @@ module.exports = {
         </view>
         <form class="filter-add-form" wx:if="{{ctg.adding}}" data-filterssub="{{filters_sub}}" data-cateindex="{{cateindex}}" bindsubmit="addOptionConfirm">
           <view class="field-label field-required">{{ctg.name}}选项名称</view>
-          <view class="form-inline"><input class="field-input" name="name" placeholder="请输入选项名称" /><button disabled="{{campusSaving}}" class="form-button primary" form-type="submit">确定</button></view>
+          <view class="form-inline"><input class="field-input" name="name" placeholder="请输入选项名称" /><button disabled="{{campusSaving}}" class="form-button compact" bindtap="cancelAddOption" data-filterssub="{{filters_sub}}" data-cateindex="{{cateindex}}">取消</button><button disabled="{{campusSaving}}" class="form-button compact primary" form-type="submit">确定</button></view>
         </form>
         <button disabled="{{campusSaving}}" class="form-button filter-add" wx:else bindtap="addOptionInput" data-filterssub="{{filters_sub}}" data-cateindex="{{cateindex}}" aria-label="新增{{ctg.name}}选项"><text class="iconfont icon-circle-plus"></text></button>
       </view>
     </view>
-    <view class="save-bar" wx:if="{{!mapPickerVisible}}"><button disabled="{{campusSaving}}" class="form-button primary save-button" bindtap="uploadFilters">确定上传</button></view>
   </view>
-  <!-- 地图选点浮层 -->
-  <map
-    wx:if="{{mapPickerVisible}}"
-    id="campusMapPicker"
-    class="picker-map"
-    latitude="{{mapPickerInitLat}}"
-    longitude="{{mapPickerInitLng}}"
-    scale="{{mapPickerScale}}"
-    enable-zoom="{{false}}"
-    enable-scroll="{{true}}"
-    bindregionchange="onMapRegionChange"
-    show-location="{{false}}"
-  >
-    <cover-view class="picker-crosshair">
-      <cover-view class="crosshair-v"></cover-view>
-      <cover-view class="crosshair-h"></cover-view>
-    </cover-view>
-    <!-- 缩放按钮 -->
-    <cover-view class="picker-zoom-bar">
-      <cover-view class="zoom-btn" bindtap="zoomMapIn">+</cover-view>
-      <cover-view class="zoom-divider"></cover-view>
-      <cover-view class="zoom-btn" bindtap="zoomMapOut">−</cover-view>
-    </cover-view>
-    <cover-view class="picker-top-bar">
-      <cover-view class="picker-toolbar">
-        <cover-view class="picker-toolbar-button picker-toolbar-left" bindtap="cancelMapPicker" aria-label="取消选点">
-          <cover-view class="picker-close-line"></cover-view>
-          <cover-view class="picker-close-line alternate"></cover-view>
-        </cover-view>
-        <cover-view class="picker-toolbar-title">{{mapPickerCampus}}</cover-view>
-        <cover-view class="picker-toolbar-button picker-toolbar-right" bindtap="confirmMapPicker" aria-label="确定位置"><cover-view class="picker-confirm-mark"></cover-view></cover-view>
-      </cover-view>
-      <cover-view class="picker-coords-display">{{fmt.fixed6(mapPickerLat)}}, {{fmt.fixed6(mapPickerLng)}} | {{mapPickerScale}}级</cover-view>
-    </cover-view>
-    <cover-view class="picker-bottom-bar" wx:if="{{mapPickerHasCenter}}">
-      <cover-view class="picker-btn delete" bindtap="deleteCampusCenter">删除坐标</cover-view>
-    </cover-view>
-  </map>
+  <!-- 地图选点浮层：设校区中心，显示实时坐标和缩放级别 -->
+  <map-picker
+    show="{{picker.show}}"
+    latitude="{{picker.latitude}}"
+    longitude="{{picker.longitude}}"
+    scale="{{picker.scale}}"
+    title="{{picker.campus}}"
+    hint="拖动地图，将准星对准校区中心"
+    confirm-text="保存坐标"
+    show-coords="{{true}}"
+    extra-text="{{picker.hasCenter ? '删除坐标' : ''}}"
+    bind:confirm="onPickerConfirm"
+    bind:cancel="onPickerCancel"
+    bind:extra="deleteCampusCenter"
+  />
 </block>
 <no-auth wx:else tip-text="{{tipText}}"></no-auth>
