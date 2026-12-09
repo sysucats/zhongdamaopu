@@ -97,9 +97,10 @@
 <view class="tab-bar-spacer"></view>
 
 <!-- 友链详情：点卡片任意位置都是打开这张详情卡，跳转只从卡片里的按钮走 -->
-<view class="fd-mask" wx:if="{{friendDetail}}" bindtap="closeFriendDetail" catchtouchmove="noop">
-  <view class="fd-card" catchtap="noop">
-    <image class="fd-logo" mode="aspectFit" src="{{friendDetail.logo}}" catchtap="previewFriendLogo" />
+<popup style="--popup-background: var(--color-surface);" show="{{friendDetailShow}}" footer="{{true}}" bind:close="closeFriendDetail">
+  <popup-header slot="header" title="友情链接" bind:close="closeFriendDetail" />
+  <view class="fd-body" wx:if="{{friendDetail}}">
+    <image class="fd-logo" mode="aspectFit" src="{{friendDetail.logo}}" bindtap="previewFriendLogo" />
     <view class="fd-name">{{friendDetail.name}}</view>
     <view class="fd-desc" wx:if="{{friendDetail.desc}}">{{friendDetail.desc}}</view>
 
@@ -117,12 +118,8 @@
         <text class="fd-val">{{friendDetail.lastReportText}}</text>
       </view>
     </view>
-
-    <view class="fd-actions">
-      <button class="fd-btn" catchtap="closeFriendDetail">关闭</button>
-      <button class="fd-btn fd-btn-primary" catchtap="openFriendApp">打开小程序</button>
-    </view>
   </view>
-</view>
+  <button slot="footer" class="form-button primary" bindtap="openFriendApp">打开小程序</button>
+</popup>
 
 <achievement-unlock id="achievement-unlock" />

@@ -1,6 +1,8 @@
 {
   "usingComponents": {
-    "achievement-unlock": "/components/achievementUnlock/achievementUnlock"
+    "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
+    "popup": "/components/popup/popup",
+    "popup-header": "/components/popupHeader/popupHeader"
   },
   "navigationBarTitleText": "关于",
   "backgroundColor": "#f7f7f7"

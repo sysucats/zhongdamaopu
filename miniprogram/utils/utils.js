@@ -104,6 +104,20 @@ function formatDate(date, fmt) {
   return fmt;
 }
 
+// 相对时间（猫抓板、首页公告弹窗、关注动态、猫谱「新照片」共用）：刚刚 / N 分钟前 / N 小时前 / N 天前（一周内）/ M月d日（今年）/ yyyy年M月d日
+function formatShortDate(date, now = new Date()) {
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+  const diff = now - d;
+  const min = 60 * 1000, hour = 60 * min, day = 24 * hour;
+  if (diff < min) return "刚刚";
+  if (diff < hour) return `${Math.floor(diff / min)} 分钟前`;
+  if (diff < day) return `${Math.floor(diff / hour)} 小时前`;
+  if (diff < 7 * day) return `${Math.floor(diff / day)} 天前`;
+  if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
 /**
  * 检查版本更新
  */
@@ -265,6 +279,7 @@ module.exports = {
   userInfoEq,
   regReplace,
   formatDate,
+  formatShortDate,
   checkUpdateVersion,
   splitFilterLine,
   checkMultiClick,

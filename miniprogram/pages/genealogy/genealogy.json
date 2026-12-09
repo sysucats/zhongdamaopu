@@ -1,6 +1,7 @@
 {
   "usingComponents": {
     "newsModal": "/components/newsModal/newsModal",
+    "cat-sheet": "/components/catSheet/catSheet",
     "search-bar": "/components/searchBar/searchBar",
     "mask": "/components/mask/mask"
   },

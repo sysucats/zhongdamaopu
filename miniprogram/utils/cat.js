@@ -225,11 +225,67 @@ async function getCatItemMulti(cat_ids, options) {
   return cat_ids.map(x => res[x]);
 }
 
+// 公告等处展示一只猫用的精简信息：名字、头像（精选照片）、首字（没有头像时显示）
+function toCatBrief(cat, avatar) {
+  if (!cat || !cat._id) {
+    return null;
+  }
+  const name = cat.name || "";
+  return {
+    _id: cat._id,
+    name,
+    avatar: avatar ? (avatar.photo_compressed || avatar.photo_id || "") : "",
+    initial: name ? String(name).slice(0, 1) : "",
+  };
+}
+
+// 一条公告最多关联几只猫
+const MAX_NEWS_CATS = 9;
+
+// 公告等记录关联的猫：新数据存 cat_ids 数组，老数据只有单个 cat_id。
+// 新版本写库时 cat_id 总等于 cat_ids[0]；两者对不上说明被老版本小程序改过（它只改 cat_id），以 cat_id 为准
+function catIdsOf(item) {
+  if (!item) {
+    return [];
+  }
+  if (Array.isArray(item.cat_ids) && item.cat_ids.length && item.cat_ids[0] === item.cat_id) {
+    return item.cat_ids.filter(Boolean);
+  }
+  return item.cat_id ? [item.cat_id] : [];
+}
+
+// 批量取猫的精简信息，返回 { [cat_id]: brief }，猫已删除的不在结果里。
+// 关联猫只是附加信息，读取失败时返回空对象，调用方照常显示
+async function getCatBrief(ids) {
+  const unique = [...new Set((Array.isArray(ids) ? ids : [ids]).filter(Boolean))];
+  if (!unique.length) {
+    return {};
+  }
+  try {
+    const [cats, avatars] = await Promise.all([getCatItemMulti(unique), getAvatar(unique)]);
+    const map = {};
+    unique.forEach((id, i) => {
+      const brief = toCatBrief(cats && cats[i], avatars && avatars[i]);
+      if (brief) {
+        map[id] = brief;
+      }
+    });
+    return map;
+  } catch (err) {
+    console.warn("[getCatBrief] 读取猫猫信息失败", err);
+    return {};
+  }
+}
+
 export {
   getAvatar,
   getVisitedDate,
   setVisitedDate,
   getCatItem,
   getCatItemMulti,
+  getCatBrief,
+  toCatBrief,
+  catIdsOf,
+  MAX_NEWS_CATS,
   signPhotoUrls
 }

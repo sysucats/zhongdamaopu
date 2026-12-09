@@ -48,20 +48,10 @@ Component({
         type : String ,
         value : ''
       },
-      // 关联猫猫名称
-      catName :{
-        type : String ,
-        value : ''
-      },
-      // 关联猫猫头像（随机精选图）
-      catAvatar :{
-        type : String ,
-        value : ''
-      },
-      // 关联猫猫名称首字（无头像时占位）
-      catInitial :{
-        type : String ,
-        value : ''
+      // 关联猫猫（utils/cat.js 的 getCatBrief 结果数组）
+      cats :{
+        type : Array ,
+        value : []
       },
     },
 

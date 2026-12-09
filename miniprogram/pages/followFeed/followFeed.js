@@ -1,7 +1,8 @@
 import { serializeCommentPaper } from "../../utils/commentPaper";
 import {
   deepcopy,
-  getDateWithDiffHours
+  getDateWithDiffHours,
+  formatShortDate
 } from "../../utils/utils";
 import { gt, toTime } from "../../utils/dateQuery";
 import {
@@ -490,7 +491,7 @@ Page({
       p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
 
       // 格式化时间
-      p.datetime = this.formatDateTime(new Date(p.create_date));
+      p.datetime = formatShortDate(p.create_date);
       if (coll === 'comment') p.create_date = serializeCommentPaper(p).create_date;
 
       if (coll == 'photo') {
@@ -512,38 +513,6 @@ Page({
     }
 
     return res;
-  },
-
-  // 格式化时间
-  // 1. 如果是当天：xx小时前；
-  // 2. 如果是一周内：xx天前；
-  // 3. 超过一周：1周前；
-  // 4. 超过两周：xx月xx日；
-  // 5. 超过一年：xxxx年xx月xx日（对于目前来说不需要，先写了）。
-  formatDateTime(date) {
-    const now = new Date();
-    const diff = now - date;
-    const secondsDiff = Math.floor(diff / 1000);
-    const minutesDiff = Math.floor(diff / (1000 * 60));
-    const hoursDiff = Math.floor(diff / (1000 * 60 * 60));
-    const daysDiff = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const weeksDiff = Math.floor(daysDiff / 7);
-    const yearsDiff = now.getFullYear() - date.getFullYear();
-
-    const formatMap = [
-      [() => secondsDiff < 60, '刚刚'],
-      [() => minutesDiff < 60, `${minutesDiff}分钟前`],
-      [() => hoursDiff < 24, `${hoursDiff}小时前`],
-      [() => daysDiff < 7, `${daysDiff}天前`],
-      [() => weeksDiff < 2, '1周前'],
-      [() => yearsDiff < 1, `${date.getMonth() + 1}月${date.getDate()}日`],
-      [() => true, `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`],
-    ];
-    for (const [condition, format] of formatMap) {
-      if (condition()) {
-        return format;
-      }
-    }
   },
 
   // 加载更多的猫猫照片和留言
@@ -1109,7 +1078,7 @@ Page({
         }
         newPhotos.forEach(async p => {
           p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
-          p.datetime = this.formatDateTime(new Date(p.create_date));
+          p.datetime = formatShortDate(p.create_date);
           p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
           p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
           p.dtype = 'photo';
