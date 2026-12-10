@@ -176,6 +176,22 @@ module.exports = {
     leaderboard: {
       share_tip: "榜单",
     },
+    // 猫乐园小游戏，pages/game/*
+    game: {
+      park_name: "猫乐园",
+      park_sub: "陪校园的猫猫玩一会儿",
+      park_tip: "照片来自社区，如有侵权请联系我们删除",
+      guess_sub: "看照片认校园猫猫",
+      guess_tip: "这是哪只校园猫咪？",
+      puzzle_sub: "把校园猫猫拼回原样",
+      memory_sub: "翻开两张牌，找出同一只校园猫猫",
+      share_cat_default: "校园猫猫",
+      // 各游戏大厅卡片说明
+      desc_guess: "看照片猜猫猫，看看你认识几只校园猫",
+      desc_puzzle: "拖动照片碎片两两交换，把校园猫猫拼回原样",
+      desc_memory: "翻开两张牌，记住位置找出同一只校园猫猫",
+      desc_merge: "滑动合成相同等级的猫猫，挑战更高等级",
+    },
     // 特邀用户，pages/inviteUser/inviteUser
     inviteUser: {
       share_tip: "该分享无法激活特邀哦",

@@ -1,7 +1,7 @@
 // miniprogram/pages/info/info.js
 import { isManagerAsync } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
-import { showTab } from "../../utils/page";
+import { showTab, getGlobalSettings } from "../../utils/page";
 import { getNewBadgeCount } from "../../utils/achievement";
 import { checkUpdate, seenVersion } from "../../utils/version";
 import { signCosUrl, formatCount } from "../../utils/common";
@@ -170,6 +170,11 @@ Page({
         label: "数据看板",
         path: "/pages/info/dashboard/dashboard"
       }, {
+        icon: "/pages/public/images/info/btn/game-park.svg",
+        label: "猫乐园",
+        path: "/pages/game/index/index",
+        show: "game",
+      }, {
         icon: "/pages/public/images/info/btn/badge.svg",
         label: "徽章口袋",
         path: "/pages/packageA/pages/info/badge/badge",
@@ -195,6 +200,7 @@ Page({
     showCond: {
       tools: true,
       manager: false,
+      game: true,
     },
     // 菜单列表
     menuList: [
@@ -332,6 +338,14 @@ Page({
   onShow: async function () {
     // 切换自定义tab
     showTab(this);
+
+    // 猫乐园入口：默认显示，管理员可在「页面配置」里关掉
+    try {
+      const gameSetting = await getGlobalSettings('game', { nocache: true });
+      this.setData({ 'showCond.game': !gameSetting || gameSetting.showEntry !== false });
+    } catch (e) {
+      console.warn('[info] 读取游戏入口设置失败', e);
+    }
     // 友链管理页保存过：重新读友链，跑马灯从头开始
     if (this._friendLinksDirty) {
       this._friendLinksDirty = false;

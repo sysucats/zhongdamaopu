@@ -32,6 +32,7 @@ const getAchievementRankHandler = require('./getAchievementRank.js')
 const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
 const achievementHandler = require('./achievement.js')
 const friendLinkOpHandler = require('./friendLinkOp.js')
+const gameOpHandler = require('./gameOp.js')
 
 // ===== 支付宝云迁移新增 =====
 const authHandler = require('./auth.js')
@@ -61,7 +62,9 @@ const {
 //       op=sendcode（带图答案发邮箱验证码），register 改成带 email + code
 // v1.34 friendLinkOp 新增 op=version：关于页读线上最新版本（公开，不写库）
 // v1.35 medicalOp 删除照片只清理本猫目录下的文件
-const FUNCTION_VERSION = 'v1.35'
+// v1.36 gameOp：小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），按 mode 独立统计，
+//       同分 tie-breaker 为单次榜步数少者优先、总分榜场次少者优先
+const FUNCTION_VERSION = 'v1.36'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -97,6 +100,7 @@ const actionMap = {
     manageAchievementCatalog: manageAchievementCatalogHandler,
     achievement: achievementHandler,
     friendLinkOp: friendLinkOpHandler,
+    gameOp: gameOpHandler,
     // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
     dbOp: dbOpHandler,
 }
@@ -115,6 +119,8 @@ const PUBLIC_ACTIONS = {
     getCatLocations: true,
     getCatTrajectory: true,
     getAchievementRank: true,
+    // 榜单只读公开；gameOp 里的写成绩仍会校验 ctx.openid
+    gameOp: true,
     getTempCOS: true,
     getURL: true,
 }

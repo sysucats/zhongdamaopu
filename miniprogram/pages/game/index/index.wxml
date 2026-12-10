@@ -1,0 +1,37 @@
+<!-- pages/game/index/index.wxml -->
+<view class="park-page">
+  <view class="hero">
+    <image class="hero-icon" src="/pages/public/images/info/btn/game-park.svg"></image>
+    <view class="hero-main">
+      <view class="hero-title">猫乐园</view>
+      <view class="hero-sub">{{gameText.park_sub}}</view>
+    </view>
+  </view>
+
+  <view class="section-title">小游戏</view>
+  <view class="game-list">
+    <view
+      class="game-card"
+      wx:for="{{games}}"
+      wx:key="id"
+      data-path="{{item.path}}"
+      bindtap="openGame"
+      aria-role="button"
+      aria-label="打开{{item.title}}"
+    >
+      <image class="game-icon" src="{{item.icon}}"></image>
+      <view class="game-body">
+        <view class="game-head">
+          <text class="game-title">{{item.title}}</text>
+          <text class="game-tag">{{item.tag}}</text>
+        </view>
+        <view class="game-desc">{{item.desc}}</view>
+        <view class="game-stat" wx:if="{{item.statLabel}}">{{item.statLabel}}：{{item.statValue}}</view>
+      </view>
+      <view class="game-arrow">›</view>
+    </view>
+  </view>
+
+  <view class="coming">更多猫猫小游戏正在路上，敬请期待</view>
+  <view class="tip">{{gameText.park_tip}}</view>
+</view>

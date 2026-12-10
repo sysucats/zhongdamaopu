@@ -236,6 +236,19 @@ module.exports = {
       default: "your_ad_id"
     },
   },
+  game: {
+    tip: "猫乐园小游戏",
+    showEntry: {
+      type: "bool",
+      tip: "显示猫乐园入口（首页浮标 + 关于页卡片）",
+      default: true
+    },
+    roundCount: {
+      type: "number",
+      tip: "每局题目数（3-30）",
+      default: 10
+    },
+  },
   recognize: {
     tip: "识猫页设置",
     showRecognizeBtn: {

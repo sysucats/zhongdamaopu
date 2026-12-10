@@ -1,0 +1,173 @@
+<!-- pages/game/memory/memory.wxml -->
+<view class="memory-page">
+
+  <!-- 开始页：先选难度 -->
+  <view wx:if="{{status === 'ready'}}" class="ready-page">
+    <view class="head">
+      <view class="head-title">记忆翻牌</view>
+      <view class="head-sub">翻开两张牌，找出同一只{{gameText.memory_sub}}</view>
+    </view>
+
+    <view class="ready-cards">
+      <view class="ready-card {{selectedPairs === 6 ? 'active' : ''}}" data-pairs="6" bindtap="onReadyDifficulty">
+        <view class="ready-card-title">轻松 · 6 对</view>
+        <view class="ready-card-desc">12 张牌，适合先熟悉规则</view>
+      </view>
+      <view class="ready-card {{selectedPairs === 8 ? 'active' : ''}}" data-pairs="8" bindtap="onReadyDifficulty">
+        <view class="ready-card-title">进阶 · 8 对</view>
+        <view class="ready-card-desc">16 张牌，需要一点记忆力</view>
+      </view>
+      <view class="ready-card {{selectedPairs === 12 ? 'active' : ''}}" data-pairs="12" bindtap="onReadyDifficulty">
+        <view class="ready-card-title">高手 · 12 对</view>
+        <view class="ready-card-desc">24 张牌，挑战过目不忘</view>
+      </view>
+    </view>
+
+    <view class="ready-best">当前难度最佳：{{best ? best.moves + ' 次翻牌' : '还没玩过'}}</view>
+    <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
+    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁记得最牢 →</view>
+  </view>
+
+  <view wx:elif="{{status === 'loading'}}" class="state-box">
+    <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
+    <view class="state-text">正在挑一组猫猫照片...</view>
+  </view>
+
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view class="state-title">喵，翻牌没打开</view>
+    <view class="state-text">{{errorText}}</view>
+    <button class="primary-btn" bindtap="restart">再试一次</button>
+  </view>
+
+  <block wx:elif="{{status === 'playing'}}">
+    <view class="head">
+      <view class="head-title">记忆翻牌</view>
+      <view class="head-sub">记住位置，配出全部猫猫</view>
+    </view>
+
+    <view class="difficulty">
+      <view class="difficulty-item {{pairs === 6 ? 'active' : ''}}" data-pairs="6" bindtap="onDifficulty">6 对</view>
+      <view class="difficulty-item {{pairs === 8 ? 'active' : ''}}" data-pairs="8" bindtap="onDifficulty">8 对</view>
+      <view class="difficulty-item {{pairs === 12 ? 'active' : ''}}" data-pairs="12" bindtap="onDifficulty">12 对</view>
+    </view>
+
+    <view class="stats">
+      <view class="stat">
+        <text class="stat-num">{{matchedPairs}}/{{pairs}}</text>
+        <text class="stat-label">已配对</text>
+      </view>
+      <view class="stat stat-center">
+        <text class="stat-num">{{moves}}</text>
+        <text class="stat-label">翻牌次数</text>
+      </view>
+      <view class="stat stat-right">
+        <text class="stat-num">{{elapsedText}}</text>
+        <text class="stat-label">用时</text>
+      </view>
+    </view>
+
+    <view class="board" style="width: {{boardWidth}}rpx; gap: {{gap}}rpx;">
+      <view
+        wx:for="{{cards}}"
+        wx:key="uid"
+        class="card {{item.faceUp || item.matched ? 'flipped' : ''}} {{item.matched ? 'matched' : ''}}"
+        style="width: {{cell}}rpx; height: {{cell}}rpx;"
+        data-index="{{index}}"
+        bindtap="flipCard"
+        aria-role="button"
+        aria-label="第{{index + 1}}张牌"
+      >
+        <view class="card-back">?</view>
+        <image wx:if="{{item.faceUp || item.matched}}" class="card-face" src="{{item.url}}" mode="aspectFill"></image>
+      </view>
+    </view>
+
+    <view class="hint">每次翻开两张，同一只猫就配对成功；翻开两次算一次翻牌次数</view>
+    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁记得最牢 →</view>
+
+    <view class="actions">
+      <button class="ghost-btn" bindtap="changeCats">换一组猫猫</button>
+      <button class="ghost-btn" bindtap="restart">重新开始</button>
+    </view>
+  </block>
+
+  <mask show="{{status === 'result'}}">
+    <view class="result-card">
+      <view wx:if="{{result.isNew}}" class="new-best">新纪录！</view>
+      <view class="result-title">全部配对成功</view>
+      <view class="result-cats">这一局记住了：{{result.catNames}}</view>
+      <scroll-view class="result-thumbs" scroll-x>
+        <image
+          wx:for="{{result.cats}}"
+          wx:key="catId"
+          class="result-thumb"
+          src="{{item.url}}"
+          mode="aspectFill"
+          data-catid="{{item.catId}}"
+          bindtap="viewCat"
+        ></image>
+      </scroll-view>
+      <view class="result-thumb-tip">点照片可以看看它的档案</view>
+      <view class="result-stats">
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.moves}}</text>
+          <text class="result-stat-label">翻牌次数</text>
+        </view>
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.secondsText}}</text>
+          <text class="result-stat-label">用时</text>
+        </view>
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.score}}</text>
+          <text class="result-stat-label">本局得分</text>
+        </view>
+      </view>
+      <view class="score-note">得分 = 难度基准 − 多翻的次数 × 5，时间只作参考</view>
+      <button class="primary-btn result-btn" bindtap="restart">再玩一次</button>
+      <view class="link-btn" bindtap="changeCats">换一组猫猫</view>
+      <view class="link-btn" bindtap="openRank">查看成绩榜</view>
+      <view class="link-btn" bindtap="backToPark">回猫乐园</view>
+    </view>
+  </mask>
+
+  <!-- 成绩榜弹层 -->
+  <popup show="{{showRank}}" bind:close="closeRank" position="center" style="--popup-background: var(--color-surface);">
+    <view slot="header" class="rank-head">
+      <text class="rank-title">记忆翻牌成绩榜</text>
+      <text class="rank-close" bindtap="closeRank">关闭</text>
+    </view>
+      <view class="rank-head">
+        <text class="rank-title">记忆翻牌成绩榜</text>
+        <text class="rank-close" bindtap="closeRank">关闭</text>
+      </view>
+      <view class="rank-tabs">
+        <view class="rank-tab {{rankMode === 'memory6' ? 'active' : ''}}" data-mode="memory6" bindtap="onRankMode">6 对</view>
+        <view class="rank-tab {{rankMode === 'memory8' ? 'active' : ''}}" data-mode="memory8" bindtap="onRankMode">8 对</view>
+        <view class="rank-tab {{rankMode === 'memory12' ? 'active' : ''}}" data-mode="memory12" bindtap="onRankMode">12 对</view>
+      </view>
+      <view class="rank-subtabs">
+        <view class="rank-subtab {{rankType === 'best' ? 'active' : ''}}" data-type="best" bindtap="onRankType">单次最高</view>
+        <view class="rank-subtab {{rankType === 'total' ? 'active' : ''}}" data-type="total" bindtap="onRankType">总分榜</view>
+      </view>
+
+      <view wx:if="{{rankLoading}}" class="rank-loading">榜单加载中...</view>
+      <view wx:elif="{{rankList.length === 0}}" class="rank-loading">还没有人上榜，快来拿第一</view>
+      <scroll-view wx:else class="rank-list" scroll-y>
+        <view
+          wx:for="{{rankList}}"
+          wx:key="openid"
+          class="rank-row {{item.isMe ? 'me' : ''}}"
+        >
+          <text class="rank-no {{index < 3 ? 'top' : ''}}">{{index + 1}}</text>
+          <image wx:if="{{item.avatarUrl}}" class="rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="rank-avatar rank-avatar-empty">猫</view>
+          <text class="rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
+          <text wx:if="{{rankType === 'total'}}" class="rank-meta">{{item.plays}} 场</text>
+          <text wx:elif="{{item.rounds}}" class="rank-meta">{{item.rounds}} 次</text>
+          <text class="rank-score">{{item.value}} 分</text>
+        </view>
+      </scroll-view>
+      <view wx:if="{{myRank && !rankLoading}}" class="rank-mine">我的排名：第 {{myRank.rank}} 名 · {{myRank.value}} 分</view>
+  </popup>
+
+</view>

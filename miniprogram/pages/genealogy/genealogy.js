@@ -87,6 +87,8 @@ Page({
     targetScrollTop: 0,
     // 是否管理员（控制展开卡片右上角"管理"按钮显示）
     isManager: false,
+    // 猫乐园小游戏入口（页面配置可关闭）
+    showGame: true,
     // 功能开关：是否可上传照片 / 是否可使用便利贴墙（由 pageSettings 决定）
     canUpload: true,
     canComment: true
@@ -286,6 +288,7 @@ Page({
   },
 
   onShow: function () {
+    this.loadGameEntry();
     showTab(this);
   },
 
@@ -293,6 +296,21 @@ Page({
     const settings = await getGlobalSettings('recognize');
     const showRecognize = settings && settings.showRecognizeBtn === true;
     this.setData({ showRecognize: !!showRecognize });
+  },
+
+  // 猫乐园入口开关：默认显示，管理员关掉后首页浮标与关于页卡片一起隐藏
+  loadGameEntry: async function () {
+    try {
+      const settings = await getGlobalSettings('game', { nocache: true });
+      this.setData({ showGame: !settings || settings.showEntry !== false });
+    } catch (e) {
+      console.warn('[genealogy] 读取猫乐园入口设置失败', e);
+      this.setData({ showGame: true });
+    }
+  },
+
+  clickGamePark: function () {
+    wx.navigateTo({ url: '/pages/game/index/index' });
   },
 
   loadFilters: async function (fcampus) {

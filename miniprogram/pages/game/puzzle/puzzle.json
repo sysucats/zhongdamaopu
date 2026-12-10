@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "猫咪拼图",
+  "backgroundColor": "#f7f7f7",
+  "backgroundTextStyle": "light",
+  "usingComponents": {
+    "popup": "/components/popup/popup",
+    "popupHeader": "/components/popupHeader/popupHeader",
+    "mask": "/components/mask/mask"
+  }
+}

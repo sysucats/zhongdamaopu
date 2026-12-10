@@ -1,0 +1,182 @@
+<!-- pages/game/merge/merge.wxml -->
+<view class="merge-page">
+
+  <view wx:if="{{status === 'loading'}}" class="state-box">正在准备猫猫照片…</view>
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view>{{errorText}}</view>
+    <button class="ghost-btn retry-btn" bindtap="changeCats">重试</button>
+  </view>
+
+  <!-- 开始页：先选目标等级 -->
+  <view wx:if="{{status === 'ready'}}" class="ready-page">
+    <view class="head">
+      <view class="head-title">合成咪</view>
+      <view class="head-sub">滑动合并相同等级的猫猫，冲向目标等级</view>
+    </view>
+
+    <view class="cat-preview">
+      <view class="cat-preview-title">本局猫猫图鉴 · Lv.1 → Lv.10</view>
+      <view class="cat-preview-grid">
+        <view class="cat-preview-item" wx:for="{{catLevels}}" wx:key="level">
+          <image class="cat-preview-img" src="{{item.url}}" mode="aspectFill"></image>
+          <view class="cat-preview-no">{{item.level}}</view>
+        </view>
+      </view>
+      <view class="cat-preview-tip">同编号相遇就合成下一级；想换照片点下面按钮</view>
+      <view class="change-cats" bindtap="changeCats">换一组猫猫 →</view>
+    </view>
+
+    <view class="ready-cards">
+      <view class="ready-card {{selectedTarget === 5 ? 'active' : ''}}" data-target="5" bindtap="onReadyTarget">
+        <view class="ready-card-title">Lv.5 · 轻松</view>
+        <view class="ready-card-desc">合成 Lv.5 猫猫就能过关，先热热身</view>
+      </view>
+      <view class="ready-card {{selectedTarget === 8 ? 'active' : ''}}" data-target="8" bindtap="onReadyTarget">
+        <view class="ready-card-title">Lv.8 · 进阶</view>
+        <view class="ready-card-desc">合成 Lv.8 猫猫，需要一点布局规划</view>
+      </view>
+      <view class="ready-card {{selectedTarget === 10 ? 'active' : ''}}" data-target="10" bindtap="onReadyTarget">
+        <view class="ready-card-title">Lv.10 · 挑战</view>
+        <view class="ready-card-desc">合成 Lv.10 猫猫，高手向长局</view>
+      </view>
+    </view>
+
+    <view class="ready-best">当前目标最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
+    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁合得最高 →</view>
+  </view>
+
+  <block wx:elif="{{status === 'playing'}}">
+    <view class="head">
+      <view class="head-title">合成咪</view>
+      <view class="head-sub">目标：合成 Lv.{{target}} 猫猫</view>
+    </view>
+
+    <view class="difficulty">
+      <view class="difficulty-item {{target === 5 ? 'active' : ''}}" data-target="5" bindtap="onDifficulty">Lv.5</view>
+      <view class="difficulty-item {{target === 8 ? 'active' : ''}}" data-target="8" bindtap="onDifficulty">Lv.8</view>
+      <view class="difficulty-item {{target === 10 ? 'active' : ''}}" data-target="10" bindtap="onDifficulty">Lv.10</view>
+    </view>
+
+    <view class="stats">
+      <view class="stat">
+        <text class="stat-num">{{score}}</text>
+        <text class="stat-label">得分</text>
+      </view>
+      <view class="stat stat-center">
+        <text class="stat-num">{{best ? best.score : 0}}</text>
+        <text class="stat-label">最佳</text>
+      </view>
+      <view class="stat stat-right">
+        <text class="stat-num">{{elapsedText}}</text>
+        <text class="stat-label">用时</text>
+      </view>
+    </view>
+
+    <view
+      class="board"
+      style="width: {{boardWidth}}rpx; height: {{boardWidth}}rpx;"
+      bindtouchstart="onBoardTouchStart"
+      catchtouchmove="noop"
+      bindtouchend="onBoardTouchEnd"
+      bindtouchcancel="onBoardTouchEnd"
+    >
+      <view
+        class="slot"
+        wx:for="{{slots}}"
+        wx:key="id"
+        style="{{item.style}}"
+      ></view>
+      <view
+        class="tile"
+        wx:for="{{tiles}}"
+        wx:key="id"
+        style="{{item.style}}"
+      >
+        <image wx:if="{{item.url}}" class="tile-img" src="{{item.url}}" mode="aspectFill"></image>
+        <text wx:else class="tile-cat">咪</text>
+        <view class="tile-level">{{item.level}}</view>
+      </view>
+    </view>
+
+    <view class="hint">在棋盘上滑动；相同编号的猫猫相遇就会合成下一级</view>
+
+    <view class="actions">
+      <button class="ghost-btn" bindtap="restart">重新开始</button>
+      <button class="ghost-btn" bindtap="backToPark">回猫乐园</button>
+    </view>
+
+    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁合得最高 →</view>
+    <view class="score-note">合成高一级得 2^新等级 分，过关另有目标奖励分</view>
+  </block>
+
+  <mask show="{{status === 'result'}}">
+    <view class="result-card">
+      <view wx:if="{{result.isNew}}" class="new-best">新纪录！</view>
+      <view class="result-title">{{result.won ? '合成成功！' : '棋盘满啦'}}</view>
+      <image class="result-art" src="/pages/public/images/info/btn/merge.svg" mode="aspectFit"></image>
+      <view class="result-desc">
+        {{result.won ? '你成功合成了 Lv.' + result.target + ' 猫猫，太厉害了' : '还差一点，再换个顺序试试？'}}
+      </view>
+      <view class="result-stats">
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.score}}</text>
+          <text class="result-stat-label">本局得分</text>
+        </view>
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.moves}}</text>
+          <text class="result-stat-label">移动次数</text>
+        </view>
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.secondsText}}</text>
+          <text class="result-stat-label">用时</text>
+        </view>
+      </view>
+      <view wx:if="{{result.won}}" class="score-note">含合成 Lv.{{result.target}} 猫猫过关奖励 {{result.bonus}} 分</view>
+      <button class="primary-btn result-btn" bindtap="restart">再来一局</button>
+      <view class="link-btn" bindtap="openRank">查看成绩榜</view>
+      <view class="link-btn" bindtap="backToPark">回猫乐园</view>
+    </view>
+  </mask>
+
+  <!-- 成绩榜弹层 -->
+  <popup show="{{showRank}}" bind:close="closeRank" position="center" style="--popup-background: var(--color-surface);">
+    <view slot="header" class="rank-head">
+      <text class="rank-title">合成咪成绩榜</text>
+      <text class="rank-close" bindtap="closeRank">关闭</text>
+    </view>
+      <view class="rank-head">
+        <text class="rank-title">合成咪成绩榜</text>
+        <text class="rank-close" bindtap="closeRank">关闭</text>
+      </view>
+      <view class="rank-tabs">
+        <view class="rank-tab {{rankMode === 'merge5' ? 'active' : ''}}" data-mode="merge5" bindtap="onRankMode">Lv.5</view>
+        <view class="rank-tab {{rankMode === 'merge8' ? 'active' : ''}}" data-mode="merge8" bindtap="onRankMode">Lv.8</view>
+        <view class="rank-tab {{rankMode === 'merge10' ? 'active' : ''}}" data-mode="merge10" bindtap="onRankMode">Lv.10</view>
+      </view>
+      <view class="rank-subtabs">
+        <view class="rank-subtab {{rankType === 'best' ? 'active' : ''}}" data-type="best" bindtap="onRankType">单次最高</view>
+        <view class="rank-subtab {{rankType === 'total' ? 'active' : ''}}" data-type="total" bindtap="onRankType">总分榜</view>
+      </view>
+
+      <view wx:if="{{rankLoading}}" class="rank-loading">榜单加载中...</view>
+      <view wx:elif="{{rankList.length === 0}}" class="rank-loading">还没有人上榜，快来拿第一</view>
+      <scroll-view wx:else class="rank-list" scroll-y>
+        <view
+          wx:for="{{rankList}}"
+          wx:key="openid"
+          class="rank-row {{item.isMe ? 'me' : ''}}"
+        >
+          <text class="rank-no {{index < 3 ? 'top' : ''}}">{{index + 1}}</text>
+          <image wx:if="{{item.avatarUrl}}" class="rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="rank-avatar rank-avatar-empty">猫</view>
+          <text class="rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
+          <text wx:if="{{rankType === 'total'}}" class="rank-meta">{{item.plays}} 场</text>
+          <text wx:elif="{{item.rounds}}" class="rank-meta">{{item.rounds}} 步</text>
+          <text class="rank-score">{{item.value}} 分</text>
+        </view>
+      </scroll-view>
+      <view wx:if="{{myRank && !rankLoading}}" class="rank-mine">我的排名：第 {{myRank.rank}} 名 · {{myRank.value}} 分</view>
+  </popup>
+
+</view>

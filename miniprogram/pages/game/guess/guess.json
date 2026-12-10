@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "猜猜我是谁",
+  "backgroundColor": "#f7f7f7",
+  "backgroundTextStyle": "light",
+  "usingComponents": {
+    "popup": "/components/popup/popup",
+    "popupHeader": "/components/popupHeader/popupHeader"
+  }
+}

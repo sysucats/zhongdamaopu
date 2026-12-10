@@ -9,6 +9,16 @@
   ],
   "subPackages": [
     {
+      "root": "pages/game",
+      "pages": [
+        "index/index",
+        "guess/guess",
+        "puzzle/puzzle",
+        "memory/memory",
+        "merge/merge"
+      ]
+    },
+    {
       "root": "pages/packageA",
       "pages": [
         "pages/recognize/recognize",

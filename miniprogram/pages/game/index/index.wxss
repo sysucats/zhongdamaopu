@@ -1,0 +1,139 @@
+/* pages/game/index/index.wxss */
+page {
+  background-color: var(--color-bg-page);
+}
+
+.park-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  padding: 36rpx 32rpx;
+  border-radius: 28rpx;
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
+}
+
+.hero-icon {
+  width: 110rpx;
+  height: 110rpx;
+  margin-right: 24rpx;
+  flex-shrink: 0;
+}
+
+.hero-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-title {
+  font-size: 44rpx;
+  font-weight: 500;
+  letter-spacing: 4rpx;
+}
+
+.hero-sub {
+  margin-top: 10rpx;
+  font-size: var(--font-size-caption);
+  opacity: 0.85;
+}
+
+.section-title {
+  margin: 44rpx 8rpx 20rpx;
+  font-size: var(--font-size-section);
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.game-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.game-card {
+  display: flex;
+  align-items: center;
+  padding: 28rpx 24rpx;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  box-shadow: 0 2rpx 12rpx var(--color-ltblack-transparent);
+}
+
+.game-card:active {
+  opacity: 0.85;
+}
+
+.game-icon {
+  width: 88rpx;
+  height: 88rpx;
+  margin-right: 24rpx;
+  flex-shrink: 0;
+}
+
+.game-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.game-head {
+  display: flex;
+  align-items: center;
+}
+
+.game-title {
+  font-size: 32rpx;
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.game-tag {
+  margin-left: 16rpx;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-yellow-light);
+  color: var(--color-yellow-deep);
+  font-size: 20rpx;
+}
+
+.game-desc {
+  margin-top: 10rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+.game-stat {
+  margin-top: 12rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+.game-arrow {
+  margin-left: 12rpx;
+  font-size: 48rpx;
+  line-height: 1;
+  color: var(--color-text-muted);
+}
+
+.coming {
+  margin-top: 40rpx;
+  padding: 28rpx;
+  border-radius: 20rpx;
+  background-color: var(--color-gray-normal);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  text-align: center;
+}
+
+.tip {
+  margin-top: 32rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  text-align: center;
+}

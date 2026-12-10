@@ -38,7 +38,7 @@
 
 <!-- 卡片布局 -->
 <view class="card-container">
-  <view class="card {{item.css}}" wx:for="{{cards}}" wx:key="label" bindtap='clickbtn' data-to='{{item.path}}'>
+  <view class="card {{item.css}}" wx:for="{{cards}}" wx:key="label" wx:if="{{!item.show || showCond[item.show]}}" bindtap='clickbtn' data-to='{{item.path}}'>
     <view wx:if="{{item.icon}}" class="icon-wrap">
       <image class="icon" src="{{item.icon}}"></image>
       <view wx:if="{{item.dot && nums[item.dot]}}" class="icon-dot"></view>
