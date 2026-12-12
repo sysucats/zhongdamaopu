@@ -3,5 +3,8 @@
   "navigationBarTextStyle": "black",
   "navigationBarBackgroundColor": "#ffd101",
   "backgroundColor": "#f5f5f5",
-  "backgroundTextStyle": "dark"
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "popup": "/components/popup/popup"
+  }
 }

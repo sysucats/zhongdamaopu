@@ -41,6 +41,24 @@ function shuffle(arr) {
   return a;
 }
 
+// 从抽到的那批里挑上墙的照片：先洗牌，再把同一只猫的照片错开。
+// 同一只猫的连拍本来就像，单靠随机顺序仍会两三张挨着，观感上像「一张图重复了」；
+// 这里按「和上一张不是同一只猫」优先取，实在只剩同猫的才允许相邻
+function pickWall(pool, size) {
+  const rest = shuffle(pool);
+  const out = [];
+  while (out.length < size && rest.length) {
+    const prev = out[out.length - 1];
+    let pick = 0;
+    if (prev && prev.cat_id) {
+      const i = rest.findIndex((x) => x.cat_id !== prev.cat_id);
+      if (i >= 0) pick = i;
+    }
+    out.push(rest.splice(pick, 1)[0]);
+  }
+  return out;
+}
+
 // 把猫档案压成浮层要展示的几行字；状态胶囊由 wxml 里的 catStatus.wxs 统一产出
 function buildBrief(cat, cat_id) {
   if (!cat) {
@@ -72,7 +90,7 @@ Page({
     total: 0,
     text_cfg: config.text,
     adopt_desc: config.cat_status_adopt,
-    viewer: { show: false, url: '', brief: null },
+    viewer: { show: false, url: '', brief: null, credit: '', id: '', likes: 0, liked: false },
   },
   onLoad: function () {
     this.load();
@@ -156,6 +174,8 @@ Page({
         cat_id: p.cat_id || '',
         // 点赞数直接读记录上的计数字段，打开大图不必再查一次
         likes: Number(p.like_count) || 0,
+        // 卡片上署名用；两个字段都可能为空，没有就不显示这一行
+        credit: p.photographer || (p.userInfo && p.userInfo.nickName) || '',
       });
     }
 
@@ -166,10 +186,10 @@ Page({
     }
 
     // 顺序即 pool 的下标，行内只带下标，点开时按下标回取大图。
-    // 抽到的 100 张里只留 64 张上墙，剩下的留给「换一批」
+    // 抽到的那批里只挑一屏的量上墙，剩下的留给「换一批」；挑的时候把同一只猫错开
     const all = shuffle(pool);
     this.jsData.all = all;
-    this.jsData.pool = all.slice(0, WALL_SIZE);
+    this.jsData.pool = pickWall(all, WALL_SIZE);
     this.jsData.briefMap = briefMap;
     this.buildRows(this.jsData.pool);
     this.setData({ loading: false, total });
@@ -211,14 +231,14 @@ Page({
     this.setData({ rows });
   },
 
-  // 换一批：从抽到的那批里重新抽 64 张铺墙，每次看到的墙都不一样
+  // 换一批：从抽到的那批里重新挑一屏，每次看到的墙都不一样
   reshuffle: function () {
     const all = this.jsData.all || [];
     if (all.length < 2) {
       wx.showToast({ title: '照片还不够，等等再来', icon: 'none' });
       return;
     }
-    this.jsData.pool = shuffle(all).slice(0, WALL_SIZE);
+    this.jsData.pool = pickWall(all, WALL_SIZE);
     this.buildRows(this.jsData.pool);
   },
 
@@ -231,6 +251,7 @@ Page({
         show: true,
         url: item.full,
         brief,
+        credit: item.credit ? config.text.genealogy.photo_by_tip + item.credit : '',
         id: item.id,
         likes: item.likes || 0,
         liked: !!item.liked,
@@ -280,7 +301,7 @@ Page({
   },
 
   closeViewer: function () {
-    this.setData({ viewer: { show: false, url: '', brief: null, id: '', likes: 0, liked: false } });
+    this.setData({ viewer: { show: false, url: '', brief: null, credit: '', id: '', likes: 0, liked: false } });
   },
 
   toCatDetail: function () {
@@ -289,6 +310,4 @@ Page({
     this.closeViewer();
     wx.navigateTo({ url: '/pages/genealogy/detailCat/detailCat?cat_id=' + cat_id });
   },
-
-  noop: function () { },
 });

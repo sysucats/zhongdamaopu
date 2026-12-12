@@ -353,167 +353,213 @@ page {
 }
 
 /* =========================================================
-   大图浮层：图下带「进入猫咪详情」入口（浅色）
+   点开一张：卡片弹层。排布沿用首页卡片 —— 照片铺到卡片上沿，
+   名字与状态压在照片底部渐隐层上，图下一行星级 + 张数，底栏管点赞与详情
    ========================================================= */
-.viewer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 100;
+/* 照片横向铺满弹窗（抵消弹层的左右留白），只有上沿跟着弹窗一起圆 */
+.pc-photo {
+  position: relative;
+  height: 560rpx;
+  margin: 0 calc(-1 * var(--space-lg));
+  overflow: hidden;
+  border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+  background-color: var(--color-gray-light);
+}
+.pc-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 关闭：与首页照片上的磨砂胶囊同款，压在右上角 */
+.pc-close {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  background: var(--color-white-dark);
-  animation: viewerIn 0.18s ease-out both;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  border: 1rpx solid var(--glass-dark-border);
+  background-color: var(--glass-dark-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-text-inverse);
 }
-@keyframes viewerIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.pc-close .iconfont {
+  font-size: 26rpx;
+  line-height: 1;
 }
-.viewer-mask {
+
+.pc-overlay {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
   bottom: 0;
-}
-.viewer-img {
-  position: relative;
-  width: 750rpx;
-  height: 62vh;
-}
-.viewer-bar {
-  position: relative;
-  padding: 34rpx 40rpx calc(48rpx + env(safe-area-inset-bottom));
+  z-index: 1;
   display: flex;
   flex-direction: column;
+  gap: 12rpx;
+  padding: 92rpx 28rpx 20rpx;
+  background: var(--grad-photo-overlay);
+  color: var(--color-text-inverse);
+}
+
+.pc-head {
+  display: flex;
   align-items: center;
+  min-width: 0;
 }
-.viewer-cat {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 30rpx 34rpx 26rpx;
-  box-sizing: border-box;
-  border-radius: 26rpx;
-  background: var(--color-surface);
-  border: 1rpx solid var(--color-border);
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.06);
-}
-.viewer-hover {
-  opacity: 0.68;
-}
-.viewer-top {
-  display: flex;
-  align-items: baseline;
-}
-.viewer-cat-name {
-  color: var(--color-text-main);
-  font-size: 38rpx;
+.pc-name {
+  max-width: 380rpx;
+  overflow: hidden;
+  font-size: 40rpx;
   font-weight: 700;
-  letter-spacing: 1rpx;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.viewer-score {
-  margin-left: 20rpx;
-  color: var(--color-primary-dark);
-  font-size: 30rpx;
-  font-weight: 800;
+.pc-gender {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: 10rpx;
 }
-.viewer-score-k {
-  margin-left: 8rpx;
-  color: var(--color-text-muted);
+
+.pc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}
+.pc-chips .cat-status-rows {
+  display: flex;
+}
+/* 花色、位置：白色半透明胶囊，尺寸同状态标签 */
+.pc-chip {
+  background-color: var(--glass-light-bg);
+  -webkit-backdrop-filter: blur(12rpx);
+  backdrop-filter: blur(12rpx);
+  color: inherit;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+.pc-chip .iconfont {
+  margin-right: 6rpx;
+  font-size: 22rpx;
+  line-height: 1;
+}
+.pc-credit {
+  color: var(--color-text-inverse-secondary);
   font-size: 20rpx;
-  letter-spacing: 1rpx;
 }
-.viewer-meta {
-  margin-top: 12rpx;
-  display: flex;
-  flex-wrap: wrap;
+
+/* 图下：左星级右张数，和首页卡片底栏同一种信息密度 */
+.pc-info {
+  padding: 24rpx 0 8rpx;
 }
-.viewer-meta text {
-  margin-right: 26rpx;
-  color: var(--color-text-secondary);
-  font-size: 23rpx;
-  letter-spacing: 0.5rpx;
-}
-/* 状态胶囊复用全站的 .tag / .status-*，这里只管间距 */
-.viewer-tags {
-  margin-top: 18rpx;
-  display: flex;
-  flex-wrap: wrap;
-}
-.viewer-tags .tag {
-  margin: 0 12rpx 10rpx 0;
-}
-.viewer-tag-num {
-  background: var(--color-gray-light);
-  color: var(--color-text-muted);
-}
-.viewer-go {
-  margin-top: 20rpx;
-  padding-top: 20rpx;
+.pc-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1rpx solid var(--color-border);
+  gap: var(--space-sm);
 }
-.viewer-go-t {
-  color: var(--color-text-main);
-  font-size: 24rpx;
-  letter-spacing: 2rpx;
+.pc-stars {
+  display: flex;
+  align-items: center;
 }
-.viewer-go-a {
-  color: var(--color-text-secondary);
-  font-size: 34rpx;
-  line-height: 1;
+.pc-star {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 6rpx;
 }
-.viewer-note {
+.pc-star.gray {
+  filter: grayscale(100%);
+  opacity: 0.3;
+}
+.pc-star image {
+  width: 100%;
+  height: 100%;
+}
+.pc-score {
+  margin-left: 8rpx;
+  color: var(--color-primary-dark);
+  font-size: 26rpx;
+  font-weight: 800;
+}
+.pc-count {
   color: var(--color-text-muted);
   font-size: 22rpx;
   letter-spacing: 1rpx;
 }
-/* 点赞与关闭并排：点赞跟着照片走，关闭管整个浮层 */
-.viewer-actions {
-  margin-top: 26rpx;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.pc-note {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
 }
-.viewer-like {
+
+/* 底栏：点赞在左，进猫咪主页在右 */
+.pc-actions {
   display: flex;
   align-items: center;
-  padding: 12rpx 28rpx;
+  gap: var(--space-sm);
+}
+.pc-hover {
+  opacity: 0.7;
+}
+.pc-like {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 128rpx;
+  height: 76rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
   border-radius: 999rpx;
   border: 1rpx solid var(--color-gray);
-  background: var(--color-surface);
   color: var(--color-text-secondary);
   transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
-/* 赞过：淡黄底、黄描边，心也跟着实心 */
-.viewer-like.on {
+/* 赞过：淡黄底、黄描边，心也换成实心 */
+.pc-like.on {
   color: var(--color-primary-text);
   background: var(--color-primary-light);
   border-color: var(--color-primary);
 }
-.viewer-like .iconfont {
-  font-size: 34rpx;
+.pc-like .iconfont {
+  font-size: 32rpx;
   line-height: 1;
+  margin: 0;
 }
-.viewer-like-num {
+.pc-like-num {
   margin-left: 12rpx;
   font-size: 26rpx;
   font-weight: 700;
-  letter-spacing: 0.5rpx;
+  font-variant-numeric: tabular-nums;
 }
-.viewer-close {
-  padding: 16rpx 60rpx;
+.pc-go {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
   border-radius: 999rpx;
-  color: var(--color-text-secondary);
-  font-size: 24rpx;
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+  font-size: 27rpx;
+  font-weight: 600;
   letter-spacing: 2rpx;
-  border: 1rpx solid var(--color-gray);
+}
+.pc-go.ghost {
+  flex: 0 0 auto;
+  min-width: 128rpx;
+  padding: 0 40rpx;
   background: var(--color-surface);
+  border: 1rpx solid var(--color-gray);
+  color: var(--color-text-secondary);
+  font-weight: 400;
 }
