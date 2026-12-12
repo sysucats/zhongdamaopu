@@ -1,0 +1,185 @@
+<!-- pages/game/puzzle/puzzle.wxml -->
+<view class="puzzle-page">
+
+  <!-- 开始页：先选难度 -->
+  <view wx:if="{{status === 'ready'}}" class="ready-page">
+    <view class="head">
+      <view class="head-title">猫咪拼图</view>
+      <view class="head-sub">挑个难度，把{{gameText.puzzle_sub}}拼回原样</view>
+    </view>
+
+    <view class="ready-cards">
+      <view class="ready-card {{selectedN === 3 ? 'active' : ''}}" data-n="3" bindtap="onReadyDifficulty">
+        <view class="ready-card-title">3×3</view>
+        <view class="ready-card-desc">轻松入门 · 9 块碎片</view>
+      </view>
+      <view class="ready-card {{selectedN === 4 ? 'active' : ''}}" data-n="4" bindtap="onReadyDifficulty">
+        <view class="ready-card-title">4×4</view>
+        <view class="ready-card-desc">有点挑战 · 16 块碎片</view>
+      </view>
+      <view class="ready-card {{selectedN === 5 ? 'active' : ''}}" data-n="5" bindtap="onReadyDifficulty">
+        <view class="ready-card-title">5×5</view>
+        <view class="ready-card-desc">高手难度 · 25 块碎片</view>
+      </view>
+    </view>
+
+    <view class="ready-best">当前难度最佳：{{best ? best.moves + ' 步' : '还没玩过'}}</view>
+    <button class="primary-btn ready-start" bindtap="startFromReady">开始拼图</button>
+    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁拼得最快 →</view>
+  </view>
+
+  <view wx:elif="{{status === 'loading'}}" class="state-box">
+    <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
+    <view class="state-text">正在挑一张猫猫照片...</view>
+  </view>
+
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view class="state-title">喵，拼图没打开</view>
+    <view class="state-text">{{errorText}}</view>
+    <button class="primary-btn" bindtap="restart">再试一次</button>
+  </view>
+
+  <block wx:elif="{{status === 'playing'}}">
+    <view class="head">
+      <view class="head-title">猫咪拼图</view>
+      <view class="head-sub">把{{gameText.puzzle_sub}}拼回原样</view>
+    </view>
+
+    <view class="difficulty">
+      <view class="difficulty-item {{n === 3 ? 'active' : ''}}" data-n="3" bindtap="onDifficulty">3×3</view>
+      <view class="difficulty-item {{n === 4 ? 'active' : ''}}" data-n="4" bindtap="onDifficulty">4×4</view>
+      <view class="difficulty-item {{n === 5 ? 'active' : ''}}" data-n="5" bindtap="onDifficulty">5×5</view>
+    </view>
+
+    <view class="stats">
+      <view class="stat">
+        <text class="stat-num">{{moves}}</text>
+        <text class="stat-label">步数</text>
+      </view>
+      <view class="stat stat-center">
+        <text class="stat-num">{{elapsedText}}</text>
+        <text class="stat-label">用时</text>
+      </view>
+      <view class="stat stat-right">
+        <text class="stat-num">{{best ? best.moves + '步' : '暂无'}}</text>
+        <text class="stat-label">最佳</text>
+      </view>
+    </view>
+
+    <view
+      id="puzzle-board"
+      class="board"
+      style="width: {{boardSize}}rpx; height: {{boardSize}}rpx;"
+      bindtouchstart="onBoardTouchStart"
+      catchtouchmove="onBoardTouchMove"
+      bindtouchend="onBoardTouchEnd"
+      bindtouchcancel="onBoardTouchEnd"
+    >
+      <view
+        wx:for="{{tiles}}"
+        wx:key="pos"
+        class="tile {{item.selected ? 'selected' : ''}} {{item.hovered ? 'hovered' : ''}}"
+        style="{{item.style}}"
+        data-index="{{index}}"
+        aria-role="button"
+        aria-label="第{{index + 1}}块"
+      ></view>
+    </view>
+
+    <view
+      wx:if="{{dragGhost}}"
+      class="drag-ghost"
+      style="left: {{dragGhost.left}}px; top: {{dragGhost.top}}px; width: {{dragGhost.size}}px; height: {{dragGhost.size}}px; {{dragGhost.bg}}"
+    ></view>
+
+    <view class="hint">按住一块拖到另一块上交换，也可以点两块互换</view>
+
+    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁拼得最快 →</view>
+
+    <view class="actions">
+      <button class="ghost-btn" bindtap="toggleBigPreview">再看一眼</button>
+      <button class="ghost-btn" bindtap="changePhoto">换一张</button>
+      <button class="ghost-btn" bindtap="restart">重新开始</button>
+    </view>
+
+    <view class="unsuitable" bindtap="markUnsuitable">这张照片不适合拼图？点这里换掉，以后不再出现</view>
+
+    <image wx:if="{{photoUrl}}" class="photo-probe" src="{{photoUrl}}" binderror="onPhotoError"></image>
+
+    <!-- 再看一眼：全屏大图，点一下收起 -->
+    <mask show="{{showBigPreview}}" bind:close="closeBigPreview">
+      <image class="big-preview-img" src="{{photoUrl}}" mode="aspectFit" catchtap="closeBigPreview"></image>
+      <view class="big-preview-tip">{{catName}} · 记住它长什么样 · 点一下收起</view>
+    </mask>
+  </block>
+
+  <mask show="{{status === 'result'}}">
+    <view class="result-card">
+      <view wx:if="{{result.isNew}}" class="new-best">新纪录！</view>
+      <view class="result-title">拼好啦</view>
+      <image class="result-photo" src="{{photoUrl}}" mode="aspectFill"></image>
+      <view class="result-cat">这是「{{result.catName}}」</view>
+      <view class="result-cat-link" bindtap="viewCat">去看看 TA 的档案 →</view>
+      <view class="result-stats">
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.moves}}</text>
+          <text class="result-stat-label">步数</text>
+        </view>
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.secondsText}}</text>
+          <text class="result-stat-label">用时</text>
+        </view>
+        <view class="result-stat">
+          <text class="result-stat-num">{{result.score}}</text>
+          <text class="result-stat-label">本局得分</text>
+        </view>
+      </view>
+      <view class="score-note">得分 = 难度基准 − 超出最少步数的惩罚</view>
+      <button class="primary-btn result-btn" bindtap="restart">再拼一次</button>
+      <view class="link-btn" bindtap="openRank">查看成绩榜</view>
+      <view class="link-btn" bindtap="backToPark">回猫乐园</view>
+      <view class="link-btn" bindtap="changePhoto">这张不合适？换一张照片</view>
+    </view>
+  </mask>
+
+  <!-- 成绩榜弹层 -->
+  <popup show="{{showRank}}" bind:close="closeRank" position="center" style="--popup-background: var(--color-surface);">
+    <view slot="header" class="rank-head">
+      <text class="rank-title">拼图成绩榜</text>
+      <text class="rank-close" bindtap="closeRank">关闭</text>
+    </view>
+      <view class="rank-head">
+        <text class="rank-title">猫咪拼图成绩榜</text>
+        <text class="rank-close" bindtap="closeRank">关闭</text>
+      </view>
+      <view class="rank-tabs">
+        <view class="rank-tab {{rankMode === 'puzzle3' ? 'active' : ''}}" data-mode="puzzle3" bindtap="onRankMode">3×3</view>
+        <view class="rank-tab {{rankMode === 'puzzle4' ? 'active' : ''}}" data-mode="puzzle4" bindtap="onRankMode">4×4</view>
+        <view class="rank-tab {{rankMode === 'puzzle5' ? 'active' : ''}}" data-mode="puzzle5" bindtap="onRankMode">5×5</view>
+      </view>
+      <view class="rank-subtabs">
+        <view class="rank-subtab {{rankType === 'best' ? 'active' : ''}}" data-type="best" bindtap="onRankType">单次最高</view>
+        <view class="rank-subtab {{rankType === 'total' ? 'active' : ''}}" data-type="total" bindtap="onRankType">总分榜</view>
+      </view>
+
+      <view wx:if="{{rankLoading}}" class="rank-loading">榜单加载中...</view>
+      <view wx:elif="{{rankList.length === 0}}" class="rank-loading">还没有人上榜，快来拿第一</view>
+      <scroll-view wx:else class="rank-list" scroll-y>
+        <view
+          wx:for="{{rankList}}"
+          wx:key="openid"
+          class="rank-row {{item.isMe ? 'me' : ''}}"
+        >
+          <text class="rank-no {{index < 3 ? 'top' : ''}}">{{index + 1}}</text>
+          <image wx:if="{{item.avatarUrl}}" class="rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="rank-avatar rank-avatar-empty">猫</view>
+          <text class="rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
+          <text wx:if="{{rankType === 'total'}}" class="rank-meta">{{item.plays}} 场</text>
+          <text wx:elif="{{item.rounds}}" class="rank-meta">{{item.rounds}} 步</text>
+          <text class="rank-score">{{item.value}} 分</text>
+        </view>
+      </scroll-view>
+      <view wx:if="{{myRank && !rankLoading}}" class="rank-mine">我的排名：第 {{myRank.rank}} 名 · {{myRank.value}} 分</view>
+  </popup>
+
+</view>

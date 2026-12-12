@@ -228,6 +228,11 @@
   <image class="logo shake" src="/pages/public/images/button/find_adopt.png"></image>
   <view class="count">{{adopt_count}}{{text_cfg.genealogy.adopt_btn}}</view>
 </view>
+<!-- 猫乐园：小游戏大厅 -->
+<view wx:if="{{showGame}}" id="game-park" bindtap="clickGamePark" aria-role="button" aria-label="猫乐园">
+  <text>猫乐园</text>
+</view>
+
 <!-- 返回首页 -->
 <view wx:if="{{!filters_empty}}" id="back-to-firstpage" bindtap="clickBackFirstPageBtn">
   <image class="back-btn" src="/pages/public/images/button/back_to_first_page.png"></image>

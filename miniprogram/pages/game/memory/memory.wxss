@@ -1,0 +1,496 @@
+/* pages/game/memory/memory.wxss */
+page {
+  background-color: var(--color-bg-page);
+}
+
+.memory-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+}
+
+.state-loading {
+  width: 72rpx;
+  height: 72rpx;
+}
+
+.state-title {
+  margin-top: 24rpx;
+  font-size: 34rpx;
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.state-text {
+  margin: 16rpx 0 40rpx;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.head {
+  text-align: center;
+  margin-bottom: 24rpx;
+}
+
+.head-title {
+  font-size: 40rpx;
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.head-sub {
+  margin-top: 8rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+.difficulty {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-bottom: 24rpx;
+}
+
+.difficulty-item {
+  min-width: 120rpx;
+  padding: 12rpx 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-chip);
+  text-align: center;
+}
+
+.difficulty-item.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8rpx 24rpx;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 160rpx;
+}
+
+.stat-center {
+  align-items: center;
+}
+
+.stat-right {
+  align-items: flex-end;
+}
+
+.stat-num {
+  font-size: 34rpx;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-primary-ink);
+}
+
+.stat-label {
+  margin-top: 4rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.card {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: 18rpx;
+  overflow: hidden;
+  background-color: var(--color-primary);
+  border: 4rpx solid var(--color-surface);
+  box-shadow: 0 2rpx 8rpx var(--color-ltblack-transparent);
+}
+
+.card-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 60rpx;
+  font-weight: 500;
+  color: var(--color-primary-text);
+  transition: opacity 0.15s ease-out;
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.15s ease-in;
+}
+
+.card.flipped .card-back {
+  opacity: 0;
+}
+
+.card.flipped .card-face {
+  opacity: 1;
+}
+
+.card.matched {
+  border-color: var(--color-primary-ink);
+}
+
+.hint {
+  margin: 24rpx 0 8rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: 12rpx;
+}
+
+.ghost-btn {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-main);
+  font-size: var(--font-size-body);
+}
+
+.ghost-btn::after {
+  border: none;
+}
+
+.primary-btn {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: var(--font-size-section);
+  font-weight: 500;
+  border: none;
+}
+
+.primary-btn::after {
+  border: none;
+}
+
+.rank-entry {
+  display: block;
+  margin: 8rpx 0 20rpx;
+  text-align: center;
+  font-size: var(--font-size-caption);
+  color: var(--color-primary-ink);
+  text-decoration: underline;
+}
+
+/* 开始页 */
+.ready-page {
+  padding-top: 80rpx;
+}
+
+.ready-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 40rpx 0 28rpx;
+}
+
+.ready-card {
+  padding: 28rpx 32rpx;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+}
+
+.ready-card.active {
+  border-color: var(--color-primary);
+  background-color: var(--color-yellow-light);
+}
+
+.ready-card-title {
+  font-size: 34rpx;
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.ready-card-desc {
+  margin-top: 8rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+.ready-best {
+  margin-bottom: 32rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.ready-start {
+  margin-bottom: 12rpx;
+}
+
+/* 结算 */
+
+.result-card {
+  position: relative;
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 56rpx 32rpx 32rpx;
+  border-radius: 28rpx;
+  background-color: var(--color-surface);
+  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
+  text-align: center;
+}
+
+.new-best {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  padding: 6rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-yellow-light);
+  color: var(--color-yellow-deep);
+  font-size: var(--font-size-tag);
+}
+
+.result-title {
+  font-size: var(--font-size-page);
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.result-cats {
+  margin-top: 16rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+.result-thumbs {
+  display: flex;
+  width: 100%;
+  margin: 20rpx 0 4rpx;
+  white-space: nowrap;
+}
+
+.result-thumb {
+  display: inline-block;
+  width: 100rpx;
+  height: 100rpx;
+  margin-right: 12rpx;
+  border-radius: var(--radius-lg);
+}
+
+.result-thumb-tip {
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+.result-stats {
+  display: flex;
+  margin: 32rpx 0;
+}
+
+.result-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.result-stat-num {
+  font-size: 34rpx;
+  font-weight: 500;
+  color: var(--color-primary-ink);
+}
+
+.result-stat-label {
+  margin-top: 6rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+.score-note {
+  margin: -12rpx 0 24rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.result-btn {
+  margin-bottom: 12rpx;
+}
+
+.link-btn {
+  padding: 14rpx;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}
+
+/* 成绩榜弹层 */
+
+
+
+.rank-title {
+  font-size: 32rpx;
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.rank-close {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+.rank-tabs,
+.rank-subtabs {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 24rpx;
+}
+
+.rank-subtabs {
+  margin-top: 12rpx;
+}
+
+.rank-tab,
+.rank-subtab {
+  flex: 1;
+  padding: 12rpx 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-page);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  text-align: center;
+}
+
+.rank-tab.active,
+.rank-subtab.active {
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.rank-loading {
+  padding: 64rpx 0;
+  text-align: center;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+}
+
+.rank-list {
+  max-height: 52vh;
+  margin-top: 24rpx;
+}
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 8rpx;
+  border-bottom: 2rpx solid var(--color-border);
+}
+
+.rank-row.me {
+  background-color: var(--color-yellow-light);
+  border-radius: var(--radius-md);
+}
+
+.rank-no {
+  width: 56rpx;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+}
+
+.rank-no.top {
+  color: var(--color-yellow-deep);
+  font-weight: 500;
+}
+
+.rank-avatar {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.rank-avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-gray-normal);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.rank-name {
+  flex: 1;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-main);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rank-score {
+  font-size: var(--font-size-chip);
+  color: var(--color-primary-ink);
+  font-weight: 500;
+}
+
+.rank-mine {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+/* 榜单同分参考：步数 / 场次 */
+.rank-meta {
+  min-width: 84rpx;
+  margin-right: 12rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+/* 榜单弹层借 popup 的 header slot，这里只管标题栏排布 */
+.rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) 0 var(--space-sm);
+}

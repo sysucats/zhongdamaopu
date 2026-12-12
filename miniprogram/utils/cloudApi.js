@@ -332,6 +332,17 @@ async function getTempCOS(options) {
   })).result;
 }
 
+// 小游戏成绩榜：提交成绩 / 读取榜单（写成绩需登录）
+async function gameOp(options) {
+  const app = getApp();
+  const openid = await getCurrentUserOpenid();
+  return (await app.cloud.function.invoke('unionOp', {
+    ...options,
+    openid: openid,
+    unionAction: "gameOp",
+  })).result;
+}
+
 // 识别猫脸
 // 图片识别是耗时操作，SDK transport 默认 timeout 仅 5s 不够用，
 // 这里临时调大到 30s，调用结束恢复原值，避免影响其他云函数调用。
@@ -381,5 +392,6 @@ module.exports = {
   getURL,
   getTempCOS,
   catFace,
+  gameOp,
   getCurrentUserOpenid
 };

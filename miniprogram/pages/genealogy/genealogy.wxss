@@ -1071,3 +1071,26 @@ scroll-view {
   padding-left: calc(var(--space-lg) - var(--space-xs));
   padding-right: calc(var(--space-lg) - var(--space-xs));
 }
+
+/* 猫乐园：首页浮标，放在返回首页下方、tabBar 上方 */
+#game-park {
+  position: fixed;
+  right: var(--space-lg);
+  bottom: calc(var(--tab-bar-height) + var(--space-lg));
+  z-index: 100;
+  min-width: 108rpx;
+  height: 108rpx;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  box-shadow: var(--shadow-card-strong);
+}
+
+#game-park text {
+  font-size: var(--font-size-tag);
+  font-weight: 500;
+  color: var(--color-primary-text);
+}
