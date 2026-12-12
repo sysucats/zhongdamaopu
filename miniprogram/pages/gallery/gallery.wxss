@@ -470,8 +470,13 @@ page {
 .pc-stars {
   display: flex;
   align-items: center;
+  /* 星标 28rpx、分数 26rpx：行高统一压成 1，两者中线才落在同一水平线上 */
+  line-height: 1;
 }
 .pc-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 28rpx;
   height: 28rpx;
   margin-right: 6rpx;
@@ -480,7 +485,9 @@ page {
   filter: grayscale(100%);
   opacity: 0.3;
 }
+/* image 默认按基线排，行盒基线下还有字体下沉空间，图会往下坠几 rpx；改成块级后才是真正的盒子居中 */
 .pc-star image {
+  display: block;
   width: 100%;
   height: 100%;
 }
@@ -489,6 +496,7 @@ page {
   color: var(--color-primary-dark);
   font-size: 26rpx;
   font-weight: 800;
+  line-height: 1;
 }
 .pc-count {
   color: var(--color-text-muted);
