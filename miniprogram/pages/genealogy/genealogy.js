@@ -54,6 +54,8 @@ Page({
     actionsCompact: false,
     searchOpen: false,
     searchFocus: false,
+    // 搜索框的提示词：展开搜索时给完整提示，收进导航栏那行时只说「搜索」（见 setActionsCompact）
+    searchTip: config.text.genealogy.search_tip,
     // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
     // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
@@ -866,10 +868,14 @@ Page({
     this.setActionsCompact();
   },
 
-  // 入口收成圆钮的两种来源（点开搜索 / 页面上滑）合成一处，免得两个状态互相覆盖
+  // 入口收成圆钮的两种来源（点开搜索 / 页面上滑）合成一处，免得两个状态互相覆盖。
+  // 搜索框的提示词跟着走：收进导航栏那行后只留「搜索」，跟左上角名字同排，不抢位置
   setActionsCompact: function () {
     const compact = !!this.jsData.navCollapsed || this.data.searchOpen;
-    if (compact !== this.data.actionsCompact) this.setData({ actionsCompact: compact });
+    const searchTip = this.jsData.navCollapsed ? '搜索' : this.data.text_cfg.genealogy.search_tip;
+    if (compact !== this.data.actionsCompact || searchTip !== this.data.searchTip) {
+      this.setData({ actionsCompact: compact, searchTip });
+    }
   },
 
   // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，

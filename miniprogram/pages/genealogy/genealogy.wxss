@@ -447,10 +447,19 @@ scroll-view {
   color: var(--color-black-min);
 }
 
+/* 没有输入框时：放大镜和相机各占一半。两边都用 flex:1 严格均分，
+   竖线画在相机格的 left:0，也就是两格交界处 —— 内容盒 81 + 左边框 1 = 82，
+   正好是 164rpx 胶囊的几何中心。写死宽度会让两格差 2rpx，肉眼就看得出来 */
 .recognize-btn.solo {
-  width: 82rpx;
+  flex: 1 1 0;
+  width: auto;
   height: var(--search-h, 80rpx);
   margin-left: 0;
+}
+
+/* 与胶囊里的放大镜同字号，两个图标墨迹大小一致 */
+.recognize-btn.solo .iconfont {
+  font-size: 36rpx;
 }
 
 .recognize-btn::before {

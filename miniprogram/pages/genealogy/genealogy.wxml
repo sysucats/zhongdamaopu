@@ -18,7 +18,7 @@
      点开搜索或页面往上滑，入口收成只有图标的圆钮，把宽度让给搜索框 -->
 <view id='search' class='search-row {{actionsCompact ? "compact" : ""}}' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
   <!-- 放大镜点开搜索；尾部相机直接进拍照识别（catchtap 挡住这次点击，别把搜索也拉起来） -->
-  <search-bar class='search-field' variant='glass' icon-only='{{!actionsCompact}}' focus='{{searchFocus}}' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear' bind:tapicon='onSearchTap'>
+  <search-bar class='search-field' variant='glass' icon-only='{{!actionsCompact}}' focus='{{searchFocus}}' placeholder='{{searchTip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear' bind:tapicon='onSearchTap'>
     <view class='recognize-btn {{actionsCompact ? "" : "solo"}}' wx:if='{{showRecognize}}' catch:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
       <view class='iconfont icon-camera'></view>
     </view>
