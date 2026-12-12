@@ -39,6 +39,22 @@
   line-height: 1;
 }
 
+/* 只留放大镜：图标居中、输入框与清除钮不占位 */
+.search-bar.icon-only {
+  padding: 0;
+  justify-content: center;
+}
+
+.search-bar.icon-only .search-icon {
+  margin-right: 0;
+  color: var(--color-black-min);
+}
+
+.search-bar.icon-only .search-input,
+.search-bar.icon-only .search-clear {
+  display: none;
+}
+
 .search-input {
   flex: 1;
   min-width: 0;

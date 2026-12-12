@@ -6,7 +6,7 @@
 <wxs src="./collapseNav.wxs" module="nav" />
 
 <!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
-<view class='genealogy-root' style='{{navVars}}' bindtouchstart='onSwipeStart' bindtouchend='onSwipeEnd'>
+<view class='genealogy-root' style='{{navVars}}'>
 
 <!-- 自定义导航栏：小程序名字靠左，和胶囊同一行 -->
 <view class='nav-bar'>
@@ -14,21 +14,30 @@
 </view>
 
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
-<view id='search' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
-  <!-- 胶囊搜索框：识别收进框尾；地图、筛选为两个独立圆钮，筛选生效时显示已筛项数 -->
-  <search-bar class='search-field' variant='glass' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
-    <view class='recognize-btn' bind:tap='clickRecognize' wx:if="{{showRecognize}}" aria-role="button" aria-label="拍照识别">
-      <view class='iconfont icon-camera'></view>
-    </view>
+<!-- 这一排是搜索框 + 四个入口。入口平时是「图标 + 名字」的胶囊，搜索收成一枚放大镜；
+     点开搜索或页面往上滑，入口收成只有图标的圆钮，把宽度让给搜索框 -->
+<view id='search' class='search-row {{actionsCompact ? "compact" : ""}}' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
+  <search-bar class='search-field' variant='glass' icon-only='{{!actionsCompact}}' focus='{{searchFocus}}' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear' bind:tapicon='onSearchTap'>
   </search-bar>
 
-  <!-- 喵地图入口：与排序按钮同尺寸的玻璃圆钮 -->
-  <view class='map-btn' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
-    <view class='iconfont icon-map-pin'></view>
+  <view class='top-action' wx:if="{{showRecognize}}" hover-class='pressed' hover-stay-time='80' bind:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
+    <view class='iconfont icon-camera top-action-icon'></view>
+    <text class='top-action-text'>识猫</text>
   </view>
 
-  <view class='filter-btn {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
-    <view class='iconfont icon-switch-horizontal'></view>
+  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="猫片墙">
+    <view class='iconfont icon-photo top-action-icon'></view>
+    <text class='top-action-text'>猫片</text>
+  </view>
+
+  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
+    <view class='iconfont icon-map-pin top-action-icon'></view>
+    <text class='top-action-text'>地图</text>
+  </view>
+
+  <view class='top-action {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
+    <view class='iconfont icon-switch-horizontal top-action-icon top-action-icon-sort'></view>
+    <text class='top-action-text'>筛选</text>
     <view class='filter-count' wx:if="{{filters_count}}">{{filters_count}}</view>
     <!-- 「点此进行筛选」提示挂在按钮里，跟着按钮定位（按钮位置随胶囊和搜索栏收起变化） -->
     <view class="adopt-filter-tip {{show_filter_tip? '': 'hide'}}" aria-hidden="true">
@@ -105,7 +114,7 @@
   <!-- 校区外显筛选 -->
   <scroll-view class="h-filter-list h-filter-scroll" scroll-x="1" wx:if="{{filters[0].category.length > 1}}">
     <view class="h-filter-content">
-      <view class='h-filter-item {{item.all_active? "active": ""}}'  bindtap='fClickCampus' data-index='{{index}}' data-filters_sub="0" data-swipe='off'
+      <view class='h-filter-item {{item.all_active? "active": ""}}'  bindtap='fClickCampus' data-index='{{index}}' data-filters_sub="0"
             wx:for="{{filters[0].category}}" wx:key="name">
             <image class="location-logo" wx:if="{{! item.all_active}}" src="/pages/public/images/filter/location_gray.png" mode="aspectFit"></image>
             <image class="location-logo" wx:else src="/pages/public/images/filter/location_active_dark.png" mode="aspectFit"></image>

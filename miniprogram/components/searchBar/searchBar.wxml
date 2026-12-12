@@ -1,4 +1,4 @@
-<view class="search-bar {{variant}}">
+<view class="search-bar {{variant}} {{iconOnly ? 'icon-only' : ''}}" bindtap="onRootTap">
   <view class="search-icon iconfont icon-search"></view>
   <input class="search-input" value="{{inputValue}}" placeholder="{{placeholder}}" placeholder-class="search-placeholder" focus="{{focus || refocus}}" maxlength="{{maxlength}}" confirm-type="{{confirmType}}" bindinput="onInput" bindconfirm="onConfirm" bindfocus="onFocus" bindblur="onBlur" aria-label="{{placeholder}}" />
   <view class="search-clear" wx:if="{{inputValue}}" bindtap="onClear" aria-role="button" aria-label="清除">

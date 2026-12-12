@@ -427,119 +427,90 @@ scroll-view {
   will-change: transform;
 }
 
-/* 搜索框本体见 components/searchBar */
+/* 搜索框本体见 components/searchBar。常态收成一枚放大镜，点开后（.compact 时）占满剩下的宽度 */
 .search-field {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 80rpx;
 }
 
-/* 拍照识别：框内尾部图标，前面一道短分隔线 */
-.recognize-btn {
+/* 顶栏入口：常态是「图标 + 名字」的胶囊，四个等宽；收起来时宽度收到与高一致，只剩图标。
+   宽度跟 --search-h 走，所以上滑收进胶囊那一行时会跟着一起变矮变圆 */
+.top-action {
   position: relative;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 80rpx;
-  height: calc(var(--search-h, 80rpx) - 16rpx);
-  margin-left: 8rpx;
-  color: var(--color-black-min);
-}
-
-.recognize-btn::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 1rpx;
-  height: 32rpx;
-  margin-top: -16rpx;
-  background-color: var(--color-gray-normal);
-}
-
-.recognize-btn .iconfont {
-  display: block;
-  font-size: 40rpx;
-  line-height: 1;
-}
-
-/* 喵地图入口：与排序按钮同尺寸同材质，点开全屏地图 */
-.map-btn {
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--search-h, 80rpx);
+  width: 134rpx;
   height: var(--search-h, 80rpx);
-  border-radius: 50%;
+  padding: 0 12rpx;
+  border-radius: var(--radius-pill);
   border: 1rpx solid var(--glass-border);
   background-color: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: var(--color-black-min);
   box-sizing: border-box;
-  transition: transform 0.15s ease;
-}
-
-/* 按下：轻微缩小，松手回弹 */
-.map-btn.pressed {
-  transform: scale(0.9);
-}
-
-/* 与排序按钮图标同一套写法：block 子项交给父级 flex 居中，再补同样的 4rpx 光学偏移（见 .filter-btn .iconfont） */
-.map-btn .iconfont {
-  display: block;
-  font-size: var(--font-size-page);
-  line-height: 1;
-  transform: translateX(4rpx);
-}
-
-/* 排序与筛选合成一个按钮：生效时浅黄底黄描边，已筛项数角标挂在右上角 */
-.filter-btn {
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--search-h, 80rpx);
-  height: var(--search-h, 80rpx);
-  border-radius: 50%;
-  border: 1rpx solid var(--glass-border);
-  background-color: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--color-black-min);
-  box-sizing: border-box;
-  /* 状态切换与筛选卡片弹出同时长、同曲线；宽高由 collapseNav.wxs 逐帧写，不加过渡 */
-  transition: background-color 0.25s cubic-bezier(.3, .7, .2, 1), border-color 0.25s cubic-bezier(.3, .7, .2, 1),
+  transition: width 0.18s cubic-bezier(.3, .7, .2, 1), padding 0.18s cubic-bezier(.3, .7, .2, 1),
+    background-color 0.25s cubic-bezier(.3, .7, .2, 1), border-color 0.25s cubic-bezier(.3, .7, .2, 1),
     border-width 0.25s cubic-bezier(.3, .7, .2, 1), color 0.25s cubic-bezier(.3, .7, .2, 1), transform 0.15s ease;
 }
 
 /* 按下：轻微缩小，松手回弹 */
-.filter-btn.pressed {
-  transform: scale(0.9);
+.top-action.pressed {
+  transform: scale(0.94);
 }
 
-.filter-btn .iconfont {
-  display: block;
-  font-size: var(--font-size-page);
-  line-height: 1;
-  /* 双向箭头转 90° 成上下箭头，表示「排序与筛选」；转完视觉中心偏左，补回约 2px */
-  transform: translateX(4rpx) rotate(90deg);
-}
-
-/* 卡片展开中：白底黄描边 */
-.filter-btn.open {
+/* 筛选卡片展开中：白底黄描边 */
+.top-action.open {
   border: 3rpx solid var(--color-primary);
   background-color: var(--color-surface);
   color: var(--color-primary-text);
 }
 
-.filter-btn.active {
+/* 有筛选或非默认排序生效：浅黄底黄描边，已筛项数角标挂在右上角 */
+.top-action.active {
   border: 3rpx solid var(--color-primary);
   background-color: var(--color-primary-light);
   color: var(--color-primary-text);
+}
+
+/* 图标：block 子项交给父级 flex 居中；字体图标统一 line-height: 1，避免基线偏移 */
+.top-action-icon {
+  display: block;
+  flex-shrink: 0;
+  font-size: 34rpx;
+  line-height: 1;
+}
+
+/* 双向箭头转 90° 成上下箭头，表示「排序与筛选」 */
+.top-action-icon-sort {
+  transform: rotate(90deg);
+}
+
+/* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步 */
+.top-action-text {
+  flex-shrink: 0;
+  max-width: 64rpx;
+  margin-left: 8rpx;
+  overflow: hidden;
+  font-size: 24rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  white-space: nowrap;
+  transition: max-width 0.18s cubic-bezier(.3, .7, .2, 1), margin-left 0.18s cubic-bezier(.3, .7, .2, 1),
+    opacity 0.12s linear;
+}
+
+.search-row.compact .top-action {
+  width: var(--search-h, 80rpx);
+  padding: 0;
+}
+
+.search-row.compact .top-action-text {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
 }
 
 .filter-count {
@@ -882,7 +853,7 @@ scroll-view {
   position: absolute;
   top: calc(100% + 8rpx);
   right: 0;
-  width: var(--search-h, 80rpx);
+  width: 100%;
   pointer-events: none;
   opacity: 1;
 

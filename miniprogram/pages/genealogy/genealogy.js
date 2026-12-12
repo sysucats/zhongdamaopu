@@ -49,6 +49,11 @@ Page({
     navVars: '',
     navM: {},
     filterTop: 0,
+    // 顶栏入口是否已收成只有图标的圆钮：点开搜索、或页面往上滑（搜索栏收进导航栏）都算收。
+    // searchOpen 是「用户点开了搜索」，searchFocus 只负责把键盘唤起来
+    actionsCompact: false,
+    searchOpen: false,
+    searchFocus: false,
     // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
     // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
@@ -100,9 +105,7 @@ Page({
     notesOrder: null,
     popOrder: null,
     // 新增：待处理的scene参数
-    pendingScene: null,
-    // 右滑起手点，见 onSwipeStart
-    swipeFrom: null
+    pendingScene: null
   },
 
   /**
@@ -114,8 +117,7 @@ Page({
         catsStep: 1,
         loadingLock: 0,
         pageLoadingLock: false,
-        pendingScene: null,
-        swipeFrom: null
+        pendingScene: null
       };
     }
 
@@ -713,23 +715,8 @@ Page({
     wx.navigateTo({ url: '/pages/packageA/pages/recognize/recognize' });
   },
 
-  // 右滑进猫片墙：横向为主、够长、不是从筛选项或输入框起手，才认这一下
-  onSwipeStart: function (e) {
-    const t = e.touches && e.touches[0];
-    const blocked = e.target && e.target.dataset && e.target.dataset.swipe === 'off';
-    this.jsData.swipeFrom = (t && !blocked) ? { x: t.clientX, y: t.clientY } : null;
-  },
-
-  onSwipeEnd: function (e) {
-    const from = this.jsData.swipeFrom;
-    this.jsData.swipeFrom = null;
-    if (!from || this.data.filters_show || this.jsData.searchEditing) return;
-    const t = e.changedTouches && e.changedTouches[0];
-    if (!t) return;
-    const dx = t.clientX - from.x;
-    const dy = t.clientY - from.y;
-    // 横向位移要明显大于纵向，别和列表的竖向滚动抢手势
-    if (dx < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+  // 猫片墙：整屏漂流的照片墙，普通页，没有 tab
+  goGallery() {
     wx.navigateTo({ url: '/pages/gallery/gallery' });
   },
 
@@ -873,9 +860,16 @@ Page({
     this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
-  // collapseNav.wxs 回报搜索栏最终是否收起
+  // collapseNav.wxs 回报搜索栏最终是否收起。收起后入口只留图标（文字没地方放，也没必要）
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
+    this.setActionsCompact();
+  },
+
+  // 入口收成圆钮的两种来源（点开搜索 / 页面上滑）合成一处，免得两个状态互相覆盖
+  setActionsCompact: function () {
+    const compact = !!this.jsData.navCollapsed || this.data.searchOpen;
+    if (compact !== this.data.actionsCompact) this.setData({ actionsCompact: compact });
   },
 
   // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
@@ -1261,10 +1255,21 @@ Page({
   },
   
   // 搜索：输入框里的文字只有按键盘搜索键才生效。聚焦就在原地输入，没有单独的搜索模式
+  // 框平时只有一枚放大镜，点它先展开入口、把宽度让出来，隔一帧再唤键盘（同一帧给焦点时输入框还没有宽度）
+  onSearchTap: function() {
+    if (this.data.searchOpen) return;
+    if (this.data.filters_show) this.fCancel();
+    this.setData({ searchOpen: true, actionsCompact: true });
+    clearTimeout(this.jsData.searchTapTimer);
+    this.jsData.searchTapTimer = setTimeout(() => this.setData({ searchFocus: true }), 120);
+  },
+
   fSearchFocus: function() {
     clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
+    clearTimeout(this.jsData.searchTapTimer);
     this.jsData.searchEditing = true;
     if (this.data.filters_show) this.fCancel(); // 筛选卡片开着时去搜索，放弃筛选修改
+    if (!this.data.searchOpen) this.setData({ searchOpen: true, actionsCompact: true });
   },
 
   // 收起键盘但没按搜索：输入框恢复成已生效的搜索词，避免「框里是一个词、列表是另一个结果」。
@@ -1274,7 +1279,13 @@ Page({
     this.jsData.searchBlurTimer = setTimeout(() => {
       if (!this.jsData.searchEditing) return;
       this.jsData.searchEditing = false;
-      this.setData({ filters_input: this.data.filters_search });
+      this.setData({
+        filters_input: this.data.filters_search,
+        searchOpen: false,
+        searchFocus: false,
+        // 页面上滑时（navCollapsed）入口本来就不带文字，不用展开回去
+        actionsCompact: !!this.jsData.navCollapsed,
+      });
     }, 150);
   },
 
