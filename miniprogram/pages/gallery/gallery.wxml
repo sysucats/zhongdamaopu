@@ -61,7 +61,6 @@
   <view class="dock" wx:if="{{!loading && rows.length}}">
     <view class="all-btn" hover-class="all-btn-hover" bindtap="reshuffle">
       <text class="all-text">换一批</text>
-      <text class="all-num">{{total}}</text>
       <text class="all-arrow">›</text>
     </view>
   </view>

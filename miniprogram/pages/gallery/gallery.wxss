@@ -301,12 +301,6 @@ page {
   font-weight: 700;
   letter-spacing: 1rpx;
 }
-.all-num {
-  margin-left: 12rpx;
-  color: var(--color-primary-dark);
-  font-size: 26rpx;
-  font-weight: 800;
-}
 .all-arrow {
   margin-left: 8rpx;
   color: var(--color-primary-dark);
