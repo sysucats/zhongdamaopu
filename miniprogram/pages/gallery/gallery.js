@@ -13,9 +13,11 @@ const ROWS = 8;
 // 因为拼了一份副本做无缝循环，PER_ROW 只影响“循环前展示多少张不同照片”，
 // 不影响铺满屏幕，观感几乎不变。
 const PER_ROW = 8;
-// 首屏最多拉多少张照片用于铺墙。默认 8 行 × 8 张 = 64，正好一屏不重样；
-// 库里不足这个数时按实际张数缩行数、每行张数（见 buildRows），不会把同一张在一次打开里排两遍
-const FETCH_LIMIT = 64;
+// 首屏一次拉多少张：从全量的随机位置取一段，抽取量大于上墙张数，
+// 洗牌后再丢掉一部分，观感上才真的像随手抽的，不是每次都是同一批
+const FETCH_LIMIT = 100;
+// 洗牌后真正铺到墙上的张数：8 行 × 8 张，正好一屏不重样
+const WALL_SIZE = 64;
 
 // 行高与格宽三档：hero 行最高，wide 次之，tall 最矮。
 // 三档拉开才有节奏，四行等高会像四根带子。格宽由 wxss 的 .cell--* 决定。
@@ -59,6 +61,8 @@ function buildBrief(cat, cat_id) {
 Page({
   jsData: {
     pool: [],
+    // 抽到但没上墙的那部分，换一批时从整批里重新抽
+    all: [],
     briefMap: {},
     liking: false,
   },
@@ -93,11 +97,22 @@ Page({
   load: async function () {
     this.setData({ loading: true });
 
+    // 先数总数：随机起点要从全量里挑。只取最近的一段，不管怎么洗牌，
+    // 每次进来看到的都是同一批照片，「换一批」也只是换个顺序
+    let total = 0;
+    try {
+      const { result } = await app.cloud.db.collection('photo').count({ verified: true });
+      if (typeof result === 'number') total = result;
+    } catch (e) {
+      console.warn('[gallery] 照片计数失败', e);
+    }
+
     let photos = [];
     try {
+      const skip = total > FETCH_LIMIT ? Math.floor(Math.random() * (total - FETCH_LIMIT)) : 0;
       const { result } = await app.cloud.db.collection('photo').find(
         { verified: true },
-        { sort: { mdate: -1 }, limit: FETCH_LIMIT }
+        { sort: { mdate: -1 }, skip, limit: FETCH_LIMIT }
       );
       photos = result || [];
     } catch (e) {
@@ -122,13 +137,7 @@ Page({
       console.warn('[gallery] 猫档案加载失败', e);
     }
 
-    let total = photos.length;
-    try {
-      const { result } = await app.cloud.db.collection('photo').count({ verified: true });
-      if (typeof result === 'number') total = result;
-    } catch (e) {
-      // 计数失败不影响出图
-    }
+    if (!total) total = photos.length;
 
     // COS 公开读，signCosUrl 直接透传
     const pool = [];
@@ -156,8 +165,11 @@ Page({
       return;
     }
 
-    // 顺序即 pool 的下标，行内只带下标，点开时按下标回取大图
-    this.jsData.pool = shuffle(pool);
+    // 顺序即 pool 的下标，行内只带下标，点开时按下标回取大图。
+    // 抽到的 100 张里只留 64 张上墙，剩下的留给「换一批」
+    const all = shuffle(pool);
+    this.jsData.all = all;
+    this.jsData.pool = all.slice(0, WALL_SIZE);
     this.jsData.briefMap = briefMap;
     this.buildRows(this.jsData.pool);
     this.setData({ loading: false, total });
@@ -199,14 +211,14 @@ Page({
     this.setData({ rows });
   },
 
-  // 换一批：重新洗牌铺墙，每次看到的墙都不一样
+  // 换一批：从抽到的那批里重新抽 64 张铺墙，每次看到的墙都不一样
   reshuffle: function () {
-    const pool = this.jsData.pool || [];
-    if (pool.length < 2) {
+    const all = this.jsData.all || [];
+    if (all.length < 2) {
       wx.showToast({ title: '照片还不够，等等再来', icon: 'none' });
       return;
     }
-    this.jsData.pool = shuffle(pool);
+    this.jsData.pool = shuffle(all).slice(0, WALL_SIZE);
     this.buildRows(this.jsData.pool);
   },
 

@@ -491,7 +491,8 @@ scroll-view {
   justify-content: center;
   width: 158rpx;
   height: var(--search-h, 80rpx);
-  padding: 0 12rpx;
+  /* 左侧少 1rpx：图标墨迹比字身框偏左，按字身框居中会让「图标 + 名字」这一组看着压右 */
+  padding: 0 13rpx 0 11rpx;
   border-radius: var(--radius-pill);
   border: 1rpx solid var(--glass-border);
   background-color: var(--glass-bg);
@@ -562,13 +563,14 @@ scroll-view {
 }
 
 /* 只剩图标时按圆钮中心绝对对中：不依赖那段已收成 0 宽的名字。
-   字体量过：字身框 1024 宽，墨迹从 0 画到 892~935，墨迹中心比字身中心偏左约 2rpx，补回来才真的居中 */
+   字体量过：字身框 1024 宽，墨迹从 0 画到 892~935，墨迹中心比字身中心偏左约 2rpx；
+   但真机上按 2rpx 补会显得压右，取一半 1rpx 更接近视觉中心 */
 .search-row.compact .top-action-icon {
   position: absolute;
   top: 50%;
   left: 50%;
   margin: -18rpx 0 0 -18rpx;
-  transform: translateX(2rpx);
+  transform: translateX(1rpx);
 }
 
 /* 筛选图标转了 90°，横向占用的是它原本的纵向——那个方向墨迹正好在 em 中心，不用补 */
