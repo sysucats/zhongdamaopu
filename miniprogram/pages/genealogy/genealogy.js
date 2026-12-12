@@ -717,7 +717,7 @@ Page({
     wx.navigateTo({ url: '/pages/packageA/pages/recognize/recognize' });
   },
 
-  // 猫影墙：整屏漂流的照片墙，普通页，没有 tab
+  // 喵影墙：整屏漂流的照片墙，普通页，没有 tab
   goGallery() {
     wx.navigateTo({ url: '/pages/gallery/gallery' });
   },

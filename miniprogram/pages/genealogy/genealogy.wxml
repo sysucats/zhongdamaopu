@@ -24,9 +24,9 @@
     </view>
   </search-bar>
 
-  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="猫影墙">
+  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="喵影墙">
     <view class='iconfont icon-photo top-action-icon'></view>
-    <text class='top-action-text'>猫影</text>
+    <text class='top-action-text'>喵影</text>
   </view>
 
   <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
