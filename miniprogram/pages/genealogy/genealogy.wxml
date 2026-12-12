@@ -6,7 +6,7 @@
 <wxs src="./collapseNav.wxs" module="nav" />
 
 <!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
-<view class='genealogy-root' style='{{navVars}}'>
+<view class='genealogy-root' style='{{navVars}}' bindtouchstart='onSwipeStart' bindtouchend='onSwipeEnd'>
 
 <!-- 自定义导航栏：小程序名字靠左，和胶囊同一行 -->
 <view class='nav-bar'>
@@ -105,7 +105,7 @@
   <!-- 校区外显筛选 -->
   <scroll-view class="h-filter-list h-filter-scroll" scroll-x="1" wx:if="{{filters[0].category.length > 1}}">
     <view class="h-filter-content">
-      <view class='h-filter-item {{item.all_active? "active": ""}}'  bindtap='fClickCampus' data-index='{{index}}' data-filters_sub="0"
+      <view class='h-filter-item {{item.all_active? "active": ""}}'  bindtap='fClickCampus' data-index='{{index}}' data-filters_sub="0" data-swipe='off'
             wx:for="{{filters[0].category}}" wx:key="name">
             <image class="location-logo" wx:if="{{! item.all_active}}" src="/pages/public/images/filter/location_gray.png" mode="aspectFit"></image>
             <image class="location-logo" wx:else src="/pages/public/images/filter/location_active_dark.png" mode="aspectFit"></image>

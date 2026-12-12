@@ -100,7 +100,9 @@ Page({
     notesOrder: null,
     popOrder: null,
     // 新增：待处理的scene参数
-    pendingScene: null
+    pendingScene: null,
+    // 右滑起手点，见 onSwipeStart
+    swipeFrom: null
   },
 
   /**
@@ -112,7 +114,8 @@ Page({
         catsStep: 1,
         loadingLock: 0,
         pageLoadingLock: false,
-        pendingScene: null
+        pendingScene: null,
+        swipeFrom: null
       };
     }
 
@@ -708,6 +711,26 @@ Page({
 
   clickRecognize(e) {
     wx.navigateTo({ url: '/pages/packageA/pages/recognize/recognize' });
+  },
+
+  // 右滑进猫片墙：横向为主、够长、不是从筛选项或输入框起手，才认这一下
+  onSwipeStart: function (e) {
+    const t = e.touches && e.touches[0];
+    const blocked = e.target && e.target.dataset && e.target.dataset.swipe === 'off';
+    this.jsData.swipeFrom = (t && !blocked) ? { x: t.clientX, y: t.clientY } : null;
+  },
+
+  onSwipeEnd: function (e) {
+    const from = this.jsData.swipeFrom;
+    this.jsData.swipeFrom = null;
+    if (!from || this.data.filters_show || this.jsData.searchEditing) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - from.x;
+    const dy = t.clientY - from.y;
+    // 横向位移要明显大于纵向，别和列表的竖向滚动抢手势
+    if (dx < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    wx.navigateTo({ url: '/pages/gallery/gallery' });
   },
 
   // 喵地图：先过权限，未授权直接给申请入口，不让用户白跳一次
