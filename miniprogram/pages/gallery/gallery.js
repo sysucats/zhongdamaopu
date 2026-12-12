@@ -1,4 +1,5 @@
 import { getCatItemMulti } from "../../utils/cat";
+import { likeCheck, likeAdd } from "../../utils/inter";
 import { signCosUrl } from "../../utils/common";
 import config from "../../config";
 
@@ -12,8 +13,9 @@ const ROWS = 8;
 // 因为拼了一份副本做无缝循环，PER_ROW 只影响“循环前展示多少张不同照片”，
 // 不影响铺满屏幕，观感几乎不变。
 const PER_ROW = 8;
-// 首屏最多拉多少张照片用于铺墙
-const FETCH_LIMIT = 60;
+// 首屏最多拉多少张照片用于铺墙。默认 8 行 × 8 张 = 64，正好一屏不重样；
+// 库里不足这个数时按实际张数缩行数、每行张数（见 buildRows），不会把同一张在一次打开里排两遍
+const FETCH_LIMIT = 64;
 
 // 行高与格宽三档：hero 行最高，wide 次之，tall 最矮。
 // 三档拉开才有节奏，四行等高会像四根带子。格宽由 wxss 的 .cell--* 决定。
@@ -58,6 +60,7 @@ Page({
   jsData: {
     pool: [],
     briefMap: {},
+    liking: false,
   },
   data: {
     loading: true,
@@ -138,9 +141,12 @@ Page({
         briefMap[p.cat_id] = buildBrief(cat, p.cat_id);
       }
       pool.push({
+        id: p._id,
         thumb,
         full: (await signCosUrl(p.photo_id)) || thumb,
         cat_id: p.cat_id || '',
+        // 点赞数直接读记录上的计数字段，打开大图不必再查一次
+        likes: Number(p.like_count) || 0,
       });
     }
 
@@ -157,19 +163,23 @@ Page({
     this.setData({ loading: false, total });
   },
 
-  // 铺成 8 行：每行取 PER_ROW 张再复制一份，靠 translateX(-50%) 无缝循环。
+  // 铺成 N 行：每行取几张再复制一份，靠 translateX(-50%) 无缝循环。
   // 大图地址留在 jsData，wxml 只拿 pool 下标，省掉几十条长 URL 的 setData 体积。
+  // 行数 × 每行张数不超过池子大小：以前固定 8 × 8 = 64 槽，池子只有 60 张时最后几槽会绕回开头，
+  // 同一屏里同一张照片出现两次。宁可每行少排几张，也不重样。
   buildRows: function (pool) {
     if (!pool || !pool.length) {
       this.setData({ rows: [] });
       return;
     }
+    const rowCount = Math.min(ROWS, Math.max(1, Math.floor(pool.length / 4)));
+    const perRow = Math.max(1, Math.min(PER_ROW, Math.floor(pool.length / rowCount)));
     const rows = [];
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < rowCount; r++) {
       const L = LEVELS[r % LEVELS.length];
       const base = [];
-      for (let i = 0; i < PER_ROW; i++) {
-        const idx = (r * PER_ROW + i) % pool.length;
+      for (let i = 0; i < perRow; i++) {
+        const idx = (r * perRow + i) % pool.length;
         base.push({ thumb: pool[idx].thumb, i: idx });
       }
       // 副本：x + x，动画走 -50% 正好回到起点，看不出接缝
@@ -204,11 +214,61 @@ Page({
     const item = (this.jsData.pool || [])[Number(e.currentTarget.dataset.i)];
     if (!item || !item.full) return;
     const brief = (this.jsData.briefMap || {})[item.cat_id] || buildBrief(null, item.cat_id);
-    this.setData({ viewer: { show: true, url: item.full, brief } });
+    this.setData({
+      viewer: {
+        show: true,
+        url: item.full,
+        brief,
+        id: item.id,
+        likes: item.likes || 0,
+        liked: !!item.liked,
+      },
+    });
+    this.checkLiked(item);
+  },
+
+  // 是否已赞只在打开大图时查这一张。猫片墙是公开页，首屏一次批量查 64 个 id 会把
+  // 没登录过的访客直接拉进登录流程，代价比多一次单条查询大
+  checkLiked: async function (item) {
+    if (!item.id || item.liked) return;
+    try {
+      const liked = (await likeCheck([item.id]))[0];
+      // 查询期间可能已经关掉或换了另一张
+      if (liked && this.data.viewer.id === item.id) this.setData({ 'viewer.liked': true });
+    } catch (e) {
+      // 查不到就按未赞显示，点的时候后端还会再判一次
+    }
+  },
+
+  likePhoto: async function () {
+    const v = this.data.viewer;
+    if (!v.id || v.liked || this.jsData.liking) return;
+    this.jsData.liking = true;
+    try {
+      const ok = await likeAdd(v.id, 'photo');
+      if (!ok) {
+        this.setData({ 'viewer.liked': true });
+        wx.showToast({ title: '已经赞过啦', icon: 'none' });
+        return;
+      }
+      const likes = (v.likes || 0) + 1;
+      this.setData({ 'viewer.liked': true, 'viewer.likes': likes });
+      // 墙里那张也记下，下次点开不必重查
+      const item = (this.jsData.pool || []).find(x => x.id === v.id);
+      if (item) {
+        item.liked = true;
+        item.likes = likes;
+      }
+    } catch (err) {
+      console.error('[gallery] 点赞失败', err);
+      wx.showToast({ title: '点赞失败，稍后再试', icon: 'none' });
+    } finally {
+      this.jsData.liking = false;
+    }
   },
 
   closeViewer: function () {
-    this.setData({ viewer: { show: false, url: '', brief: null } });
+    this.setData({ viewer: { show: false, url: '', brief: null, id: '', likes: 0, liked: false } });
   },
 
   toCatDetail: function () {

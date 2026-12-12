@@ -102,7 +102,14 @@
         </view>
       </view>
       <view class="viewer-note" wx:else>这张照片还没挂到猫咪档案上</view>
-      <view class="viewer-close" hover-class="viewer-hover" bindtap="closeViewer">关闭</view>
+      <!-- 点赞和关闭并排：一颗心管的是这张照片，跟上面是猫卡还是空提示无关 -->
+      <view class="viewer-actions">
+        <view class="viewer-like {{viewer.liked ? 'on' : ''}}" hover-class="viewer-hover" hover-stay-time="80" bindtap="likePhoto" aria-role="button" aria-label="{{viewer.liked ? '已赞' : '点赞这张照片'}}">
+          <view class="iconfont {{viewer.liked ? 'icon-heart-filled' : 'icon-heart'}}"></view>
+          <text class="viewer-like-num" wx:if="{{viewer.likes > 0}}">{{viewer.likes}}</text>
+        </view>
+        <view class="viewer-close" hover-class="viewer-hover" bindtap="closeViewer">关闭</view>
+      </view>
     </view>
   </view>
 </view>

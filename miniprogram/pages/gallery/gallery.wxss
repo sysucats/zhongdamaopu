@@ -474,8 +474,41 @@ page {
   font-size: 22rpx;
   letter-spacing: 1rpx;
 }
-.viewer-close {
+/* 点赞与关闭并排：点赞跟着照片走，关闭管整个浮层 */
+.viewer-actions {
   margin-top: 26rpx;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.viewer-like {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--color-gray);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+/* 赞过：淡黄底、黄描边，心也跟着实心 */
+.viewer-like.on {
+  color: var(--color-primary-text);
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+}
+.viewer-like .iconfont {
+  font-size: 34rpx;
+  line-height: 1;
+}
+.viewer-like-num {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+}
+.viewer-close {
   padding: 16rpx 60rpx;
   border-radius: 999rpx;
   color: var(--color-text-secondary);
