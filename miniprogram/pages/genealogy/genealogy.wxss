@@ -463,6 +463,38 @@ scroll-view {
   line-height: 1;
 }
 
+/* 喵地图入口：与排序按钮同尺寸同材质，点开全屏地图 */
+.map-btn {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--search-h, 80rpx);
+  height: var(--search-h, 80rpx);
+  border-radius: 50%;
+  border: 1rpx solid var(--glass-border);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-black-min);
+  box-sizing: border-box;
+  transition: transform 0.15s ease;
+}
+
+/* 按下：轻微缩小，松手回弹 */
+.map-btn.pressed {
+  transform: scale(0.9);
+}
+
+/* 与排序按钮图标同一套写法：block 子项交给父级 flex 居中，再补同样的 4rpx 光学偏移（见 .filter-btn .iconfont） */
+.map-btn .iconfont {
+  display: block;
+  font-size: var(--font-size-page);
+  line-height: 1;
+  transform: translateX(4rpx);
+}
+
 /* 排序与筛选合成一个按钮：生效时浅黄底黄描边，已筛项数角标挂在右上角 */
 .filter-btn {
   position: relative;

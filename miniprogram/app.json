@@ -202,12 +202,6 @@
       },
       {
         "pagePath": "pages/info/info"
-      },
-      {
-        "pagePath": "pages/map/map",
-        "text": "喵地图",
-        "iconPath": "images/map.png",
-        "selectedIconPath": "images/map-active.png"
       }
     ]
   },

@@ -15,12 +15,17 @@
 
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
 <view id='search' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
-  <!-- 胶囊搜索框：识别收进框尾，筛选为独立圆形按钮，生效时显示已筛项数 -->
+  <!-- 胶囊搜索框：识别收进框尾；地图、筛选为两个独立圆钮，筛选生效时显示已筛项数 -->
   <search-bar class='search-field' variant='glass' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
     <view class='recognize-btn' bind:tap='clickRecognize' wx:if="{{showRecognize}}" aria-role="button" aria-label="拍照识别">
       <view class='iconfont icon-camera'></view>
     </view>
   </search-bar>
+
+  <!-- 喵地图入口：与排序按钮同尺寸的玻璃圆钮 -->
+  <view class='map-btn' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
+    <view class='iconfont icon-map-pin'></view>
+  </view>
 
   <view class='filter-btn {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
     <view class='iconfont icon-switch-horizontal'></view>

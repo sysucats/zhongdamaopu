@@ -20,7 +20,7 @@ import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
 import config from "../../config";
 import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
-import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment } from "../../utils/user";
+import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment, checkCanUseMap } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 
 const tipInterval = 24; // 提示间隔时间 hours
@@ -708,6 +708,26 @@ Page({
 
   clickRecognize(e) {
     wx.navigateTo({ url: '/pages/packageA/pages/recognize/recognize' });
+  },
+
+  // 喵地图：先过权限，未授权直接给申请入口，不让用户白跳一次
+  async goMap() {
+    const canUse = await checkCanUseMap();
+    if (!canUse) {
+      wx.showModal({
+        title: '权限提示',
+        content: '请向管理员申请喵地图权限',
+        confirmText: '去申请',
+        cancelText: '取消',
+        success(res) {
+          if (res.confirm) {
+            wx.navigateTo({ url: '/pages/genealogy/applyMapAccess/applyMapAccess' });
+          }
+        }
+      });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/map/map' });
   },
 
   clickCatCard(e, isCatId) {

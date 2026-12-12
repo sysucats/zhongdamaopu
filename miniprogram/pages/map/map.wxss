@@ -21,9 +21,10 @@
   letter-spacing: 2rpx;
 }
 
+/* 从猫谱跳进来的独立页面，没有底 tab 占位，地图铺满可视区 */
 .map-container {
   width: 100%;
-  height: calc(100vh - var(--tab-bar-height));
+  height: 100vh;
   position: relative;
 }
 

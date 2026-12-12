@@ -22,20 +22,24 @@ page {
   height: 100%;
   overflow: hidden;
 }
-#bg-big-circle {
+/* 色带以下的灰底，盖住 fixed 的黄块（那层只在页面上拉时露出来） */
+#bg-plate {
   width: 750rpx;
-  height: 470rpx;
+  height: 490rpx;
   background-color: var(--color-gray-light);
   position: absolute;
+  left: 0;
+  top: 0;
 }
-#big-circle {
-  width: 1250rpx;
-  height: 1250rpx;
+/* 顶部色带：直边矩形，占满顶部区域的 75%（490 的 75%）。
+ * 底边是直线，滑图时缝隙里只有纯色，不会有弧线在照片后面游动 */
+#band {
+  width: 750rpx;
+  height: 367.5rpx;
   background-color: var(--color-primary);
-  border-radius: 1250rpx;
   position: absolute;
-  left: -250rpx;
-  top: -850rpx;
+  left: 0;
+  top: 0;
 }
 
 swiper {
