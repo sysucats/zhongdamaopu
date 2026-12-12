@@ -227,7 +227,7 @@ Page({
     this.checkLiked(item);
   },
 
-  // 是否已赞只在打开大图时查这一张。猫片墙是公开页，首屏一次批量查 64 个 id 会把
+  // 是否已赞只在打开大图时查这一张。猫影墙是公开页，首屏一次批量查 64 个 id 会把
   // 没登录过的访客直接拉进登录流程，代价比多一次单条查询大
   checkLiked: async function (item) {
     if (!item.id || item.liked) return;
