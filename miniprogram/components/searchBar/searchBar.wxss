@@ -39,13 +39,17 @@
   line-height: 1;
 }
 
-/* 只留放大镜：图标居中、输入框与清除钮不占位 */
+/* 没有输入框时：放大镜占左半边，尾部插槽（拍照识别）占右半边，两个图标各自居中；
+   中间那道竖线由插槽自己的 ::before 画，正好落在两者交界处 */
 .search-bar.icon-only {
   padding: 0;
-  justify-content: center;
 }
 
 .search-bar.icon-only .search-icon {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-right: 0;
   color: var(--color-black-min);
   /* 这套字体图标的光学中心比字身偏左，补 4rpx 才看着居中（同首页顶栏入口） */

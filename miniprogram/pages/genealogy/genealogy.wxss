@@ -433,7 +433,8 @@ scroll-view {
   min-width: 80rpx;
 }
 
-/* 拍照识别收在搜索框尾部：前面一道短分隔线，跟框一起升降 */
+/* 拍照识别收在搜索框尾部：前面一道短分隔线，跟框一起升降。
+   没有输入框时（.solo）占胶囊右半边，和左半边的放大镜等分，中间那道线就是两者的分界 */
 .recognize-btn {
   position: relative;
   flex-shrink: 0;
@@ -444,6 +445,12 @@ scroll-view {
   height: calc(var(--search-h, 80rpx) - 16rpx);
   margin-left: 8rpx;
   color: var(--color-black-min);
+}
+
+.recognize-btn.solo {
+  width: 82rpx;
+  height: var(--search-h, 80rpx);
+  margin-left: 0;
 }
 
 .recognize-btn::before {
@@ -461,9 +468,11 @@ scroll-view {
   display: block;
   font-size: 40rpx;
   line-height: 1;
+  /* 与放大镜同源的 4rpx 光学偏移，字身中心才落在格子中心 */
+  transform: translateX(4rpx);
 }
 
-/* 顶栏入口：常态是「图标 + 名字」的胶囊，三个等宽（686 = 3×186 + 3×16 + 搜索 80）；
+/* 顶栏入口：常态是「图标 + 名字」的胶囊，三个等宽（686 = 搜索 164 + 3×158 + 3×16）；
    收起来时宽度收到与高一致，只剩图标。宽度跟 --search-h 走，所以上滑收进胶囊那一行时跟着一起变矮变圆 */
 .top-action {
   position: relative;
@@ -471,7 +480,7 @@ scroll-view {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 186rpx;
+  width: 158rpx;
   height: var(--search-h, 80rpx);
   padding: 0 12rpx;
   border-radius: var(--radius-pill);
