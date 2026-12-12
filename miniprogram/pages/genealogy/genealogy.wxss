@@ -433,15 +433,45 @@ scroll-view {
   min-width: 80rpx;
 }
 
-/* 顶栏入口：常态是「图标 + 名字」的胶囊，四个等宽；收起来时宽度收到与高一致，只剩图标。
-   宽度跟 --search-h 走，所以上滑收进胶囊那一行时会跟着一起变矮变圆 */
+/* 拍照识别收在搜索框尾部：前面一道短分隔线，跟框一起升降 */
+.recognize-btn {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80rpx;
+  height: calc(var(--search-h, 80rpx) - 16rpx);
+  margin-left: 8rpx;
+  color: var(--color-black-min);
+}
+
+.recognize-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1rpx;
+  height: 32rpx;
+  margin-top: -16rpx;
+  background-color: var(--color-gray-normal);
+}
+
+.recognize-btn .iconfont {
+  display: block;
+  font-size: 40rpx;
+  line-height: 1;
+}
+
+/* 顶栏入口：常态是「图标 + 名字」的胶囊，三个等宽（686 = 3×186 + 3×16 + 搜索 80）；
+   收起来时宽度收到与高一致，只剩图标。宽度跟 --search-h 走，所以上滑收进胶囊那一行时跟着一起变矮变圆 */
 .top-action {
   position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 134rpx;
+  width: 186rpx;
   height: var(--search-h, 80rpx);
   padding: 0 12rpx;
   border-radius: var(--radius-pill);
@@ -479,7 +509,7 @@ scroll-view {
 .top-action-icon {
   display: block;
   flex-shrink: 0;
-  font-size: 34rpx;
+  font-size: 36rpx;
   line-height: 1;
 }
 
@@ -494,7 +524,7 @@ scroll-view {
   max-width: 64rpx;
   margin-left: 8rpx;
   overflow: hidden;
-  font-size: 24rpx;
+  font-size: 26rpx;
   font-weight: 600;
   letter-spacing: 1rpx;
   white-space: nowrap;
@@ -511,6 +541,20 @@ scroll-view {
   max-width: 0;
   margin-left: 0;
   opacity: 0;
+}
+
+/* 只剩图标时按圆钮中心绝对对中：不依赖那段已收成 0 宽的名字。
+   这套字体图标的光学中心比字身偏左 4rpx，补回来才真的居中 */
+.search-row.compact .top-action-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -18rpx 0 0 -18rpx;
+  transform: translateX(4rpx);
+}
+
+.search-row.compact .top-action-icon-sort {
+  transform: translateX(4rpx) rotate(90deg);
 }
 
 .filter-count {

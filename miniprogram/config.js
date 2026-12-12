@@ -58,7 +58,7 @@ module.exports = {
     // 首页，pages/genealogy/genealogy
     genealogy: {
       share_tip: "发现身边校园猫咪",
-      search_tip: "搜索猫猫名字或昵称",
+      search_tip: "搜索名称/昵称",
       filter_tip: "点此可以排序及筛选",
       new_photo_tip: "新照片",
       no_photo_tip: "暂无封面照片...",

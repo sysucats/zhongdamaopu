@@ -14,16 +14,15 @@
 </view>
 
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
-<!-- 这一排是搜索框 + 四个入口。入口平时是「图标 + 名字」的胶囊，搜索收成一枚放大镜；
+<!-- 这一排是搜索框 + 三个入口。入口平时是「图标 + 名字」的胶囊，搜索收成一枚放大镜；
      点开搜索或页面往上滑，入口收成只有图标的圆钮，把宽度让给搜索框 -->
 <view id='search' class='search-row {{actionsCompact ? "compact" : ""}}' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
+  <!-- 拍照识别收在搜索框尾部，只有框展开时出现 -->
   <search-bar class='search-field' variant='glass' icon-only='{{!actionsCompact}}' focus='{{searchFocus}}' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear' bind:tapicon='onSearchTap'>
+    <view class='recognize-btn' wx:if='{{showRecognize && actionsCompact}}' bind:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
+      <view class='iconfont icon-camera'></view>
+    </view>
   </search-bar>
-
-  <view class='top-action' wx:if="{{showRecognize}}" hover-class='pressed' hover-stay-time='80' bind:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
-    <view class='iconfont icon-camera top-action-icon'></view>
-    <text class='top-action-text'>识猫</text>
-  </view>
 
   <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="猫片墙">
     <view class='iconfont icon-photo top-action-icon'></view>
@@ -108,7 +107,7 @@
 </view>
 
 
-<scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
+<scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' data-so='{{searchOpen ? 1 : 0}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
   <!-- 给浮动搜索栏让出位置 -->
   <view class='search-spacer'></view>
   <!-- 校区外显筛选 -->

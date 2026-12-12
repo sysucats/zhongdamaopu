@@ -48,6 +48,8 @@
 .search-bar.icon-only .search-icon {
   margin-right: 0;
   color: var(--color-black-min);
+  /* 这套字体图标的光学中心比字身偏左，补 4rpx 才看着居中（同首页顶栏入口） */
+  transform: translateX(4rpx);
 }
 
 .search-bar.icon-only .search-input,

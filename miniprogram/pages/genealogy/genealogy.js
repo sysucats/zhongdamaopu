@@ -1264,6 +1264,20 @@ Page({
     this.jsData.searchTapTimer = setTimeout(() => this.setData({ searchFocus: true }), 120);
   },
 
+  // 搜索开着时开始滑列表：立刻缩回常态，输入框恢复成已生效的搜索词，键盘一起收掉
+  closeSearchOnScroll: function() {
+    if (!this.data.searchOpen) return;
+    clearTimeout(this.jsData.searchTapTimer);
+    this.jsData.searchEditing = false; // 失焦回调不必再处理一遍
+    if (wx.hideKeyboard) wx.hideKeyboard();
+    this.setData({
+      filters_input: this.data.filters_search,
+      searchOpen: false,
+      searchFocus: false,
+      actionsCompact: !!this.jsData.navCollapsed,
+    });
+  },
+
   fSearchFocus: function() {
     clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
     clearTimeout(this.jsData.searchTapTimer);
