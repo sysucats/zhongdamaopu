@@ -52,8 +52,8 @@
   justify-content: center;
   margin-right: 0;
   color: var(--color-black-min);
-  /* 这套字体图标的光学中心比字身偏左，补 4rpx 才看着居中（同首页顶栏入口） */
-  transform: translateX(4rpx);
+  /* 字身 1024 宽、墨迹 0~904，墨迹中心比字身中心偏左，补 2rpx 才看着居中（同首页顶栏入口） */
+  transform: translateX(2rpx);
 }
 
 .search-bar.icon-only .search-input,
