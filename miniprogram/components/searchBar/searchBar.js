@@ -15,6 +15,8 @@ Component({
     // 键盘确认键：搜索后可能新建的场景用 done
     confirmType: { type: String, value: 'search' },
     variant: { type: String, value: 'surface' },
+    // 只留一枚放大镜（首页顶栏常态）：输入框不渲染，点一下由页面展开再唤键盘
+    iconOnly: { type: Boolean, value: false },
   },
 
   data: {
@@ -23,6 +25,11 @@ Component({
   },
 
   methods: {
+    // iconOnly 时整个框只有一枚放大镜，点它是「要开始搜了」，交给页面展开再唤键盘
+    onRootTap() {
+      if (this.data.iconOnly) this.triggerEvent('tapicon');
+    },
+
     onInput(e) {
       const value = e.detail.value;
       this.setData({ inputValue: value });

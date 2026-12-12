@@ -427,13 +427,14 @@ scroll-view {
   will-change: transform;
 }
 
-/* 搜索框本体见 components/searchBar */
+/* 搜索框本体见 components/searchBar。常态收成一枚放大镜，点开后（.compact 时）占满剩下的宽度 */
 .search-field {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 80rpx;
 }
 
-/* 拍照识别：框内尾部图标，前面一道短分隔线 */
+/* 拍照识别收在搜索框尾部：前面一道短分隔线，跟框一起升降。
+   没有输入框时（.solo）占胶囊右半边，和左半边的放大镜等分，中间那道线就是两者的分界 */
 .recognize-btn {
   position: relative;
   flex-shrink: 0;
@@ -444,6 +445,21 @@ scroll-view {
   height: calc(var(--search-h, 80rpx) - 16rpx);
   margin-left: 8rpx;
   color: var(--color-black-min);
+}
+
+/* 没有输入框时：放大镜和相机各占一半。两边都用 flex:1 严格均分，
+   竖线画在相机格的 left:0，也就是两格交界处 —— 内容盒 81 + 左边框 1 = 82，
+   正好是 164rpx 胶囊的几何中心。写死宽度会让两格差 2rpx，肉眼就看得出来 */
+.recognize-btn.solo {
+  flex: 1 1 0;
+  width: auto;
+  height: var(--search-h, 80rpx);
+  margin-left: 0;
+}
+
+/* 与胶囊里的放大镜同字号，两个图标墨迹大小一致 */
+.recognize-btn.solo .iconfont {
+  font-size: 36rpx;
 }
 
 .recognize-btn::before {
@@ -461,85 +477,105 @@ scroll-view {
   display: block;
   font-size: 40rpx;
   line-height: 1;
+  /* 同放大镜的 2rpx 墨迹补偿（40rpx 字号下实测 1.7rpx，取整 2rpx） */
+  transform: translateX(2rpx);
 }
 
-/* 喵地图入口：与排序按钮同尺寸同材质，点开全屏地图 */
-.map-btn {
+/* 顶栏入口：常态是「图标 + 名字」的胶囊，三个等宽（686 = 搜索 164 + 3×158 + 3×16）；
+   收起来时宽度收到与高一致，只剩图标。宽度跟 --search-h 走，所以上滑收进胶囊那一行时跟着一起变矮变圆 */
+.top-action {
   position: relative;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--search-h, 80rpx);
+  width: 158rpx;
   height: var(--search-h, 80rpx);
-  border-radius: 50%;
+  /* 左侧少 1rpx：图标墨迹比字身框偏左，按字身框居中会让「图标 + 名字」这一组看着压右 */
+  padding: 0 13rpx 0 11rpx;
+  border-radius: var(--radius-pill);
   border: 1rpx solid var(--glass-border);
   background-color: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: var(--color-black-min);
   box-sizing: border-box;
-  transition: transform 0.15s ease;
-}
-
-/* 按下：轻微缩小，松手回弹 */
-.map-btn.pressed {
-  transform: scale(0.9);
-}
-
-/* 与排序按钮图标同一套写法：block 子项交给父级 flex 居中，再补同样的 4rpx 光学偏移（见 .filter-btn .iconfont） */
-.map-btn .iconfont {
-  display: block;
-  font-size: var(--font-size-page);
-  line-height: 1;
-  transform: translateX(4rpx);
-}
-
-/* 排序与筛选合成一个按钮：生效时浅黄底黄描边，已筛项数角标挂在右上角 */
-.filter-btn {
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--search-h, 80rpx);
-  height: var(--search-h, 80rpx);
-  border-radius: 50%;
-  border: 1rpx solid var(--glass-border);
-  background-color: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--color-black-min);
-  box-sizing: border-box;
-  /* 状态切换与筛选卡片弹出同时长、同曲线；宽高由 collapseNav.wxs 逐帧写，不加过渡 */
-  transition: background-color 0.25s cubic-bezier(.3, .7, .2, 1), border-color 0.25s cubic-bezier(.3, .7, .2, 1),
+  transition: width 0.18s cubic-bezier(.3, .7, .2, 1), padding 0.18s cubic-bezier(.3, .7, .2, 1),
+    background-color 0.25s cubic-bezier(.3, .7, .2, 1), border-color 0.25s cubic-bezier(.3, .7, .2, 1),
     border-width 0.25s cubic-bezier(.3, .7, .2, 1), color 0.25s cubic-bezier(.3, .7, .2, 1), transform 0.15s ease;
 }
 
 /* 按下：轻微缩小，松手回弹 */
-.filter-btn.pressed {
-  transform: scale(0.9);
+.top-action.pressed {
+  transform: scale(0.94);
 }
 
-.filter-btn .iconfont {
-  display: block;
-  font-size: var(--font-size-page);
-  line-height: 1;
-  /* 双向箭头转 90° 成上下箭头，表示「排序与筛选」；转完视觉中心偏左，补回约 2px */
-  transform: translateX(4rpx) rotate(90deg);
-}
-
-/* 卡片展开中：白底黄描边 */
-.filter-btn.open {
+/* 筛选卡片展开中：白底黄描边 */
+.top-action.open {
   border: 3rpx solid var(--color-primary);
   background-color: var(--color-surface);
   color: var(--color-primary-text);
 }
 
-.filter-btn.active {
+/* 有筛选或非默认排序生效：浅黄底黄描边，已筛项数角标挂在右上角 */
+.top-action.active {
   border: 3rpx solid var(--color-primary);
   background-color: var(--color-primary-light);
   color: var(--color-primary-text);
+}
+
+/* 图标：block 子项交给父级 flex 居中；字体图标统一 line-height: 1，避免基线偏移 */
+.top-action-icon {
+  display: block;
+  flex-shrink: 0;
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+/* 双向箭头转 90° 成上下箭头，表示「排序与筛选」 */
+.top-action-icon-sort {
+  transform: rotate(90deg);
+}
+
+/* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步 */
+.top-action-text {
+  flex-shrink: 0;
+  max-width: 64rpx;
+  margin-left: 8rpx;
+  overflow: hidden;
+  font-size: 26rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  white-space: nowrap;
+  transition: max-width 0.18s cubic-bezier(.3, .7, .2, 1), margin-left 0.18s cubic-bezier(.3, .7, .2, 1),
+    opacity 0.12s linear;
+}
+
+.search-row.compact .top-action {
+  width: var(--search-h, 80rpx);
+  padding: 0;
+}
+
+.search-row.compact .top-action-text {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+
+/* 只剩图标时按圆钮中心绝对对中：不依赖那段已收成 0 宽的名字。
+   字体量过：字身框 1024 宽，墨迹从 0 画到 892~935，墨迹中心比字身中心偏左约 2rpx；
+   但真机上按 2rpx 补会显得压右，取一半 1rpx 更接近视觉中心 */
+.search-row.compact .top-action-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -18rpx 0 0 -18rpx;
+  transform: translateX(1rpx);
+}
+
+/* 筛选图标转了 90°，横向占用的是它原本的纵向——那个方向墨迹正好在 em 中心，不用补 */
+.search-row.compact .top-action-icon-sort {
+  transform: rotate(90deg);
 }
 
 .filter-count {
@@ -882,7 +918,7 @@ scroll-view {
   position: absolute;
   top: calc(100% + 8rpx);
   right: 0;
-  width: var(--search-h, 80rpx);
+  width: 100%;
   pointer-events: none;
   opacity: 1;
 

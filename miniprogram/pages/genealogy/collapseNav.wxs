@@ -87,6 +87,19 @@ function onScroll(e, ins) {
   var y = e.detail.scrollTop;
   if (state.target !== 1 && y > m.on) animateTo(ins, state, 1);
   else if (state.target === 1 && y < m.off) animateTo(ins, state, 0);
+
+  // 搜索开着就开始滑列表：马上把搜索框缩回去（键盘一并收），不等收起阈值。
+  // 只在首次滚动时喊一次，data-so 变回 0 后再重新武装
+  var so = e.currentTarget.dataset.so;
+  if (so) {
+    if (!state.soTold) {
+      state.soTold = true;
+      ins.callMethod('closeSearchOnScroll');
+    }
+  } else {
+    state.soTold = false;
+  }
+
   watchSettle(ins, state);
 }
 

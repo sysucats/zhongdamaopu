@@ -14,21 +14,29 @@
 </view>
 
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
-<view id='search' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
-  <!-- 胶囊搜索框：识别收进框尾；地图、筛选为两个独立圆钮，筛选生效时显示已筛项数 -->
-  <search-bar class='search-field' variant='glass' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
-    <view class='recognize-btn' bind:tap='clickRecognize' wx:if="{{showRecognize}}" aria-role="button" aria-label="拍照识别">
+<!-- 这一排是搜索框 + 三个入口。入口平时是「图标 + 名字」的胶囊，搜索收成一枚放大镜；
+     点开搜索或页面往上滑，入口收成只有图标的圆钮，把宽度让给搜索框 -->
+<view id='search' class='search-row {{actionsCompact ? "compact" : ""}}' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
+  <!-- 放大镜点开搜索；尾部相机直接进拍照识别（catchtap 挡住这次点击，别把搜索也拉起来） -->
+  <search-bar class='search-field' variant='glass' icon-only='{{!actionsCompact}}' focus='{{searchFocus}}' placeholder='{{searchTip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear' bind:tapicon='onSearchTap'>
+    <view class='recognize-btn {{actionsCompact ? "" : "solo"}}' wx:if='{{showRecognize}}' catch:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
       <view class='iconfont icon-camera'></view>
     </view>
   </search-bar>
 
-  <!-- 喵地图入口：与排序按钮同尺寸的玻璃圆钮 -->
-  <view class='map-btn' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
-    <view class='iconfont icon-map-pin'></view>
+  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="喵影墙">
+    <view class='iconfont icon-photo top-action-icon'></view>
+    <text class='top-action-text'>喵影</text>
   </view>
 
-  <view class='filter-btn {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
-    <view class='iconfont icon-switch-horizontal'></view>
+  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
+    <view class='iconfont icon-map-pin top-action-icon'></view>
+    <text class='top-action-text'>地图</text>
+  </view>
+
+  <view class='top-action {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
+    <view class='iconfont icon-switch-horizontal top-action-icon top-action-icon-sort'></view>
+    <text class='top-action-text'>筛选</text>
     <view class='filter-count' wx:if="{{filters_count}}">{{filters_count}}</view>
     <!-- 「点此进行筛选」提示挂在按钮里，跟着按钮定位（按钮位置随胶囊和搜索栏收起变化） -->
     <view class="adopt-filter-tip {{show_filter_tip? '': 'hide'}}" aria-hidden="true">
@@ -99,7 +107,7 @@
 </view>
 
 
-<scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
+<scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' data-so='{{searchOpen ? 1 : 0}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
   <!-- 给浮动搜索栏让出位置 -->
   <view class='search-spacer'></view>
   <!-- 校区外显筛选 -->

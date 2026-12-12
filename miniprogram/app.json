@@ -5,7 +5,8 @@
     "pages/news/news",
     "pages/leaderboard/leaderboard",
     "pages/followFeed/followFeed",
-    "pages/map/map"
+    "pages/map/map",
+    "pages/gallery/gallery"
   ],
   "subPackages": [
     {

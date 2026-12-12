@@ -1,0 +1,567 @@
+/* 状态胶囊与全站同一套（.tag / .status-*） */
+@import "/pages/public/wxss/tag.wxss";
+
+/* =========================================================
+   配色策略：跟随上游主题变量（app.wxss 中 page {} 声明的 --color-*）
+   - 中性色：--color-bg-page / --color-text-main / --color-text-secondary
+             --color-text-muted / --color-surface / --color-border / --color-gray
+   - 品牌黄：--color-primary (#ffd101) 主色、--color-primary-dark (#dfb600) 深档
+   - 下方仍存在少量 rgba 字面量，均为「主题色 + 透明度」的派生色：
+     小程序 WXSS 无法从 hex 变量直接派生 alpha，故保留字面量，其 RGB 与
+     对应 --color-* 保持一致，改主题时需同步这些 RGB。
+   ========================================================= */
+page {
+  height: 100%;
+  background-color: var(--color-bg-page);
+  color: var(--color-text-main);
+  overflow: hidden;
+}
+
+.page {
+  position: relative;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  /* 顶部一层极淡的品牌黄光晕，画面之外还有一层空间
+     rgba(255,209,1,*) = --color-primary #ffd101 的透明度版 */
+  background:
+    radial-gradient(120% 46% at 50% 0%, rgba(255, 209, 1, 0.16) 0%, rgba(255, 209, 1, 0) 64%),
+    radial-gradient(90% 40% at 0% 100%, rgba(255, 209, 1, 0.10) 0%, rgba(255, 209, 1, 0) 60%),
+    var(--color-bg-page);
+}
+
+/* ============ 墙面：从最上沿铺到底部，含浮岛 tabBar 后面 ============ */
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+  z-index: 0;
+}
+
+.bands {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  /* 行间留一点缝，让每一条带子是独立的，不是一整块 */
+  padding: 2rpx 0;
+  box-sizing: border-box;
+}
+
+.band {
+  overflow: hidden;
+  min-height: 0;
+  /* flex-grow 由 wxml 行内 style 按档位注入，三档拉开节奏 */
+  flex: 1 1 0%;
+  margin-bottom: 6rpx;
+}
+.band:last-child {
+  margin-bottom: 0;
+}
+
+.track {
+  display: inline-flex;
+  width: max-content;
+  height: 100%;
+  will-change: transform;
+}
+/* 宽行向左漂、窄行向右漂 */
+.dir-l {
+  animation: marqueeL linear infinite;
+}
+.dir-r {
+  animation: marqueeR linear infinite;
+}
+
+@keyframes marqueeL {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes marqueeR {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+/* ============ 格子 ============ */
+.cell {
+  position: relative;
+  flex-shrink: 0;
+  margin-right: 6rpx;
+  border: 2rpx solid rgba(0, 0, 0, 0.05);
+  border-radius: 16rpx;
+  overflow: hidden;
+  /* rgba(255,209,1,*) = --color-primary #ffd101 的透明度版 */
+  background: rgba(255, 209, 1, 0.09);
+  /* 极细描边 + 一点投影：浅色墙上每格有轮廓，不糊成一团
+     rgba(223,182,0,*) = --color-primary-dark #dfb600 的透明度版 */
+  box-shadow: 0 6rpx 18rpx rgba(223, 182, 0, 0.10);
+  /* 逐张错峰淡入：开局不是「啪」地铺满，墙慢慢显影 */
+  animation: cellIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cell:last-child {
+  margin-right: 0;
+}
+
+/* 三档格宽：hero 最宽，wide 次之，tall 最窄 */
+.cell--hero {
+  width: 430rpx;
+  border-radius: 20rpx;
+}
+.cell--wide {
+  width: 336rpx;
+  border-radius: 16rpx;
+}
+.cell--tall {
+  width: 238rpx;
+  border-radius: 14rpx;
+}
+
+.cell-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.001);
+}
+
+@keyframes cellIn {
+  from { opacity: 0; transform: scale(1.07); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* 每格底部压一点暗，让照片更有质感，也压住亮图的刺眼感 */
+.cell-veil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44%;
+  background: linear-gradient(to top, rgba(16, 22, 15, 0.18) 0%, rgba(16, 22, 15, 0) 100%);
+  pointer-events: none;
+}
+
+/* ============ 四面渐隐（渐到浅色底）============
+   rgba(245,245,245,*) = --color-bg-page #f5f5f5 的透明度版 */
+.fade {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}
+.fade.top {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(
+    to bottom,
+    rgba(245, 245, 245, 0.97) 0%,
+    rgba(245, 245, 245, 0.72) 38%,
+    rgba(245, 245, 245, 0.24) 74%,
+    rgba(245, 245, 245, 0) 100%
+  );
+}
+.fade.bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  background: linear-gradient(
+    to top,
+    rgba(245, 245, 245, 0.99) 0%,
+    rgba(245, 245, 245, 0.80) 32%,
+    rgba(245, 245, 245, 0.34) 68%,
+    rgba(245, 245, 245, 0) 100%
+  );
+}
+/* 左右各 100rpx：看得到「有图进来」，但读不出细节 */
+.fade.left {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100rpx;
+  background: linear-gradient(to right, rgba(245, 245, 245, 0.95) 0%, rgba(245, 245, 245, 0) 100%);
+}
+.fade.right {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 100rpx;
+  background: linear-gradient(to left, rgba(245, 245, 245, 0.95) 0%, rgba(245, 245, 245, 0) 100%);
+}
+
+/* ============ HUD：原生导航栏之下贴一行，不占布局 ============ */
+.hud {
+  position: fixed;
+  left: 34rpx;
+  top: 24rpx;
+  z-index: 20;
+  pointer-events: none;
+}
+.hud-row {
+  display: flex;
+  align-items: center;
+}
+.hud-dot {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 14rpx;
+  border-radius: 50%;
+  background: var(--color-primary-dark);
+  /* rgba(223,182,0,*) = --color-primary-dark #dfb600 的透明度版 */
+  box-shadow: 0 0 12rpx rgba(223, 182, 0, 0.6);
+}
+.hud-kicker {
+  color: var(--color-text-main);
+  font-size: 22rpx;
+  font-weight: 800;
+  letter-spacing: 6rpx;
+}
+.hud-sep {
+  margin: 0 12rpx;
+  color: var(--color-text-muted);
+  font-size: 18rpx;
+}
+.hud-count {
+  color: var(--color-text-secondary);
+  font-size: 21rpx;
+  letter-spacing: 1rpx;
+}
+/* HUD 下一道黄色细光：给标识一个落点，不至于飘在图上 */
+.hud-line {
+  margin-top: 14rpx;
+  width: 132rpx;
+  height: 2rpx;
+  border-radius: 2rpx;
+  background: linear-gradient(90deg, rgba(223, 182, 0, 0.55), rgba(223, 182, 0, 0.06) 60%, rgba(223, 182, 0, 0));
+}
+
+/* ============ 底部悬浮入口：普通页没有 tabBar，贴着底部安全区 ============ */
+.wall-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 186rpx;
+  bottom: calc(186rpx + constant(safe-area-inset-bottom));
+  bottom: calc(186rpx + env(safe-area-inset-bottom));
+  text-align: center;
+  z-index: 2;
+  pointer-events: none;
+  color: var(--color-text-secondary);
+  font-size: 21rpx;
+  letter-spacing: 2rpx;
+  animation: tipBreath 3.4s ease-in-out infinite;
+}
+
+.dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 96rpx;
+  bottom: calc(96rpx + constant(safe-area-inset-bottom));
+  bottom: calc(96rpx + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+@keyframes tipBreath {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.all-btn {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 36rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1rpx solid rgba(223, 182, 0, 0.40);
+  -webkit-backdrop-filter: blur(24rpx) saturate(160%);
+  backdrop-filter: blur(24rpx) saturate(160%);
+  box-shadow:
+    0 10rpx 30rpx rgba(223, 182, 0, 0.16),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.95);
+  pointer-events: auto;
+}
+.all-btn-hover {
+  /* rgba(255,209,1,*) = --color-primary #ffd101 的透明度版 */
+  background: rgba(255, 209, 1, 0.12);
+  transform: scale(0.98);
+}
+.all-text {
+  color: var(--color-text-main);
+  font-size: 25rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+}
+.all-arrow {
+  margin-left: 8rpx;
+  color: var(--color-primary-dark);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ============ 加载 / 空态 ============ */
+.loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hint-text {
+  color: var(--color-text-muted);
+  font-size: 26rpx;
+  letter-spacing: 2rpx;
+}
+.empty-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 60rpx;
+}
+.empty-icon {
+  font-size: 64rpx;
+  margin-bottom: 18rpx;
+}
+.empty-text {
+  color: var(--color-text-secondary);
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.empty-sub {
+  margin-top: 12rpx;
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  text-align: center;
+  line-height: 1.65;
+}
+
+/* =========================================================
+   点开一张：卡片弹层。排布沿用首页卡片 —— 照片铺到卡片上沿，
+   名字与状态压在照片底部渐隐层上，图下一行星级 + 张数，底栏管点赞与详情
+   ========================================================= */
+/* 照片横向铺满弹窗（抵消弹层的左右留白），只有上沿跟着弹窗一起圆 */
+.pc-photo {
+  position: relative;
+  height: 560rpx;
+  margin: 0 calc(-1 * var(--space-lg));
+  overflow: hidden;
+  border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+  background-color: var(--color-gray-light);
+}
+.pc-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 关闭：与首页照片上的磨砂胶囊同款，压在右上角 */
+.pc-close {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  border: 1rpx solid var(--glass-dark-border);
+  background-color: var(--glass-dark-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-text-inverse);
+}
+.pc-close .iconfont {
+  font-size: 26rpx;
+  line-height: 1;
+}
+
+.pc-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 92rpx 28rpx 20rpx;
+  background: var(--grad-photo-overlay);
+  color: var(--color-text-inverse);
+}
+
+.pc-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pc-name {
+  max-width: 380rpx;
+  overflow: hidden;
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pc-gender {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: 10rpx;
+}
+
+.pc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}
+.pc-chips .cat-status-rows {
+  display: flex;
+}
+/* 花色、位置：白色半透明胶囊，尺寸同状态标签 */
+.pc-chip {
+  background-color: var(--glass-light-bg);
+  -webkit-backdrop-filter: blur(12rpx);
+  backdrop-filter: blur(12rpx);
+  color: inherit;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+.pc-chip .iconfont {
+  margin-right: 6rpx;
+  font-size: 22rpx;
+  line-height: 1;
+}
+.pc-credit {
+  color: var(--color-text-inverse-secondary);
+  font-size: 20rpx;
+}
+
+/* 图下：左星级右张数，和首页卡片底栏同一种信息密度 */
+.pc-info {
+  padding: 24rpx 0 8rpx;
+}
+.pc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.pc-stars {
+  display: flex;
+  align-items: center;
+  /* 星标 28rpx、分数 26rpx：行高统一压成 1，两者中线才落在同一水平线上 */
+  line-height: 1;
+}
+.pc-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 6rpx;
+}
+.pc-star.gray {
+  filter: grayscale(100%);
+  opacity: 0.3;
+}
+/* image 默认按基线排，行盒基线下还有字体下沉空间，图会往下坠几 rpx；改成块级后才是真正的盒子居中 */
+.pc-star image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pc-score {
+  margin-left: 8rpx;
+  color: var(--color-primary-dark);
+  font-size: 26rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+.pc-count {
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+}
+.pc-note {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+}
+
+/* 底栏：点赞在左，进猫咪主页在右 */
+.pc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.pc-hover {
+  opacity: 0.7;
+}
+.pc-like {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 128rpx;
+  height: 76rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--color-gray);
+  color: var(--color-text-secondary);
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+/* 赞过：淡黄底、黄描边，心也换成实心 */
+.pc-like.on {
+  color: var(--color-primary-text);
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+}
+.pc-like .iconfont {
+  font-size: 32rpx;
+  line-height: 1;
+  margin: 0;
+}
+.pc-like-num {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pc-go {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
+  border-radius: 999rpx;
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+  font-size: 27rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+.pc-go.ghost {
+  flex: 0 0 auto;
+  min-width: 128rpx;
+  padding: 0 40rpx;
+  background: var(--color-surface);
+  border: 1rpx solid var(--color-gray);
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
