@@ -62,7 +62,6 @@ Page({
     filters_search: '',
     // 每次重新加载列表时加 1，交给 collapseNav.wxs：列表回到顶部，搜索栏随之展开
     navReset: 0,
-    filters_empty: true,
     filters_count: 0,
     // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
     sort_key: 'default',
@@ -470,7 +469,6 @@ Page({
       navReset: this.data.navReset + 1,
       catsMax: cat_count,
       loadnomore: false,
-      filters_empty: Object.keys(query).length === 0,
     });
     
     await Promise.all([
@@ -1187,7 +1185,6 @@ Page({
     )).length;
     this.setData({ 
       filters_active: hasUserFilters,
-      filters_empty: !hasUserFilters,
       filters_count,
     });
     
@@ -1424,15 +1421,6 @@ Page({
     
     this.showFilterTip();
     wx.setStorageSync(key, new Date());
-  },
-
-  async clickBackFirstPageBtn() {
-    if (this.jsData.pageLoadingLock) return false;
-    this.lockBtn();
-    // 先清搜索词再重置筛选，只由 fReset 加载一次
-    this.setData({ filters_input: '', filters_search: '' });
-    await this.fReset();
-    this.unlockBtn();
   },
 
   async loadNews() {

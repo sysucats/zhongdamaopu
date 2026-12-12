@@ -228,11 +228,6 @@
   <image class="logo shake" src="/pages/public/images/button/find_adopt.png"></image>
   <view class="count">{{adopt_count}}{{text_cfg.genealogy.adopt_btn}}</view>
 </view>
-<!-- 返回首页 -->
-<view wx:if="{{!filters_empty}}" id="back-to-firstpage" bindtap="clickBackFirstPageBtn">
-  <image class="back-btn" src="/pages/public/images/button/back_to_first_page.png"></image>
-</view>
-
 <!-- 公告弹窗 -->
 <view class="news-container">
   <newsModal id='newsModal' 

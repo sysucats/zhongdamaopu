@@ -888,17 +888,6 @@ scroll-view {
   transform: translateZ(0);
 }
 
-/* 返回首页 */
-#back-to-firstpage {
-  position: fixed;
-  bottom: 200rpx;
-  right: 30rpx;
-  z-index: 50;
-
-  filter: drop-shadow(0 0 5rpx var(--color-gray-dark));
-  transform: translateZ(0);
-}
-
 #find-adopt .logo {
   width: 99rpx;
   height: 50rpx;
@@ -1022,13 +1011,6 @@ scroll-view {
   }
 }
 
-
-#back-to-firstpage .back-btn {
-  width: 80rpx;
-  height: 80rpx;
-  margin: 0rpx 10rpx;
-  display: block;
-}
 
 .news-container {
   z-index: 99;
