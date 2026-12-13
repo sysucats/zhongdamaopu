@@ -54,8 +54,6 @@
   color: var(--color-black-min);
   /* 与尾部格里的相机同字号，两个图标墨迹大小才一致 */
   font-size: 36rpx;
-  /* 字身 1024 宽、墨迹 0~904，墨迹中心比字身中心偏左，补 2rpx 才看着居中（同首页顶栏入口） */
-  transform: translateX(2rpx);
 }
 
 .search-bar.icon-only .search-input,

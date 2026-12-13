@@ -44,6 +44,7 @@ Page({
     filters_show: false,
     filters_tab_counts: [],
     filterBodyH: 0,
+    filterBodyScroll: false,
     campus_on: [],
     // 自定义导航栏：尺寸变量（挂在根节点）、折叠参数（给 collapseNav.wxs）、筛选卡片起点
     navVars: '',
@@ -964,14 +965,21 @@ Page({
     this.setData({ ...extra, filters, filters_tab_counts, campus_on }, () => this.fitFilterBody());
   },
 
-  // 内容区高度跟着当前页签的内容走，配合 CSS 的 height 过渡平滑伸缩；超过 max-height 时由 CSS 截住、内部滚动
+  // 内容区高度跟着当前页签的内容走，配合 CSS 的 height 过渡平滑伸缩；超过 max-height 时由 CSS 截住、内部滚动。
+  // 只有内容真的超出时才开滚动：放得下还开着，内容会被拖动几像素（还有 iOS 的回弹），像面板没放稳
   fitFilterBody: function () {
     if (!this.data.filters_show) return;
-    this.createSelectorQuery().select('.filter-body-inner').boundingClientRect(rect => {
-      if (rect && rect.height && rect.height !== this.data.filterBodyH) {
-        this.setData({ filterBodyH: rect.height });
+    const query = this.createSelectorQuery();
+    query.select('.filter-body-inner').boundingClientRect();
+    query.select('.filter-body-wrap').fields({ computedStyle: ['max-height'] });
+    query.exec(([rect, wrap]) => {
+      if (!rect || !rect.height) return;
+      const maxH = wrap ? parseFloat(wrap['max-height']) : NaN;
+      const filterBodyScroll = !(maxH > 0) || rect.height > maxH + 1;
+      if (rect.height !== this.data.filterBodyH || filterBodyScroll !== this.data.filterBodyScroll) {
+        this.setData({ filterBodyH: rect.height, filterBodyScroll });
       }
-    }).exec();
+    });
   },
 
   // 面板里点选项：data-cat 为分类下标，data-item 为分类内选项下标（缺省表示点分类本身）

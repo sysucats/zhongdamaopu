@@ -65,7 +65,7 @@
 
   <!-- 外层按内容高度做过渡（scroll-view 自身不吃 height 过渡），内层量高度；切页签、展开区域时卡片平滑伸缩 -->
   <view class='filter-body-wrap' style='{{filterBodyH ? "height: " + filterBodyH + "px;" : ""}}'>
-  <scroll-view class='filter-body' scroll-y='1'>
+  <scroll-view class='filter-body' scroll-y='{{filterBodyScroll}}'>
     <view class='filter-body-inner'>
     <!-- 排序：单选列表，当前项打勾 -->
     <view class='sort-list' wx:if='{{sort_tab}}' aria-role="radiogroup" aria-label="排序">

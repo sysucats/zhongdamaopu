@@ -279,11 +279,6 @@ scroll-view {
   border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 
-.iconfont {
-  font-size: 25rpx;
-  margin-right: 8rpx;
-}
-
 .card .line {
   display: flex;
   align-items: flex-start;
@@ -478,8 +473,6 @@ scroll-view {
   display: block;
   font-size: 40rpx;
   line-height: 1;
-  /* 同放大镜的 2rpx 墨迹补偿（40rpx 字号下实测 1.7rpx，取整 2rpx） */
-  transform: translateX(2rpx);
 }
 
 /* 顶栏入口：常态是「图标 + 名字」的胶囊，三个等宽（686 = 搜索 164 + 3×158 + 3×16）；
@@ -492,8 +485,7 @@ scroll-view {
   justify-content: center;
   width: 158rpx;
   height: var(--search-h, 80rpx);
-  /* 左侧少 1rpx：图标墨迹比字身框偏左，按字身框居中会让「图标 + 名字」这一组看着压右 */
-  padding: 0 13rpx 0 11rpx;
+  padding: 0 12rpx;
   border-radius: var(--radius-pill);
   border: 1rpx solid var(--glass-border);
   background-color: var(--glass-bg);
@@ -547,7 +539,7 @@ scroll-view {
 .top-action-text {
   flex-shrink: 0;
   max-width: 64rpx;
-  margin-left: 8rpx;
+  margin-left: 16rpx;
   overflow: hidden;
   font-size: 26rpx;
   font-weight: 600;
@@ -569,19 +561,16 @@ scroll-view {
 }
 
 /* 只剩图标时按圆钮中心绝对对中：不依赖那段已收成 0 宽的名字。
-   字体量过：字身框 1024 宽，墨迹从 0 画到 892~935，墨迹中心比字身中心偏左约 2rpx；
-   但真机上按 2rpx 补会显得压右，取一半 1rpx 更接近视觉中心 */
+   用四边 0 + margin: auto 居中，不写 -18rpx 负边距：rpx 换算成 px 会取整，负边距和图标宽度取整不一致会差 1px */
 .search-row.compact .top-action-icon {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  margin: -18rpx 0 0 -18rpx;
-  transform: translateX(1rpx);
-}
-
-/* 筛选图标转了 90°，横向占用的是它原本的纵向——那个方向墨迹正好在 em 中心，不用补 */
-.search-row.compact .top-action-icon-sort {
-  transform: rotate(90deg);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  margin: auto;
 }
 
 /* 地图图标放大到 40rpx，居中的负边距跟着按 40 的一半重算 */
@@ -664,6 +653,7 @@ scroll-view {
 
 .sort-row-icon {
   width: 40rpx;
+  margin-right: 8rpx;
   font-size: var(--font-size-page);
   line-height: 1;
   text-align: center;

@@ -163,7 +163,7 @@ page {
   display: flex;
   align-items: center;
 }
-.iconfont {
+.icon-and-text .iconfont {
   font-size: 40rpx;
   margin: 0 var(--space-md) 0 0;
   color: var(--color-black-min);
@@ -213,9 +213,6 @@ page {
   align-items: center;
   gap: var(--space-md);
 }
-.showcase-actions .with-icon .iconfont,
-.showcase-add .iconfont { margin: 0; }
-
 .showcase-edit,
 .showcase-all {
   font-size: var(--font-size-caption);
@@ -334,5 +331,5 @@ page {
 }
 
 .menu-item:active { background: var(--color-gray-light); }
-.right-arrow .iconfont { margin: 0; font-size: 28rpx; color: var(--color-gray-max); }
+.right-arrow .iconfont { font-size: 28rpx; color: var(--color-gray-max); }
 
