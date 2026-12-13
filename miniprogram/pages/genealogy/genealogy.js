@@ -57,6 +57,9 @@ Page({
     searchFocus: false,
     // 搜索框的提示词：展开搜索时给完整提示，收进导航栏那行时只说「搜索」（见 setActionsCompact）
     searchTip: config.text.genealogy.search_tip,
+    // 拍照识别入口的设置是否读回来了：读回来且关掉时，搜索框才把「搜索」两个字露出来
+    // （没读完之前先不露，免得先冒出来再被相机顶掉）
+    recognizeLoaded: false,
     // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
     // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
@@ -299,7 +302,7 @@ Page({
   loadRecognize: async function () {
     const settings = await getGlobalSettings('recognize');
     const showRecognize = settings && settings.showRecognizeBtn === true;
-    this.setData({ showRecognize: !!showRecognize });
+    this.setData({ showRecognize: !!showRecognize, recognizeLoaded: true });
   },
 
   loadFilters: async function (fcampus) {

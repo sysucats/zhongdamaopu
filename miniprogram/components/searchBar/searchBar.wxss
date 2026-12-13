@@ -61,6 +61,30 @@
   display: none;
 }
 
+/* 只留图标又要露名字（首页没开拍照识别、尾部没插槽）：放大镜和名字按一组居中，
+   跟旁边几个入口胶囊一致；放大镜不再占左半边 */
+.search-bar.icon-only.with-label {
+  padding: 0 12rpx;
+  justify-content: center;
+}
+
+.search-bar.icon-only.with-label .search-icon {
+  flex: 0 0 auto;
+  font-size: 36rpx;
+}
+
+/* 名字：字号、字距、行高与首页入口胶囊里的名字对齐（行高取图标字号，flex 居中才落到同一条中线） */
+.search-label {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  line-height: 36rpx;
+  white-space: nowrap;
+  color: var(--color-black-min);
+}
+
 .search-input {
   flex: 1;
   min-width: 0;
