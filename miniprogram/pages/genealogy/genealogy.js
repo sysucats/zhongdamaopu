@@ -904,7 +904,7 @@ Page({
     const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
     this.jsData.navBottom = navBottom;
     const searchTop = navBottom + 24 * rpx;            // 展开：导航栏下方 24rpx
-    const searchArea = searchTop + 80 * rpx + 16 * rpx; // 下方 16rpx + 校区行自带 8rpx，合起来 24rpx
+    const searchArea = searchTop + 80 * rpx + 24 * rpx; // 搜索框高 + 到第一张卡片 24rpx
 
     // 收起轨迹（进度 p 由 collapseNav.wxs 按时间推进）：先收窄变矮，再升进胶囊那一行，全程不碰胶囊。
     // 纵向 qy = 4p³ − 3p⁴，横向 qx = smoothstep(p / ps)，两端速度都为 0。
@@ -1189,10 +1189,11 @@ Page({
     
     // 检查是否有用户定义的过滤条件
     const hasUserFilters = conditions.length > 0;
-    // 筛选按钮角标：生效的筛选维度数（校区、花色、状态各算一个）。
-    // 校区也计入：上滑后校区行会滚出屏幕，且筛选卡片的「校区」标签同样显示数量
+    // 筛选按钮的黄色高亮：生效的筛选维度数（花色、状态各算一个）。
+    // 校区不计入：它单独用按钮右上角的角标显示，不再重复点亮按钮
     const filters_count = filters.filter(mainF => (
-      mainF.key === 'status' ? this.buildStatusConditions(mainF).length > 0 : !mainF.category?.[0]?.all_active
+      mainF.cateKey ? false :
+        mainF.key === 'status' ? this.buildStatusConditions(mainF).length > 0 : !mainF.category?.[0]?.all_active
     )).length;
     this.setData({ 
       filters_active: hasUserFilters,
@@ -1250,20 +1251,6 @@ Page({
       }))
     }));
     
-    this.setData({ filters });
-    await this.fConfirm();
-  },
-  
-  fClickCampus: async function(e) {
-    if (this.jsData.pageLoadingLock) return false;
-    // 外显校区是单选：只亮点中的那个，再点已选中的不取消
-    const index = e.currentTarget.dataset.index;
-    const filters = this.data.filters;
-    if (filters[0].category[index]?.all_active) return false;
-    filters[0].category.forEach((c, i) => {
-      c.all_active = i === index;
-      c.items.forEach(item => { item.active = false; });
-    });
     this.setData({ filters });
     await this.fConfirm();
   },

@@ -26,16 +26,11 @@ scroll-view {
   align-items: center;
 }
 
-/* 浮动搜索栏的占位：纵向 flex 里不允许被压缩 */
+/* 浮动搜索栏的占位：纵向 flex 里不允许被压缩。高度含搜索框到第一张卡片的 24rpx 间距 */
 .search-spacer {
   flex-shrink: 0;
   height: var(--search-area);
   width: 100%;
-}
-
-/* 校区行自带 8rpx 内边距，再加 16rpx，胶囊到卡片的可见间距为 24rpx */
-.cards .h-filter-list {
-  margin-bottom: var(--space-sm);
 }
 
 .card {
@@ -584,22 +579,28 @@ scroll-view {
 /* 圆钮态不用给图标单独定位：名字宽度、外边距归 0 后它就是唯一的在流子项，
    父级的 align-items / justify-content: center 直接把它放在正中，跟按钮多高、多宽无关 */
 
+/* 筛选按钮右上角的校区标签：一个校区写名字，多个写「N 个校区」。
+   贴着按钮上沿挂，高度和字号压到最小，不参与按钮内容的布局 */
 .filter-count {
   position: absolute;
-  top: -6rpx;
-  right: -6rpx;
-  min-width: 32rpx;
-  height: 32rpx;
-  padding: 0 6rpx;
+  top: -12rpx;
+  right: -10rpx;
+  height: 30rpx;
+  padding: 0 10rpx;
   border-radius: var(--radius-pill);
   border: 3rpx solid var(--color-surface);
   background-color: var(--color-primary);
   color: var(--color-black-light);
   font-size: 18rpx;
-  font-weight: 700;
-  line-height: 26rpx;
-  text-align: center;
+  font-weight: 600;
+  line-height: 24rpx;
+  white-space: nowrap;
   box-sizing: border-box;
+}
+
+/* 收进圆钮后按钮只剩 64rpx 宽，名字比按钮还长，挂上去会压到旁边的圆钮，这一行就藏起来 */
+.search-row.compact .filter-count {
+  display: none;
 }
 
 /* 蒙层外层：固定定位 + z-index 自成层叠上下文，mask 组件内部的层级再大也只在 z 60 这一层里，
@@ -1053,10 +1054,4 @@ scroll-view {
   text-align: center;
   color: var(--color-primary);
   font-weight: bold;
-}
-
-/* 校区胶囊行与搜索栏对齐：首尾胶囊距屏幕边缘 32rpx（页面通用边距 --space-lg），扣掉胶囊自带的 8rpx 外边距 */
-.h-filter-scroll .h-filter-content {
-  padding-left: calc(var(--space-lg) - var(--space-xs));
-  padding-right: calc(var(--space-lg) - var(--space-xs));
 }

@@ -4,6 +4,8 @@
 <wxs src="/utils/catStatus.wxs" module="cs" />
 <!-- 滚过阈值后把搜索栏收进胶囊那一行 -->
 <wxs src="./collapseNav.wxs" module="nav" />
+<!-- 筛选按钮右上角挂的校区名 -->
+<wxs src="./campus.wxs" module="camp" />
 
 <!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
 <view class='genealogy-root' style='{{navVars}}'>
@@ -35,10 +37,10 @@
     <text class='top-action-text'>地图</text>
   </view>
 
-  <view class='top-action {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
+  <view class='top-action {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{camp.short(filters) ? '，校区：' + camp.short(filters) : ''}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
     <view class='iconfont icon-switch-horizontal top-action-icon top-action-icon-sort'></view>
     <text class='top-action-text'>筛选</text>
-    <view class='filter-count' wx:if="{{filters_count}}">{{filters_count}}</view>
+    <view class='filter-count' wx:if="{{camp.short(filters)}}">{{camp.short(filters)}}</view>
     <!-- 「点此进行筛选」提示挂在按钮里，跟着按钮定位（按钮位置随胶囊和搜索栏收起变化） -->
     <view class="adopt-filter-tip {{show_filter_tip? '': 'hide'}}" aria-hidden="true">
       <view class="tri"></view>
@@ -111,17 +113,6 @@
 <scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' data-so='{{searchOpen ? 1 : 0}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
   <!-- 给浮动搜索栏让出位置 -->
   <view class='search-spacer'></view>
-  <!-- 校区外显筛选 -->
-  <scroll-view class="h-filter-list h-filter-scroll" scroll-x="1" wx:if="{{filters[0].category.length > 1}}">
-    <view class="h-filter-content">
-      <view class='h-filter-item {{item.all_active? "active": ""}}'  bindtap='fClickCampus' data-index='{{index}}' data-filters_sub="0"
-            wx:for="{{filters[0].category}}" wx:key="name">
-            <image class="location-logo" wx:if="{{! item.all_active}}" src="/pages/public/images/filter/location_gray.png" mode="aspectFit"></image>
-            <image class="location-logo" wx:else src="/pages/public/images/filter/location_active_dark.png" mode="aspectFit"></image>
-            {{item.name}}
-      </view>
-    </view>
-  </scroll-view>
 
   <block wx:for='{{cats}}' wx:key="_id">
     <view class='card {{expandedCatIndex === index ? "wide" : ""}}' id="card-{{index}}" bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
