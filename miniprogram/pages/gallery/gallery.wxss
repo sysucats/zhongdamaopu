@@ -2,19 +2,25 @@
 @import "/pages/public/wxss/tag.wxss";
 
 /* =========================================================
-   配色策略：跟随上游主题变量（app.wxss 中 page {} 声明的 --color-*）
+   配色策略：全部跟随上游主题变量（app.wxss 中 page {} 声明的 --color-*）
    - 中性色：--color-bg-page / --color-text-main / --color-text-secondary
              --color-text-muted / --color-surface / --color-border / --color-gray
-   - 品牌黄：--color-primary (#ffd101) 主色、--color-primary-dark (#dfb600) 深档
-   - 下方仍存在少量 rgba 字面量，均为「主题色 + 透明度」的派生色：
-     小程序 WXSS 无法从 hex 变量直接派生 alpha，故保留字面量，其 RGB 与
-     对应 --color-* 保持一致，改主题时需同步这些 RGB。
+   - 品牌色：--color-primary (#ffd101) 主色、--color-primary-dark (#dfb600) 深档
+   - 需要「主题色 + 透明度」的地方（渐隐、光晕、描边、磨砂底）没法从 hex
+     变量派生 alpha，所以在下面 page 里把用到的几个颜色拆成 RGB 分量变量，
+     规则里只写 rgba(var(--*-rgb), alpha)。换主题时改这三个分量即可。
+   - 唯一与主题无关的字面量是 .cell-veil 的压暗遮罩（照片质感，不跟主题走）
    ========================================================= */
 page {
   height: 100%;
   background-color: var(--color-bg-page);
   color: var(--color-text-main);
   overflow: hidden;
+  /* 与 app.wxss 的 --color-* 一一对应，改主题时同步这三行 */
+  --brand-rgb: 255, 209, 1;      /* --color-primary      #ffd101 */
+  --accent-rgb: 223, 182, 0;     /* --color-primary-dark #dfb600 */
+  --fade-rgb: 245, 245, 245;     /* --color-bg-page      #f5f5f5 */
+  --glass-rgb: 255, 255, 255;    /* --color-surface      #ffffff */
 }
 
 .page {
@@ -25,10 +31,10 @@ page {
   box-sizing: border-box;
   overflow: hidden;
   /* 顶部一层极淡的品牌黄光晕，画面之外还有一层空间
-     rgba(255,209,1,*) = --color-primary #ffd101 的透明度版 */
+     --brand-rgb 即 --color-primary 的分量 */
   background:
-    radial-gradient(120% 46% at 50% 0%, rgba(255, 209, 1, 0.16) 0%, rgba(255, 209, 1, 0) 64%),
-    radial-gradient(90% 40% at 0% 100%, rgba(255, 209, 1, 0.10) 0%, rgba(255, 209, 1, 0) 60%),
+    radial-gradient(120% 46% at 50% 0%, rgba(var(--brand-rgb), 0.16) 0%, rgba(var(--brand-rgb), 0) 64%),
+    radial-gradient(90% 40% at 0% 100%, rgba(var(--brand-rgb), 0.10) 0%, rgba(var(--brand-rgb), 0) 60%),
     var(--color-bg-page);
 }
 
@@ -94,14 +100,14 @@ page {
   position: relative;
   flex-shrink: 0;
   margin-right: 6rpx;
-  border: 2rpx solid rgba(0, 0, 0, 0.05);
+  border: 2rpx solid var(--color-ltblack-transparent);
   border-radius: 16rpx;
   overflow: hidden;
-  /* rgba(255,209,1,*) = --color-primary #ffd101 的透明度版 */
-  background: rgba(255, 209, 1, 0.09);
+  /* --brand-rgb = --color-primary 的分量 */
+  background: rgba(var(--brand-rgb), 0.09);
   /* 极细描边 + 一点投影：浅色墙上每格有轮廓，不糊成一团
-     rgba(223,182,0,*) = --color-primary-dark #dfb600 的透明度版 */
-  box-shadow: 0 6rpx 18rpx rgba(223, 182, 0, 0.10);
+     --accent-rgb = --color-primary-dark 的分量 */
+  box-shadow: 0 6rpx 18rpx rgba(var(--accent-rgb), 0.10);
   /* 逐张错峰淡入：开局不是「啪」地铺满，墙慢慢显影 */
   animation: cellIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -147,7 +153,7 @@ page {
 }
 
 /* ============ 四面渐隐（渐到浅色底）============
-   rgba(245,245,245,*) = --color-bg-page #f5f5f5 的透明度版 */
+   --fade-rgb = --color-bg-page 的分量 */
 .fade {
   position: absolute;
   z-index: 5;
@@ -160,10 +166,10 @@ page {
   height: 22%;
   background: linear-gradient(
     to bottom,
-    rgba(245, 245, 245, 0.97) 0%,
-    rgba(245, 245, 245, 0.72) 38%,
-    rgba(245, 245, 245, 0.24) 74%,
-    rgba(245, 245, 245, 0) 100%
+    rgba(var(--fade-rgb), 0.97) 0%,
+    rgba(var(--fade-rgb), 0.72) 38%,
+    rgba(var(--fade-rgb), 0.24) 74%,
+    rgba(var(--fade-rgb), 0) 100%
   );
 }
 .fade.bottom {
@@ -173,10 +179,10 @@ page {
   height: 36%;
   background: linear-gradient(
     to top,
-    rgba(245, 245, 245, 0.99) 0%,
-    rgba(245, 245, 245, 0.80) 32%,
-    rgba(245, 245, 245, 0.34) 68%,
-    rgba(245, 245, 245, 0) 100%
+    rgba(var(--fade-rgb), 0.99) 0%,
+    rgba(var(--fade-rgb), 0.80) 32%,
+    rgba(var(--fade-rgb), 0.34) 68%,
+    rgba(var(--fade-rgb), 0) 100%
   );
 }
 /* 左右各 100rpx：看得到「有图进来」，但读不出细节 */
@@ -185,14 +191,14 @@ page {
   bottom: 0;
   left: 0;
   width: 100rpx;
-  background: linear-gradient(to right, rgba(245, 245, 245, 0.95) 0%, rgba(245, 245, 245, 0) 100%);
+  background: linear-gradient(to right, rgba(var(--fade-rgb), 0.95) 0%, rgba(var(--fade-rgb), 0) 100%);
 }
 .fade.right {
   top: 0;
   bottom: 0;
   right: 0;
   width: 100rpx;
-  background: linear-gradient(to left, rgba(245, 245, 245, 0.95) 0%, rgba(245, 245, 245, 0) 100%);
+  background: linear-gradient(to left, rgba(var(--fade-rgb), 0.95) 0%, rgba(var(--fade-rgb), 0) 100%);
 }
 
 /* ============ HUD：原生导航栏之下贴一行，不占布局 ============ */
@@ -213,8 +219,8 @@ page {
   margin-right: 14rpx;
   border-radius: 50%;
   background: var(--color-primary-dark);
-  /* rgba(223,182,0,*) = --color-primary-dark #dfb600 的透明度版 */
-  box-shadow: 0 0 12rpx rgba(223, 182, 0, 0.6);
+  /* --accent-rgb = --color-primary-dark 的分量 */
+  box-shadow: 0 0 12rpx rgba(var(--accent-rgb), 0.6);
 }
 .hud-kicker {
   color: var(--color-text-main);
@@ -238,7 +244,7 @@ page {
   width: 132rpx;
   height: 2rpx;
   border-radius: 2rpx;
-  background: linear-gradient(90deg, rgba(223, 182, 0, 0.55), rgba(223, 182, 0, 0.06) 60%, rgba(223, 182, 0, 0));
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.55), rgba(var(--accent-rgb), 0.06) 60%, rgba(var(--accent-rgb), 0));
 }
 
 /* ============ 底部悬浮入口：普通页没有 tabBar，贴着底部安全区 ============ */
@@ -281,18 +287,18 @@ page {
   align-items: center;
   padding: 18rpx 36rpx;
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1rpx solid rgba(223, 182, 0, 0.40);
+  background: rgba(var(--glass-rgb), 0.94);
+  border: 1rpx solid rgba(var(--accent-rgb), 0.40);
   -webkit-backdrop-filter: blur(24rpx) saturate(160%);
   backdrop-filter: blur(24rpx) saturate(160%);
   box-shadow:
-    0 10rpx 30rpx rgba(223, 182, 0, 0.16),
-    inset 0 1rpx 0 rgba(255, 255, 255, 0.95);
+    0 10rpx 30rpx rgba(var(--accent-rgb), 0.16),
+    inset 0 1rpx 0 rgba(var(--glass-rgb), 0.95);
   pointer-events: auto;
 }
 .all-btn-hover {
-  /* rgba(255,209,1,*) = --color-primary #ffd101 的透明度版 */
-  background: rgba(255, 209, 1, 0.12);
+  /* --brand-rgb = --color-primary 的分量 */
+  background: rgba(var(--brand-rgb), 0.12);
   transform: scale(0.98);
 }
 .all-text {

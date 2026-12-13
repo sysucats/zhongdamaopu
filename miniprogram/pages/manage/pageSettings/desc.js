@@ -40,6 +40,9 @@ const funcTypes = [{
   val: FuncTypes.joy,
   name: "猫乐园"
 }, {
+  val: FuncTypes.achievement,
+  name: "我的成就"
+}, {
   val: FuncTypes.fullTab,
   name: "完整TabBar"
 }];

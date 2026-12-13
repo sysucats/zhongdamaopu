@@ -1,7 +1,5 @@
 {
   "navigationBarTitleText": "喵影",
-  "navigationBarTextStyle": "black",
-  "navigationBarBackgroundColor": "#ffd101",
   "backgroundColor": "#f5f5f5",
   "backgroundTextStyle": "dark",
   "usingComponents": {

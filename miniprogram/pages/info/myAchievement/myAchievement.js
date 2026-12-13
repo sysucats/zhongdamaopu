@@ -1,3 +1,4 @@
+import { checkCanAchievement } from "../../../utils/user";
 import { getMyAchievements, isNewBadge, markBadgeSeen, materialPillStyle } from "../../../utils/achievement";
 import { formatDate } from "../../../utils/utils";
 
@@ -78,6 +79,18 @@ Page({
   },
 
   async onLoad() {
+    // 入口已按权限隐藏，这里挡一下分享/路径直达
+    if (!await checkCanAchievement()) {
+      wx.showModal({
+        title: '提示',
+        content: '当前暂未开放成就',
+        showCancel: false,
+        success: () => wx.navigateBack({
+          fail: () => wx.switchTab({ url: '/pages/info/info' })
+        })
+      });
+      return;
+    }
     wx.showLoading({ title: '加载中...' });
     try {
       const result = await getMyAchievements();

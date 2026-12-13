@@ -23,6 +23,7 @@ const FuncTypes = {
   adopt: "adopt",
   ads: "ads",
   joy: "joy",
+  achievement: "achievement",
   fullTab: "fullTab",
 }
 
@@ -205,6 +206,11 @@ async function checkCanJoy() {
   return await _checkFuncEnable(FuncTypes.joy);
 }
 
+// 能否进入成就页
+async function checkCanAchievement() {
+  return await _checkFuncEnable(FuncTypes.achievement);
+}
+
 // 能否反馈
 async function checkCanFeedback() {
   return await _checkFuncEnable(FuncTypes.feedback);
@@ -337,6 +343,7 @@ module.exports = {
   checkCanAdopt,
   checkCanAds,
   checkCanJoy,
+  checkCanAchievement,
   checkCanFullTabBar,
   checkCanShowNews,
   checkCanUseMap,

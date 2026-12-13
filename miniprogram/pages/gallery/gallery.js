@@ -130,7 +130,10 @@ Page({
       const skip = total > FETCH_LIMIT ? Math.floor(Math.random() * (total - FETCH_LIMIT)) : 0;
       const { result } = await app.cloud.db.collection('photo').find(
         { verified: true },
-        { sort: { mdate: -1 }, skip, limit: FETCH_LIMIT }
+        // 按 _id 倒序，不能按 mdate：mdate 是 date 类型，控制台建不了对应的索引，
+        // 十万条照片全表排序会撑爆数据库 32MB 的排序内存（code 100104）。
+        // _id 是 ObjectId，前段就是写入时间，倒序≈按时间倒序，且走默认索引。
+        { sort: { _id: -1 }, skip, limit: FETCH_LIMIT }
       );
       photos = result || [];
     } catch (e) {

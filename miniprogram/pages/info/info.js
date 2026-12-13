@@ -1,5 +1,5 @@
 // miniprogram/pages/info/info.js
-import { isManagerAsync, checkCanReward } from "../../utils/user";
+import { isManagerAsync, checkCanReward, checkCanAchievement } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
 import { showTab } from "../../utils/page";
 import { getNewBadgeCount } from "../../utils/achievement";
@@ -157,8 +157,11 @@ Page({
     // 弹窗开关单独一个字段：关闭动画期间 friendDetail 还要留着，内容不能先没了
     friendDetailShow: false,
     friendLinkImgLoaded: false,
-    // 投喂入口按人判断，先不显示，判断回来再放出来
-    showReward: false,
+    // 需要按权限决定是否出现的入口，先都不显示，判断回来再放出来
+    auth: {
+      reward: false,
+      achievement: false,
+    },
     text_cfg: text_cfg,
 
     // 卡片，不需要设计绘制卡片图，只需用放图标即可
@@ -179,6 +182,7 @@ Page({
         icon: "/pages/public/images/info/btn/achievement.svg",
         label: "我的成就",
         path: "/pages/info/myAchievement/myAchievement",
+        key: "achievement",
         dot: "numNewBadges",
       }, {
         icon: "/pages/public/images/info/btn/team.svg",
@@ -189,6 +193,7 @@ Page({
         icon: "/pages/public/images/info/btn/reward.svg",
         label: "投喂罐头",
         path: "/pages/info/reward/reward",
+        key: "reward",
       }
     ],
 
@@ -349,15 +354,20 @@ Page({
       version: getApp().globalData.version
     });
 
-    // 投喂入口：受限人群不给入口，点进去才拦是最容易招审核的写法
-    checkCanReward()
-      .then(can => this.setData({ showReward: !!can }))
-      .catch(error => console.warn('读取投喂权限失败', error));
-
-    // 新点亮的成就：「我的成就」入口加红点，不阻塞后面的统计
-    getNewBadgeCount()
-      .then(count => this.setData({ "nums.numNewBadges": count }))
-      .catch(error => console.warn('读取新成就失败', error));
+    // 投喂、成就入口：受限人群不给入口，点进去才拦是最容易招审核的写法
+    Promise.all([checkCanReward(), checkCanAchievement()])
+      .then(([canReward, canAchievement]) => {
+        this.setData({
+          "auth.reward": !!canReward,
+          "auth.achievement": !!canAchievement,
+        });
+        if (!canAchievement) return;
+        // 新点亮的成就：「我的成就」入口加红点，不阻塞后面的统计
+        getNewBadgeCount()
+          .then(count => this.setData({ "nums.numNewBadges": count }))
+          .catch(error => console.warn('读取新成就失败', error));
+      })
+      .catch(error => console.warn('读取入口权限失败', error));
 
     // 线上发了新版：「开发团队」入口加红点（进去看过就收了，同一个版本不再点）
     this.checkAppUpdate();

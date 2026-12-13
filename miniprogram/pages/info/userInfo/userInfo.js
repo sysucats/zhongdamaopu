@@ -1,5 +1,5 @@
 import { confirmDiscard } from "../../../utils/popup";
-import { getUser, checkCanFeedback } from "../../../utils/user";
+import { getUser, checkCanFeedback, checkCanAchievement } from "../../../utils/user";
 import { deepcopy, formatDate } from "../../../utils/utils";
 import { getUnlockedList, getShowcase, highestUnlockedByCategory, resolveShowcase, setShowcase } from "../../../utils/achievement";
 import config from "../../../config";
@@ -26,6 +26,7 @@ Page({
     unlockedAchv: [],
     pickerSelected: [],
     canFeedback: false,
+    canAchievement: false,
 
     // 一些菜单选项
     menu: [
@@ -135,8 +136,10 @@ Page({
     this.boundLoadUser = this.loadUser.bind(this);
     app.globalData.eventBus.$on('userInfoUpdated', this.boundLoadUser);
 
-    // 加载成就展示位
-    this.loadShowcase();
+    // 加载成就展示位（不可用时连请求都不发）
+    if (await checkCanAchievement()) {
+      this.loadShowcase();
+    }
   },
 
   // 每个成就类目只展示当前已解锁的最高等级
@@ -245,14 +248,15 @@ Page({
     app.globalData.eventBus.$off('userInfoUpdated', this.boundLoadUser);
   },
 
-  onShow() {
-    // 反馈入口跟着权限走：受限人群不显示入口，而不是点进去才拦
-    checkCanFeedback()
-      .then(can => this.setData({ canFeedback: !!can }))
-      .catch(error => console.warn('读取反馈权限失败', error));
+  async onShow() {
+    // 反馈、成就入口跟着权限走：受限时连入口都不显示，而不是点进去才拦
+    const [canFeedback, canAchievement] = await Promise.all([checkCanFeedback(), checkCanAchievement()]);
+    this.setData({ canFeedback: !!canFeedback, canAchievement: !!canAchievement });
     // 从成就页返回时刷新展示位
     if (this.data.user) {
-      this.loadShowcase();
+      if (canAchievement) {
+        this.loadShowcase();
+      }
       this.loadUser().then(() => {
         this.setData({ numFollowCats: (this.data.user.followCats || []).length });
         this.selectComponent('#footprint-overview')?.refresh();
