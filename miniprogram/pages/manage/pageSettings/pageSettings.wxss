@@ -30,3 +30,39 @@
 .field-input[disabled] {
   color: var(--color-gray-max);
 }
+
+/* 审核模式下的深度配置入口 */
+.deep-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.deep-toggle-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.deep-toggle-title {
+  color: var(--color-text-main);
+  font-size: 28rpx;
+  line-height: 1.4;
+}
+
+.deep-toggle-desc {
+  margin-top: var(--space-xxs);
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.deep-toggle-action {
+  flex-shrink: 0;
+  color: var(--color-blue);
+  font-size: 26rpx;
+}
+

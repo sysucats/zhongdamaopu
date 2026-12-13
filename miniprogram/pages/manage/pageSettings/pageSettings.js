@@ -1,9 +1,13 @@
 // pages/manage/pageSettings/pageSettings.js
 import { checkAuth } from "../../../utils/user";
 import { getGlobalSettings, normalizeTabOrder } from "../../../utils/page";
+import { removeCacheItem } from "../../../utils/cache";
 import api from "../../../utils/cloudApi";
 import desc from "./desc";
 
+// 审核模式开着时要收进「深度配置」的字段；tabBarCtrl 整组收。
+// ctrlVersion 留在外面：审核期还要靠它决定「这次收紧只作用于当前版本，还是所有版本」。
+const DEEP_FIELDS = ["ctrlUser", "limitedFunc", "disabledFunc"];
 
 Page({
   /**
@@ -12,6 +16,8 @@ Page({
   data: {
     settings: {},
     settingGroups: [],
+    auditOn: false,
+    deepOpen: false,
     desc,
   },
 
@@ -32,6 +38,9 @@ Page({
   },
 
 
+  // 补齐缺失的默认值，返回「是否需要写回云端」。
+  // 写回必须等 setData 之后再调 uploadSetting：uploadSetting 读的是 this.data.settings，
+  // 在这里直接调会把上一次的（首次是空的）设置推上去。
   setDefaultValues(settings) {
     let shouldUpload = false;
     for (const i in desc) {
@@ -54,9 +63,7 @@ Page({
       }
     }
 
-    if (shouldUpload) {
-      this.uploadSetting();
-    }
+    return shouldUpload;
   },
 
   // 排序一下Map，target为需要排序的东西，example是参考的标准
@@ -94,7 +101,7 @@ Page({
       settings.tabBarCtrl.fullTab = normalizeTabOrder(settings.tabBarCtrl.fullTab);
       settings.tabBarCtrl.ctrlTab = normalizeTabOrder(settings.tabBarCtrl.ctrlTab);
     }
-    this.setDefaultValues(settings);
+    const shouldUpload = this.setDefaultValues(settings);
     settings = this.sortMap(settings, desc);
     for (const i in settings) {
       if (desc[i] == undefined) {
@@ -113,10 +120,48 @@ Page({
         }
       }
     }
+    const auditRaw = settings.accessCtrl ? settings.accessCtrl.auditMode : false;
+    const auditOn = !(auditRaw === false || auditRaw === "false");
     this.setData({
       settings,
-      settingGroups: Object.keys(settings).map(key => ({ key, fields: Object.keys(settings[key]) })),
+      auditOn,
+      settingGroups: this.buildGroups(settings, auditOn, this.data.deepOpen),
       desc
+    });
+
+    // 补过默认值就写回一次，免得每次进页面都补（auditMode 这类新字段靠这一步落库）
+    if (shouldUpload) {
+      await this.uploadSetting();
+    }
+  },
+
+  // 审核模式开着、深度配置没展开时，只留开关本身；
+  // 人群/版本/受限功能与整个 tabBarCtrl 都收进折叠区。
+  buildGroups(settings, auditOn, deepOpen) {
+    const collapsed = auditOn && !deepOpen;
+    const groups = [];
+    for (const key in settings) {
+      if (collapsed && key === "tabBarCtrl") {
+        continue;
+      }
+      let fields = Object.keys(settings[key]);
+      if (collapsed && key === "accessCtrl") {
+        fields = fields.filter(f => !DEEP_FIELDS.includes(f));
+      }
+      if (!fields.length) {
+        continue;
+      }
+      groups.push({ key, fields });
+    }
+    return groups;
+  },
+
+  // 展开 / 收起深度配置
+  toggleDeep() {
+    const deepOpen = !this.data.deepOpen;
+    this.setData({
+      deepOpen,
+      settingGroups: this.buildGroups(this.data.settings, this.data.auditOn, deepOpen),
     });
   },
 
@@ -142,6 +187,21 @@ Page({
   switchChange(e) {
     var { i, j } = e.currentTarget.dataset;
     var { value } = e.detail;
+    const settings = {
+      ...this.data.settings,
+      [i]: { ...this.data.settings[i], [j]: value }
+    };
+    // 审核模式一动，深度配置要跟着收起来/放出来
+    if (i === "accessCtrl" && j === "auditMode") {
+      const on = value === true || value === "true";
+      this.setData({
+        settings,
+        auditOn: on,
+        deepOpen: false,
+        settingGroups: this.buildGroups(settings, on, false),
+      });
+      return;
+    }
     this.setData({
       [`settings.${i}.${j}`]: value
     });
@@ -206,6 +266,9 @@ Page({
         data: settings
       })
       if (!res || res.ok === false) throw new Error((res && res.errMsg) || '保存失败');
+      // 页面设置缓存默认 7 天，不清掉的话本机还会按旧配置判断权限，
+      // 看起来就是「管理员已经放开了，却还看不到」。
+      removeCacheItem("setting-pages-cache");
       wx.showToast({
         title: '保存成功',
         icon: "success"

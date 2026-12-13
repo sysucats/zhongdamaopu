@@ -47,6 +47,11 @@ const tabBarTypes = getTabBarTypes();
 module.exports = {
   accessCtrl: {
     tip: "对不同人群进行访问控制",
+    auditMode: {
+      type: "bool",
+      tip: "简便审核模式（游客看不到受限功能，管理员与特邀用户不受影响；仍按受限版本判断生效范围，关掉后按深度配置里的人群与功能生效）",
+      default: true
+    },
     ctrlVersion: {
       type: "text",
       tip: "受限版本（“*”表示全部版本，或输入具体版本号）",

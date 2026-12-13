@@ -27,6 +27,13 @@ module.exports.indexOf = indexOf;
         <input wx:else class="field-input" type="{{desc[group.key][j].type === 'number' ? 'digit' : 'text'}}" disabled="{{desc[group.key][j].disabled}}" value="{{settings[group.key][j]}}" bindinput="inputChange" data-i="{{group.key}}" data-j="{{j}}" />
         <view class="field-hint" wx:if="{{desc[group.key][j].type !== 'bool'}}">{{desc[group.key][j].tip}}</view>
       </view>
+      <view class="deep-toggle" wx:if="{{group.key === 'accessCtrl' && auditOn}}" bindtap="toggleDeep">
+        <view class="deep-toggle-copy">
+          <view class="deep-toggle-title">深度配置</view>
+          <view class="deep-toggle-desc">受限人群 · 受限功能 · 完全禁用 · 底部 TabBar</view>
+        </view>
+        <view class="deep-toggle-action">{{deepOpen ? '收起' : '展开'}}</view>
+      </view>
     </view>
     <view class="save-bar">
       <button class="form-button primary save-button" bindtap="uploadSetting">提交</button>

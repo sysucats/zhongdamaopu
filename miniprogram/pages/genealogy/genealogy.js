@@ -98,8 +98,9 @@ Page({
     // 是否管理员（控制展开卡片右上角"管理"按钮显示）
     isManager: false,
     // 功能开关：是否可上传照片 / 是否可使用便利贴墙（由 pageSettings 决定）
-    canUpload: true,
-    canComment: true
+    // 先按不可用渲染，判断回来再放出来，避免受限功能先闪一下
+    canUpload: false,
+    canComment: false
   },
 
   jsData: {

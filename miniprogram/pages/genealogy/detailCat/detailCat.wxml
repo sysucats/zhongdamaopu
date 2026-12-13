@@ -291,11 +291,11 @@
   <popup show="{{showFunc}}" bind:close="closeFunction">
     <button class="withdrawbtn" bindtap="closeFunction" hover-class="withdraw-hover" aria-label="收起操作菜单"><image class="withdraw" src="/pages/public/images/button/withdraw.png" mode="aspectFit"></image></button>
     <view class="buttons"> 
-      <view class="button" bindtap='toComment'>
+      <view class="button" bindtap='toComment' wx:if="{{canComment}}">
         <image class="icon" src='/pages/public/images/button/comment.svg'></image>
         <view class="button-text">{{text_cfg.detail_cat.label_comment_board}}</view>
       </view>
-      <view class="button" bindtap='bindAddPhoto' >
+      <view class="button" bindtap='bindAddPhoto' wx:if="{{canUpload}}">
         <image class="icon" src='/pages/public/images/button/addPhoto.svg'></image>
         <view class="button-text">上传喵照</view>
       </view>
@@ -307,7 +307,7 @@
         <image class="icon {{followedCat ? 'gray' : ''}}" src='/pages/public/images/button/follow.svg'></image>
         <view class="button-text">{{followedCat ? "取消关注" : "关注动态"}}</view>
       </view>
-      <view class="button" bindtap='bindTapFeedback'>
+      <view class="button" bindtap='bindTapFeedback' wx:if="{{canFeedback}}">
         <image class="icon" src='/pages/public/images/button/flag.svg'></image>
         <view class="button-text">{{text_cfg.detail_cat.button_feedback}}</view>
       </view>

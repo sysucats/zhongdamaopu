@@ -111,33 +111,59 @@ async function getUserInfoMulti(openids, cacheOptions, retMap) {
   return openids.map(x => res[x]);
 }
 
+// 一个人只会有一个身份，按权限从高到低取第一个命中的：
+// 管理员（manager 等级 ≥1）> 特邀用户（role=1）> 游客。
+// 之前是把三种身份分别去比对受限人群，管理员同时带着 role=1 时会被「特邀用户」
+// 那一支判成受限，看起来就是「管理员没勾上也受限」。
+function roleOf(user) {
+  if (user && user.manager >= 1) return UserTypes.manager;
+  if (user && user.role == 1) return UserTypes.invited;
+  return UserTypes.guest;
+}
+
+// 逗号分隔的配置值转数组，兼容空值与历史数据
+function toList(value) {
+  return String(value == null ? "" : value).split(",").map(i => i.trim()).filter(Boolean);
+}
+
+// 简便审核模式：没配置过按开启算，历史数据里可能是字符串 "false"
+function isAuditMode(accessCtrl) {
+  return !(accessCtrl.auditMode === false || accessCtrl.auditMode === "false");
+}
+
 async function _checkFuncEnable(funcName) {
   // 对特定人群、特地版本进行控制
   let accessCtrl = await getGlobalSettings("accessCtrl");
   if (!accessCtrl) return true; // Demo/离线模式：默认开启所有功能
-  let { ctrlUser, ctrlVersion, disabledFunc, limitedFunc } = accessCtrl;
 
   // 完全禁用，不需要判断人群/版本
-  if (disabledFunc.split(",").includes(funcName)) {
+  if (toList(accessCtrl.disabledFunc).includes(funcName)) {
     return false;
   }
 
   const { app_version } = config;
+  const ctrlVersion = accessCtrl.ctrlVersion == null || accessCtrl.ctrlVersion === ""
+    ? "*"
+    : accessCtrl.ctrlVersion;
   if (ctrlVersion != "*" && ctrlVersion != app_version) {
-    // 版本不匹配，限制不生效
+    // 版本不匹配，限制不生效（审核模式也一样：只收紧指定的那个版本）
     return true;
   }
+
   const user = await getUser();
-  const isManager = await isManagerAsync();
-  const isInvited = user.role == 1;
-  ctrlUser = ctrlUser.split(",");
-  if ((isManager && ctrlUser.includes(UserTypes.manager))      // 管理员
-    || (isInvited && ctrlUser.includes(UserTypes.invited))     // 特邀用户
-    || (!isManager && !isInvited && ctrlUser.includes(UserTypes.guest))) {   // 游客
-    // 满足人群限制，返回功能是否受限
-    return !limitedFunc.split(',').includes(funcName);
+  const role = roleOf(user);
+
+  // 简便审核模式（未配置时按开启处理）：审核期游客身上不留任何受限功能，
+  // 管理员和特邀用户照常使用。人群与功能清单留给深度配置，关掉才按它生效。
+  if (isAuditMode(accessCtrl)) {
+    return role !== UserTypes.guest;
   }
-  return true;
+
+  if (!toList(accessCtrl.ctrlUser).includes(role)) {
+    // 不在受限人群里
+    return true;
+  }
+  return !toList(accessCtrl.limitedFunc).includes(funcName);
 }
 
 // 能否上传照片

@@ -1,5 +1,5 @@
 // miniprogram/pages/info/info.js
-import { isManagerAsync } from "../../utils/user";
+import { isManagerAsync, checkCanReward } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
 import { showTab } from "../../utils/page";
 import { getNewBadgeCount } from "../../utils/achievement";
@@ -157,6 +157,8 @@ Page({
     // 弹窗开关单独一个字段：关闭动画期间 friendDetail 还要留着，内容不能先没了
     friendDetailShow: false,
     friendLinkImgLoaded: false,
+    // 投喂入口按人判断，先不显示，判断回来再放出来
+    showReward: false,
     text_cfg: text_cfg,
 
     // 卡片，不需要设计绘制卡片图，只需用放图标即可
@@ -346,6 +348,11 @@ Page({
     this.setData({
       version: getApp().globalData.version
     });
+
+    // 投喂入口：受限人群不给入口，点进去才拦是最容易招审核的写法
+    checkCanReward()
+      .then(can => this.setData({ showReward: !!can }))
+      .catch(error => console.warn('读取投喂权限失败', error));
 
     // 新点亮的成就：「我的成就」入口加红点，不阻塞后面的统计
     getNewBadgeCount()

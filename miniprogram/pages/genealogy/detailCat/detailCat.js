@@ -10,6 +10,7 @@ import {
 import {
   checkCanUpload,
   checkCanComment,
+  checkCanFeedback,
   isManagerAsync,
   getUser
 } from "../../../utils/user";
@@ -75,6 +76,8 @@ Page({
     hideBgBlock: false, // 隐藏背景黄块
     canvas: {}, // 画布的宽高
     canUpload: false, // 是否可以上传照片
+    canComment: false, // 是否可以使用便利贴墙
+    canFeedback: false, // 是否可以反馈
     showGallery: false,
     galleryPhotos: [],
     currentImg: 0, // 预览组件当前预览的图片
@@ -168,11 +171,13 @@ Page({
       this.loadCat(),
       checkCanUpload(),
       checkCanComment(),
+      checkCanFeedback(),
       this.reloadUserBadge(),
-    ]).then(([_, canUpload, canComment]) => {
+    ]).then(([_, canUpload, canComment, canFeedback]) => {
       this.setData({
         canUpload: !!canUpload,
-        canComment: !!canComment
+        canComment: !!canComment,
+        canFeedback: !!canFeedback
       });
     });
   },
