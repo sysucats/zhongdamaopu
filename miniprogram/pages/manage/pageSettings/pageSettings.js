@@ -5,9 +5,9 @@ import { removeCacheItem } from "../../../utils/cache";
 import api from "../../../utils/cloudApi";
 import desc from "./desc";
 
-// 审核模式开着时要收进「深度配置」的字段；tabBarCtrl 整组收。
+// 审核模式开着时收起来的字段；tabBarCtrl 整组收。
 // ctrlVersion 留在外面：审核期还要靠它决定「这次收紧只作用于当前版本，还是所有版本」。
-const DEEP_FIELDS = ["ctrlUser", "limitedFunc", "disabledFunc"];
+const HIDDEN_FIELDS = ["ctrlUser", "limitedFunc", "disabledFunc"];
 
 Page({
   /**
@@ -17,7 +17,6 @@ Page({
     settings: {},
     settingGroups: [],
     auditOn: false,
-    deepOpen: false,
     desc,
   },
 
@@ -125,7 +124,7 @@ Page({
     this.setData({
       settings,
       auditOn,
-      settingGroups: this.buildGroups(settings, auditOn, this.data.deepOpen),
+      settingGroups: this.buildGroups(settings, auditOn),
       desc
     });
 
@@ -135,18 +134,17 @@ Page({
     }
   },
 
-  // 审核模式开着、深度配置没展开时，只留开关本身；
-  // 人群/版本/受限功能与整个 tabBarCtrl 都收进折叠区。
-  buildGroups(settings, auditOn, deepOpen) {
-    const collapsed = auditOn && !deepOpen;
+  // 审核模式开着时只留受限版本和开关本身，其余人群/功能配置与整个 tabBarCtrl 都不渲染；
+  // 关掉审核模式，这些内容自然按原顺序平铺出来。
+  buildGroups(settings, auditOn) {
     const groups = [];
     for (const key in settings) {
-      if (collapsed && key === "tabBarCtrl") {
+      if (auditOn && key === "tabBarCtrl") {
         continue;
       }
       let fields = Object.keys(settings[key]);
-      if (collapsed && key === "accessCtrl") {
-        fields = fields.filter(f => !DEEP_FIELDS.includes(f));
+      if (auditOn && key === "accessCtrl") {
+        fields = fields.filter(f => !HIDDEN_FIELDS.includes(f));
       }
       if (!fields.length) {
         continue;
@@ -154,15 +152,6 @@ Page({
       groups.push({ key, fields });
     }
     return groups;
-  },
-
-  // 展开 / 收起深度配置
-  toggleDeep() {
-    const deepOpen = !this.data.deepOpen;
-    this.setData({
-      deepOpen,
-      settingGroups: this.buildGroups(this.data.settings, this.data.auditOn, deepOpen),
-    });
   },
 
   // 获取输入
@@ -191,14 +180,13 @@ Page({
       ...this.data.settings,
       [i]: { ...this.data.settings[i], [j]: value }
     };
-    // 审核模式一动，深度配置要跟着收起来/放出来
+    // 审核模式一动，下面的人群/功能配置与 tabBarCtrl 跟着收起或平铺
     if (i === "accessCtrl" && j === "auditMode") {
       const on = value === true || value === "true";
       this.setData({
         settings,
         auditOn: on,
-        deepOpen: false,
-        settingGroups: this.buildGroups(settings, on, false),
+        settingGroups: this.buildGroups(settings, on),
       });
       return;
     }
