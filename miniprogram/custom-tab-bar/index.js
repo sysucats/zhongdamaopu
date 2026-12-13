@@ -52,7 +52,7 @@ Component({
     if (canFullTab || !order) {
       order = fullTab;
     }
-    // 猫乐园单独判一次：审核模式下游客看不到，不依赖 ctrlTab 有没有配 joy
+    // 猫乐园单独判一次：审核模式下非管理员看不到，不依赖 ctrlTab 有没有配 joy
     if (!canJoy) {
       order = order.filter(k => k !== "joy");
     }
