@@ -517,12 +517,12 @@ scroll-view {
   color: var(--color-primary-text);
 }
 
-/* 图标：block 子项交给父级 flex 居中；字体图标统一 line-height: 1，避免基线偏移 */
+/* 图标：block 子项交给父级 flex 居中；行高留空，由 .top-action-text 的 line-height 统一两个盒子的高度 */
 .top-action-icon {
   display: block;
   flex-shrink: 0;
   font-size: 36rpx;
-  line-height: 1;
+  /* line-height: 1; */
 }
 
 /* 双向箭头转 90° 成上下箭头，表示「排序与筛选」 */
@@ -535,13 +535,16 @@ scroll-view {
   font-size: 40rpx;
 }
 
-/* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步 */
+/* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步。
+   line-height 取图标字号：文字盒子也是 36rpx 高，外层 flex 的 align-items: center 才把两个盒子
+   对到同一条中线上；交给默认行高时文字盒是 26rpx × 默认系数，和图标盒不同高，居中后会差 4rpx 左右 */
 .top-action-text {
   flex-shrink: 0;
   max-width: 64rpx;
   margin-left: 16rpx;
   overflow: hidden;
   font-size: 26rpx;
+  line-height: 36rpx;
   font-weight: 600;
   letter-spacing: 1rpx;
   white-space: nowrap;
