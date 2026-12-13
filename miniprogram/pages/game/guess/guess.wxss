@@ -1,0 +1,502 @@
+/* pages/game/guess/guess.wxss */
+@import "../rankBlock.wxss";
+@import "../gameKit.wxss";
+page {
+  background-color: var(--color-bg-page);
+}
+
+.guess-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rpx 8rpx 20rpx;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 120rpx;
+}
+
+.stat-right {
+  align-items: flex-end;
+}
+
+.stat-num {
+  font-size: 44rpx;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--color-primary-text);
+}
+
+.stat-label {
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  margin-top: 4rpx;
+}
+
+.question-count {
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+}
+
+.progress-track {
+  height: 8rpx;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-gray-normal);
+  overflow: hidden;
+  margin-bottom: 28rpx;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  transition: width 0.25s ease;
+}
+
+.photo-card {
+  position: relative;
+  width: 100%;
+  height: 620rpx;
+  box-sizing: border-box;
+  border-radius: 28rpx;
+  overflow: hidden;
+  background-color: var(--color-gray-normal);
+  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
+}
+
+.cat-photo {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.placeholder-title {
+  font-size: var(--font-size-body);
+  color: var(--color-text-secondary);
+}
+
+.placeholder-btn {
+  margin-top: 20rpx;
+  padding: 12rpx 32rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: var(--font-size-caption);
+}
+
+/* 照片底边压一层暗角，白字才立得住 */
+.photo-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 172rpx;
+  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.26) 56%, rgba(0, 0, 0, 0));
+  pointer-events: none;
+}
+
+/* 提示与倒计时同在一行，贴着照片底部 */
+.photo-foot {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.photo-tip {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: var(--color-text-inverse);
+  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.photo-timer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  padding: 7rpx 18rpx 8rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  color: var(--color-text-inverse);
+  transition: color 200ms ease;
+}
+
+.photo-timer-num {
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-timer-unit {
+  margin-left: 2rpx;
+  font-size: 20rpx;
+  line-height: 1;
+  color: var(--color-text-inverse-secondary);
+}
+
+.photo-timer-state {
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.4rpx;
+  color: var(--color-text-inverse-secondary);
+}
+
+.photo-timer.is-low .photo-timer-num {
+  color: var(--color-red);
+}
+
+.photo-time-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8rpx;
+  background-color: rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.photo-time-fill {
+  height: 100%;
+  border-radius: 0 8rpx 8rpx 0;
+  background-color: var(--color-primary);
+  transition: width 0.1s linear;
+}
+
+/* 连对题数浮在照片右上 */
+.streak-chip {
+  position: absolute;
+  right: 24rpx;
+  top: 24rpx;
+  display: flex;
+  align-items: baseline;
+  padding: 8rpx 20rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  font-size: var(--font-size-caption);
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: streak-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.streak-chip-label {
+  color: var(--color-text-inverse-secondary);
+  font-weight: 500;
+}
+
+.streak-chip-num {
+  margin-left: 8rpx;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes streak-pop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: var(--space-md);
+  margin-top: 28rpx;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: calc(50% - 12rpx);
+  height: 104rpx;
+  box-sizing: border-box;
+  padding: 0 24rpx;
+  border-radius: 20rpx;
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  box-shadow: 0 2rpx 10rpx var(--color-ltblack-transparent);
+}
+
+.option-key {
+  flex-shrink: 0;
+  width: 44rpx;
+  height: 44rpx;
+  line-height: 44rpx;
+  text-align: center;
+  border-radius: 50%;
+  background-color: var(--color-gray-light);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  margin-right: 18rpx;
+}
+
+.option-name {
+  flex: 1;
+  font-size: var(--font-size-section);
+  color: var(--color-text-main);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.option-mark {
+  font-size: var(--font-size-section);
+  margin-left: 8rpx;
+}
+
+.option.correct {
+  border-color: var(--color-green);
+  background-color: var(--color-green-light);
+}
+
+.option.correct .option-key {
+  background-color: var(--color-green);
+  color: var(--color-text-inverse);
+}
+
+.option.correct .option-mark {
+  color: var(--color-green-dark);
+}
+
+.option.wrong {
+  border-color: var(--color-red);
+  background-color: var(--color-red-light);
+}
+
+.option.wrong .option-key {
+  background-color: var(--color-red);
+  color: var(--color-text-inverse);
+}
+
+.option.wrong .option-mark {
+  color: var(--color-red-dark);
+}
+
+.option.dim {
+  opacity: 0.45;
+}
+
+.feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rpx;
+  padding: 20rpx 24rpx;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-body);
+}
+
+.feedback.good {
+  background-color: var(--color-green-light);
+  color: var(--color-green-dark);
+}
+
+.feedback.bad {
+  background-color: var(--color-red-light);
+  color: var(--color-red-dark);
+}
+
+.gain {
+  font-weight: 500;
+}
+
+/* 去喵星 / 走失猫咪：照片上方的浮动标签，只留一句话 */
+.photo-badge {
+  position: absolute;
+  left: 24rpx;
+  top: 24rpx;
+  padding: 10rpx 22rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: badge-fade-in 0.35s ease both;
+}
+
+.photo-badge.star {
+  border: 2rpx solid rgba(223, 182, 0, 0.92);
+}
+
+@keyframes badge-fade-in {
+  from { opacity: 0; transform: translateY(-8rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 开始页：先挑校区，再挑玩法 */
+.pick-label {
+  margin: 0 4rpx 14rpx;
+  font-size: var(--font-size-tag);
+  letter-spacing: 0.4rpx;
+  color: var(--color-text-muted);
+}
+
+.campus-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.campus-chip {
+  display: flex;
+  align-items: center;
+  padding: 13rpx 26rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.campus-chip.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+/* 猫只数不够的校区先摆着但不可选，点一下会说明差多少 */
+.campus-chip.is-off {
+  border-style: dashed;
+  color: var(--color-text-muted);
+  opacity: 0.62;
+}
+
+/* 倍率写在选项下方一行，把主语补全成「得分」，选中全部校区时点亮 */
+.campus-note {
+  margin: 0 4rpx 32rpx;
+  font-size: var(--font-size-tag);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  transition: color 200ms ease;
+}
+
+.campus-note.on {
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+/* 校区挑完紧接着是玩法，卡片不再自带顶部间距 */
+.ready-page .ready-cards {
+  margin-top: 0;
+}
+
+/* 报错页除了重试，也给一条回开始页换校区的路 */
+.state-back {
+  margin-top: 28rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}
+
+/* 档案链接跟主按钮同一排，纵向对齐文字 */
+.actions {
+  align-items: center;
+  margin-top: 28rpx;
+}
+
+.link-btn {
+  padding: 20rpx 8rpx;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}
+
+.result-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64rpx 32rpx 48rpx;
+  margin-top: 48rpx;
+  border-radius: 28rpx;
+  background-color: var(--color-surface);
+  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
+}
+
+.result-title {
+  font-size: var(--font-size-section);
+  color: var(--color-text-secondary);
+}
+
+.result-score {
+  font-size: 120rpx;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-primary-text);
+}
+
+.new-best {
+  position: absolute;
+  top: 32rpx;
+  right: 32rpx;
+  padding: 8rpx 18rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-tag);
+}
+
+.result-stats {
+  display: flex;
+  width: 100%;
+  margin-top: 48rpx;
+}
+
+.result-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.result-stat-num {
+  font-size: var(--font-size-page);
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.result-stat-label {
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  margin-top: 8rpx;
+}
+
+.result-btn {
+  width: 100%;
+  margin-top: 48rpx;
+}

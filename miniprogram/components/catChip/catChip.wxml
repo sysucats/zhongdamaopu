@@ -1,0 +1,26 @@
+<!-- 一只与多只共用一套外观，靠箭头方向区分：向右是直接跳转，向下是展开再选 -->
+<template name="chip-body">
+  <view class="cat-chip-avatars">
+    <block wx:for="{{stack}}" wx:key="_id">
+      <image wx:if="{{item.avatar}}" class="cat-chip-avatar cat-chip-photo" mode="aspectFill" src="{{item.avatar}}" />
+      <view wx:else class="cat-chip-avatar cat-avatar-initial cat-chip-initial">{{item.initial}}</view>
+    </block>
+  </view>
+  <text class="cat-chip-name">{{label}}</text>
+  <text wx:if="{{arrow && !removable}}" class="iconfont icon-chevron-right cat-chip-arrow {{multi ? 'down' : ''}}"></text>
+  <view wx:if="{{removable}}" class="cat-chip-remove" catchtap="remove" aria-role="button" aria-label="取消关联{{label}}">
+    <text class="iconfont icon-close"></text>
+  </view>
+</template>
+
+<block wx:if="{{list.length}}">
+  <!-- 可点时拦下点击，不触发外层（如公告列表项）的跳转 -->
+  <view wx:if="{{link}}" class="cat-chip {{size}} {{list.length > 1 ? 'multi' : ''}}" hover-class="cat-chip-hover" catchtap="open"
+    aria-role="button" aria-label="{{list.length > 1 ? '关联了' + list.length + '只猫猫，展开查看' : label + '的主页'}}">
+    <template is="chip-body" data="{{stack, label, arrow, removable, multi: list.length > 1}}" />
+  </view>
+  <view wx:else class="cat-chip {{size}} {{variant}} {{list.length > 1 ? 'multi' : ''}}">
+    <template is="chip-body" data="{{stack, label, arrow: arrow && variant !== 'inline', removable, multi: list.length > 1}}" />
+  </view>
+  <cat-sheet wx:if="{{link && list.length > 1}}" show="{{showSheet}}" cats="{{list}}" bind:close="closeSheet" />
+</block>

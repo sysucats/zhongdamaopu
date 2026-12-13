@@ -10,7 +10,7 @@
           </view>
         </picker>
       </view>
-      <view class="hint" wx:if="{{pageCfg.mode === 'off'}}">关闭识别和自动同步，保留已保存的服务配置。</view>
+      <view class="hint" wx:if="{{pageCfg.mode === 'off'}}">关闭识别，保留已保存的服务配置。</view>
       <view class="hint" wx:elif="{{pageCfg.mode === 'custom'}}">沿用原独立识猫服务。</view>
       <view class="hint" wx:else>开启后使用 MeowID 识别，新增照片审核通过后自动上传。</view>
       <view class="field" wx:if="{{pageCfg.mode === 'custom'}}">
@@ -48,10 +48,9 @@
         </view>
         <view class="btn-row">
           <button class="btn btn-primary" disabled="{{loading || syncing}}" bindtap="onSaveConfig">保存配置</button>
-          <button class="btn" disabled="{{loading || syncing}}" bindtap="onCheckConnection">检查连接</button>
+          <button class="btn" disabled="{{loading || checking || syncing}}" bindtap="onCheckConnection">{{checking ? '检查中…' : '检查连接'}}</button>
         </view>
       </view>
-      <view class="tip" wx:if="{{result}}">{{result}}</view>
 
       <view class="card">
         <view class="card-head"><text class="card-title">数据同步</text></view>
@@ -80,10 +79,27 @@
             <view class="stat-bar"><view class="stat-bar-fill" style="width: {{syncStatus.photoPercent}}%"></view></view>
           </view>
         </view>
+        <view class="hint" wx:if="{{syncStatus}}">上传待核实 {{syncStatus.uncertain}} 张 · 待重试/失败 {{syncStatus.failed}} 张 · 按上限暂缓 {{syncStatus.limited}} 张 · 待平台处理 {{syncStatus.processing + syncStatus.waiting}} 张<text wx:if="{{syncStatus.skipped > 0}}"> · 多猫已跳过 {{syncStatus.skipped}} 张</text></view>
+        <view class="hint" wx:if="{{syncStatus.lastError}}">上次同步提示：{{syncStatus.lastError}}</view>
+        <view class="tip" wx:if="{{result}}">{{result}}</view>
+        <!-- 核对进度写在页面内：wx.showLoading 是全局的，离开页面会一直挂着（个性化） -->
+        <view class="stat" wx:if="{{opProgress.active}}">
+          <view class="hint">{{opProgress.label}}</view>
+          <view class="stat-bar"><view class="stat-bar-fill" style="width: {{opProgress.percent}}%"></view></view>
+        </view>
         <view class="btn-row">
-          <button class="btn" disabled="{{loading || syncing}}" bindtap="onSyncLimited">{{syncing && syncMode === 'limited' ? '正在按上限同步…' : '按上限同步'}}</button>
-          <button class="btn" disabled="{{loading || syncing}}" bindtap="onSyncAll">{{syncing && syncMode === 'all' ? '正在同步全部…' : '全量 / 增量同步'}}</button>
-          <button class="btn" disabled="{{loading || syncing}}" bindtap="onStatus">刷新状态</button>
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onSyncLimited">{{syncing && syncMode === 'limited' ? '正在按上限同步…' : '按上限同步'}}</button>
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onSyncAll">{{syncing && syncMode === 'all' ? '正在同步全部…' : '全量 / 增量同步'}}</button>
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onStatus">刷新状态</button>
+        </view>
+        <view class="btn-row" wx:if="{{syncStatus && syncStatus.uncertain > 0}}">
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onVerifyUncertain">核实上传结果（{{syncStatus.uncertain}}）</button>
+        </view>
+        <view class="btn-row" wx:if="{{syncStatus && syncStatus.waiting > 0}}">
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onCancelWaitingUser">放弃多猫待确认（{{syncStatus.waiting}}）</button>
+        </view>
+        <view class="btn-row" wx:if="{{syncing || verifying || cancelling}}">
+          <button class="btn" bindtap="onStopSync">停止并退出</button>
         </view>
       </view>
     </block>

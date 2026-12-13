@@ -16,7 +16,7 @@ async function _getSetting(_id, options) {
   if (cacheItem !== undefined) {
     return cacheItem;
   }
-  const { result } = await app.mpServerless.db.collection('setting').findOne({ _id: _id });
+  const { result } = await app.cloud.db.collection('setting').findOne({ _id: _id });
   cacheItem = result
 
   setCacheItem(cacheKey, cacheItem, cacheTime.pageSetting);
@@ -58,11 +58,6 @@ function showTab(page) {
   page.getTabBar().setData({
     activePath: path,
   });
-
-  var tabBarHeight = wx.getStorageSync('tabBarHeight') || 80;
-  page.setData({
-    tabBarHeight: tabBarHeight
-  })
 }
 
 // 跳转到设置页，并发起提示
@@ -76,10 +71,27 @@ function toSettings(tip) {
     url: `/${url}?tip=${encodeURIComponent(tip)}`,
   })
 }
+// tab 改名后，云端 tabBarCtrl 里存的还是旧 key，读出来时统一翻成新 key，
+// 免得线上配置和本地缓存都要手工改一遍。
+const LEGACY_TAB_KEY = {
+  news: "joy",
+};
+
+function normalizeTabOrder(value) {
+  if (value == undefined) {
+    return "";
+  }
+  return String(value)
+    .split(",")
+    .map(key => LEGACY_TAB_KEY[key.trim()] || key.trim())
+    .join(",");
+}
+
 module.exports = {
   loadFilter,
   getGlobalSettings,
   showTab,
   getCurrentPath,
   toSettings,
+  normalizeTabOrder,
 }

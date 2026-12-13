@@ -1,0 +1,68 @@
+<!-- 猫乐园：顶部公告 / 科普两个入口，下面是各个小游戏 -->
+<view class="park-page">
+  <view class="entry-row">
+    <view
+      class="entry-card entry-card-news"
+      bindtap="goNewsList"
+      hover-class="entry-card--press"
+      hover-stay-time="70"
+      aria-role="button"
+      aria-label="查看公告"
+    >
+      <view class="entry-sheen"></view>
+      <view class="entry-icon-wrap">
+        <view class="iconfont icon-bell entry-icon"></view>
+      </view>
+      <view class="entry-body">
+        <text class="entry-title">公告</text>
+        <text class="entry-sub">领养 · 救助 · 活动</text>
+      </view>
+    </view>
+
+    <view
+      class="entry-card entry-card-sci"
+      bindtap="goScience"
+      hover-class="entry-card--press"
+      hover-stay-time="70"
+      aria-role="button"
+      aria-label="查看科普"
+    >
+      <view class="entry-sheen"></view>
+      <view class="entry-icon-wrap">
+        <view class="iconfont icon-bulb entry-icon"></view>
+      </view>
+      <view class="entry-body">
+        <text class="entry-title">科普</text>
+        <text class="entry-sub">流浪猫小知识</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section-row">
+    <text class="section-title">小游戏</text>
+    <text class="section-note">{{games.length}} 个玩法</text>
+  </view>
+
+  <view class="game-grid">
+    <view
+      class="game-tile"
+      wx:for="{{games}}"
+      wx:key="id"
+      data-path="{{item.path}}"
+      bindtap="openGame"
+      hover-class="game-tile--press"
+      hover-stay-time="70"
+      style="animation-delay: {{120 + index * 55}}ms"
+      aria-role="button"
+      aria-label="打开{{item.title}}"
+    >
+      <image class="game-icon" src="{{item.icon}}"></image>
+      <text class="game-title">{{item.title}}</text>
+      <text class="game-desc">{{item.desc}}</text>
+      <view class="game-best">{{item.statValue === '还没玩过' ? item.statValue : item.statLabel + ' ' + item.statValue}}</view>
+    </view>
+  </view>
+
+  <!-- 底tab占位 -->
+  <view class="tab-bar-spacer"></view>
+</view>

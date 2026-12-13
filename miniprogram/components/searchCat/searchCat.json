@@ -1,6 +1,8 @@
 {
   "component": true,
   "usingComponents": {
-    "popup": "/components/popup/popup"
+    "popup": "/components/popup/popup",
+    "popup-header": "/components/popupHeader/popupHeader",
+    "search-bar": "/components/searchBar/searchBar"
   }
 }

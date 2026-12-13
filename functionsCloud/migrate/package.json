@@ -1,0 +1,12 @@
+{
+  "name": "migrate",
+  "version": "1.0.0",
+  "description": "数据导入专用函数（迁移期间临时部署，导完删除）",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18 <19"
+  },
+  "dependencies": {
+    "@alipay/faas-server-sdk": "^1.1.33"
+  }
+}

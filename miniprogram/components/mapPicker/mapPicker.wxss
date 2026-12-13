@@ -1,0 +1,132 @@
+/* 地图选点浮层。颜色、间距、字号都取 app.wxss 的 token；
+   88rpx 是按钮的最小可点高度（44px），60rpx / 4rpx 是准星的几何尺寸，没有对应 token。 */
+.picker-map {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1000;
+}
+
+/* 十字准星 */
+.picker-crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  margin-left: -30rpx;
+  margin-top: -30rpx;
+  width: 60rpx;
+  height: 60rpx;
+  pointer-events: none;
+}
+
+.crosshair-v,
+.crosshair-h {
+  position: absolute;
+  background: var(--color-primary);
+  border-radius: var(--radius-xs);
+}
+
+.crosshair-v {
+  left: 50%;
+  top: 0;
+  width: 4rpx;
+  height: 100%;
+  margin-left: -2rpx;
+}
+
+.crosshair-h {
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 4rpx;
+  margin-top: -2rpx;
+}
+
+/* 缩放按钮 */
+.picker-zoom-bar {
+  position: fixed;
+  right: var(--space-md);
+  top: 50%;
+  margin-top: -88rpx;
+  width: 88rpx;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.zoom-btn {
+  width: 88rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: var(--font-size-stat);
+  font-weight: 300;
+  color: var(--color-black-min);
+}
+
+.zoom-divider {
+  width: 52rpx;
+  height: 1rpx;
+  margin: 0 auto;
+  background: var(--color-gray-normal);
+}
+
+/* 底部操作栏 */
+.picker-bottom-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
+  border-top-left-radius: var(--radius-xl);
+  border-top-right-radius: var(--radius-xl);
+  background: var(--color-surface);
+}
+
+.picker-title {
+  color: var(--color-black-light);
+  font-size: var(--font-size-section);
+  font-weight: 600;
+}
+
+.picker-hint,
+.picker-coords {
+  margin-top: var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  white-space: normal;
+}
+
+.picker-actions {
+  display: flex;
+  margin-top: var(--space-md);
+}
+
+.picker-btn {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-gray-normal);
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+}
+
+.picker-btn + .picker-btn {
+  margin-left: var(--space-sm);
+}
+
+.picker-btn.primary {
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+}
+
+.picker-btn.danger {
+  background: var(--color-status-error-bg);
+  color: var(--color-red);
+}

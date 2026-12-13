@@ -1,0 +1,40 @@
+@import "/pages/public/wxss/iconfont.wxss";
+@import "/pages/public/wxss/cat-list.wxss";
+
+/* 按下效果见公共 .press-row */
+.cat-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.cat-sheet-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.cat-sheet-photo {
+  background: var(--color-gray-normal);
+}
+
+/* 没有照片时用名字首字（公共 .cat-avatar-initial），这里只给字号 */
+.cat-sheet-initial {
+  font-size: var(--font-size-page);
+}
+
+.cat-sheet-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-black-light);
+  font-size: var(--font-size-section);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.iconfont.cat-sheet-arrow {
+  flex-shrink: 0;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-body);
+}

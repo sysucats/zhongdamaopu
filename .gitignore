@@ -16,13 +16,50 @@ miniprogram_npm/
 cloudfunctions/package-lock.json
 project.private.config.json
 miniprogram/appSecret.js
-.secret.yaml
-.meowid-probe.env
-miniprogram/signKey.js
-.app.yaml
 
 # Others
 .trae
 .workbuddy
+.claude
 *.bak
-functionsEMAS/*.zip
+docs/
+private.*.key
+.cpt-login.json
+# 预览二维码：npm run preview 会按页面名生成不同文件名，统一忽略
+preview[-_]qrcode*.png
+# 本地调试产物：截图与浏览器自动化的工作目录
+/shots/
+/.playwright-mcp/
+# 部署用的持久浏览器 profile（含登录 Cookie，绝不入库）
+/.chrome-*/
+badgeAssets/*
+functionsCloud/*.zip
+functionsCloud/**/*.zip
+wb_code/
+
+# 部署 skill 的独立仓库（github.com/sysucats/mp-deploy-skill），本地克隆不入库
+maintenance/mp-deploy-skill/
+
+# 友链中心服务的独立仓库（friend-link-hub），本地克隆不入库
+maintenance/friend-link-hub/
+
+# 支付宝云 CPT 命令行工具（本地安装的二进制，几十 MB，不入库）
+cpt.exe
+cpt
+# CPT 登录密钥（appId + 私钥），部署 skill 让放在项目根目录
+cpt.key
+
+# CPT 部署配置（含个人环境 ID，用 cloudbaserc.example.json 作模板）
+cloudbaserc.json
+
+# 数据库迁移用的临时目录（导出包、转换后的中间文件，含用户数据）
+data-migration/
+*.tar.gz
+
+# 发版说明只在本地与 GitHub/Gitee Release 正文里，不入库
+release-notes-*.md
+
+# 测试辅助函数（由 maintenance/test-cloud 的 --deploy 同步，勿手改）
+functionsCloud/testRunner/
+functionsCloud/migrate/secret.js
+.secrets/

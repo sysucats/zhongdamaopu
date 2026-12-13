@@ -1,0 +1,117 @@
+/* pages/genealogy/detailCat/medicalDetail/medicalDetail.wxss */
+@import "/pages/public/wxss/tag.wxss";
+@import "/pages/public/wxss/button.wxss";
+@import "/pages/public/wxss/formControls.wxss";
+
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24rpx 24rpx 60rpx;
+  background: var(--color-gray-light);
+}
+
+/* 管理员有固定底栏：内容底部让出底栏高度 */
+.page.has-action-bar {
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+
+.state-tip {
+  padding: 120rpx 0;
+  text-align: center;
+  font-size: 28rpx;
+  color: var(--color-gray-max);
+}
+
+.retry-btn {
+  display: inline-block;
+  margin-top: 24rpx;
+  padding: 14rpx 44rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  color: var(--color-text-onPrimary);
+  background: var(--color-primary);
+}
+
+.record-card,
+.photo-card {
+  padding: 28rpx 30rpx;
+  border-radius: 20rpx;
+  background: var(--color-surface);
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
+}
+
+.photo-card {
+  margin-top: 24rpx;
+}
+
+.record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.record-date {
+  font-size: 24rpx;
+  color: var(--color-gray-max);
+}
+
+.record-title {
+  margin-top: 16rpx;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-black-light);
+  word-break: break-all;
+}
+
+.info-list {
+  margin-top: 24rpx;
+  padding-top: 8rpx;
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.info-row {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 16rpx;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+.info-label {
+  flex: 0 0 150rpx;
+  color: var(--color-gray-max);
+}
+
+.info-value {
+  flex: 1 1 0%;
+  min-width: 0;
+  color: var(--color-black-light);
+  word-break: break-all;
+}
+
+/* 小字红色用深一档：--color-red 在白底上不到 4.5:1 */
+.info-expired {
+  color: var(--color-red-dark);
+}
+
+.photo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.photo-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-black-light);
+}
+
+.photo-count {
+  font-size: 24rpx;
+  color: var(--color-gray-max);
+}
+
+.photo-grid {
+  margin-top: 20rpx;
+}

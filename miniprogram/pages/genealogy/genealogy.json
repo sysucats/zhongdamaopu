@@ -1,6 +1,11 @@
 {
   "usingComponents": {
-    "newsModal": "/components/newsModal/newsModal"
+    "newsModal": "/components/newsModal/newsModal",
+    "cat-sheet": "/components/catSheet/catSheet",
+    "search-bar": "/components/searchBar/searchBar",
+    "mask": "/components/mask/mask"
   },
-  "disableScroll": true
+  "disableScroll": true,
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black"
 }

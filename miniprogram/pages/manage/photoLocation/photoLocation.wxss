@@ -1,0 +1,189 @@
+@import "../adminPage.wxss";
+@import "/pages/public/wxss/tag.wxss";
+@import "/pages/public/wxss/card.wxss";
+
+page {
+  background: var(--color-gray-light);
+}
+
+/* 与其它管理页一致：页签 → 搜索 → 列表 */
+.loc-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--space-md) var(--space-lg)
+    calc(var(--space-lg) + env(safe-area-inset-bottom));
+}
+.search-section { margin-bottom: var(--space-md); }
+
+/* 页签里的计数：同一个数不再在页面上出现第二次 */
+.segment-num {
+  margin-left: var(--space-xs);
+  font-size: 22rpx;
+  opacity: 0.8;
+}
+
+/* ========== 每只猫一张卡 ========== */
+.loc-card {
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-xs);
+}
+
+.loc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-xs);
+}
+.loc-head-main { flex: 1; min-width: 0; }
+.loc-name {
+  color: var(--color-black-light);
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.loc-sub {
+  margin-top: 2rpx;
+  overflow: hidden;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loc-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) 0;
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+.loc-head + .loc-row { border-top: none; }
+
+.loc-thumb {
+  position: relative;
+  flex-shrink: 0;
+  width: 112rpx;
+  height: 112rpx;
+}
+.loc-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  background: var(--color-gray-normal);
+}
+.loc-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-gray-max);
+  font-size: 20rpx;
+}
+
+/* 锚点标：照片右下角的定位图钉，点开看说明 */
+.loc-pin {
+  position: absolute;
+  right: -8rpx;
+  bottom: -8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40rpx;
+  height: 40rpx;
+  border: 4rpx solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+}
+.loc-pin .iconfont { font-size: 22rpx; line-height: 1; }
+/* 扩大点按区域，图标本身保持小巧 */
+.loc-pin::after {
+  content: "";
+  position: absolute;
+  top: -16rpx;
+  right: -16rpx;
+  bottom: -16rpx;
+  left: -16rpx;
+}
+
+.loc-meta { flex: 1; min-width: 0; }
+.loc-date {
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.loc-dist {
+  margin-left: var(--space-sm);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+}
+.loc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+.loc-note {
+  margin-top: var(--space-xxs);
+  overflow: hidden;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 每行唯一的操作入口：44px 圆形「更多」 */
+.loc-more {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 88rpx;
+  height: 88rpx;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-gray-light);
+  color: var(--color-gray-deep);
+  line-height: 1;
+}
+.loc-more::after { border: none; }
+.loc-more .iconfont { font-size: 40rpx; }
+.loc-more-hover { background: var(--color-gray-normal); }
+
+/* ========== 「更多」底部菜单 ========== */
+/* 正方形：竖拍横拍都只裁掉一点边，猫和背景都能认出来；3:4 会把操作行挤到屏幕外 */
+.sheet-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  margin-bottom: var(--space-xs);
+  border-radius: var(--radius-xl);
+  background: var(--color-gray-normal);
+}
+.sheet-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  height: 104rpx;
+  border-bottom: 1rpx solid var(--color-gray-normal);
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+}
+.sheet-row:last-child { border-bottom: none; }
+.sheet-row .iconfont { color: var(--color-gray-deep); font-size: 40rpx; }
+.sheet-row.danger,
+.sheet-row.danger .iconfont { color: var(--color-red); }
+.sheet-row-extra {
+  margin-left: auto;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+}
+.sheet-row-hover { opacity: 0.6; }

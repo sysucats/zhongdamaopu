@@ -1,0 +1,153 @@
+@import "/pages/public/wxss/iconfont.wxss";
+@import "/pages/public/wxss/cat-list.wxss";
+
+:host {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+  vertical-align: middle;
+}
+
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 52rpx;
+  padding: 0 var(--space-sm) 0 var(--space-xxs);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+}
+
+/* 外观 52rpx，点击区域上下各扩 8rpx，接近移动端建议的触控尺寸 */
+.cat-chip {
+  position: relative;
+}
+.cat-chip::after {
+  content: "";
+  position: absolute;
+  top: -8rpx;
+  right: 0;
+  bottom: -8rpx;
+  left: 0;
+}
+
+.cat-chip-hover {
+  opacity: 0.75;
+}
+
+.cat-chip-avatars {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.cat-chip-avatar {
+  box-sizing: border-box;
+  width: 44rpx;
+  height: 44rpx;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.cat-chip-photo {
+  background: var(--color-gray-normal);
+}
+
+/* 没有照片时用名字首字（公共 .cat-avatar-initial），这里只给字号 */
+.cat-chip-initial {
+  font-size: var(--font-size-caption);
+}
+
+.cat-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.iconfont.cat-chip-arrow {
+  flex-shrink: 0;
+  margin-left: -4rpx;
+  font-size: 22rpx;
+  opacity: 0.6;
+}
+
+/* 多只：头像叠放，描一圈底色隔开；箭头朝下表示展开 */
+.cat-chip.multi .cat-chip-avatar {
+  border: 3rpx solid var(--color-primary-bg);
+}
+.cat-chip.multi .cat-chip-avatar + .cat-chip-avatar {
+  margin-left: -16rpx;
+}
+.iconfont.cat-chip-arrow.down {
+  transform: rotate(90deg);
+}
+
+/* 表单里的 ×：圆形浅底，点击区域比图标大。
+   要压在上面扩点击区的 ::after 之上，否则点 × 会被整个胶囊接走 */
+.cat-chip-remove {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44rpx;
+  height: 44rpx;
+  margin: 0 -12rpx 0 -4rpx;
+  border-radius: 50%;
+  background: var(--color-ltblack-transparent);
+}
+.cat-chip-remove .iconfont {
+  font-size: 22rpx;
+  opacity: 0.7;
+}
+
+/* 纯展示（列表元信息行）：无底色无内边距，头像与 24rpx 文字等高 */
+.cat-chip.inline {
+  height: auto;
+  gap: var(--space-xs);
+  padding: 0;
+  background: transparent;
+  color: var(--color-black-min);
+}
+.cat-chip.inline::after {
+  display: none;
+}
+.cat-chip.inline .cat-chip-avatar {
+  width: 32rpx;
+  height: 32rpx;
+}
+.cat-chip.inline .cat-chip-initial {
+  font-size: 18rpx;
+}
+.cat-chip.inline.multi .cat-chip-avatar {
+  border: 2rpx solid var(--color-surface);
+}
+.cat-chip.inline.multi .cat-chip-avatar + .cat-chip-avatar {
+  margin-left: -10rpx;
+}
+.cat-chip.inline .cat-chip-name {
+  font-weight: 400;
+}
+
+/* 表单里的已选项：大一号 */
+.cat-chip.lg {
+  height: 72rpx;
+  gap: var(--space-sm);
+  padding-right: var(--space-md);
+}
+.cat-chip.lg .cat-chip-avatar {
+  width: 60rpx;
+  height: 60rpx;
+}
+.cat-chip.lg .cat-chip-initial {
+  font-size: var(--font-size-section);
+}
+.cat-chip.lg .cat-chip-name {
+  font-size: var(--font-size-body);
+}

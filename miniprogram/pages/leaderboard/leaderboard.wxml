@@ -1,18 +1,16 @@
-<!-- 频道切换 -->
-<view class="thread-list" style="height: {{heights.threads}}px;">
-  <view class='thread-item {{threadsActive == index? "active": ""}}' bindtap='fClickThread' data-index='{{index}}' wx:for="{{threads}}" wx:key="*this">
-    <view class="thread-item-name">{{item}}</view>
-    <view class="thread-item-bar"></view>
-  </view>
+<!-- 频道切换：四格平分，共用一根滑动指示条 -->
+<view class="thread-list">
+  <view class='thread-item {{threadsActive == index? "active": ""}}' bindtap='fClickThread' data-index='{{index}}' wx:for="{{threads}}" wx:key="*this" aria-role="tab" aria-selected="{{threadsActive == index}}">{{item}}</view>
+  <view class="thread-indicator" style="left: calc({{(threadsActive + 0.5) * 100 / threads.length}}% - 14rpx);"></view>
 </view>
 
-<swiper current="{{threadsActive}}" indicator-dots="{{false}}" bindchange="onSwiperChange" style="height: {{heights.windowHeight - heights.threads - tabBarHeight}}px;">
-  <!-- 徽章收集榜 -->
+<swiper class="rank-swiper" current="{{threadsActive}}" indicator-dots="{{false}}" bindchange="onSwiperChange">
+  <!-- 徽章榜 -->
   <swiper-item>
     <scroll-view scroll-y="1" style="height: 100%;">
       <badgeRank id="badge-rank"></badgeRank>
     </scroll-view>
-  </swiper-item><!-- 徽章收集榜 end -->
+  </swiper-item><!-- 徽章榜 end -->
 
   <!-- 照片点赞榜 -->
   <swiper-item>
@@ -30,7 +28,7 @@
 
       <view class="main">
         <view wx:for="{{columns}}" wx:key="null" class="column" wx:for-index="col">
-          <view wx:for="{{item}}" wx:key="pic" class="column_item" wx:for-item="pics">
+          <view wx:for="{{item}}" wx:key="pic" class="content-card column_item" wx:for-item="pics">
             <view class="column_pic" bindtap="clickPhoto" data-url="{{pics.pic_prev}}">
               <image src="{{pics.pic}}" mode="widthFix" />
               <!-- <view class="dark_mask"></view> -->
@@ -70,18 +68,41 @@
   <!-- 拍照月榜 -->
   <swiper-item>
     <scroll-view scroll-y="1" style="height: 100%;">
-      <photoRank id="photo-rank"></photoRank>
+      <photoRank id="photo-rank" bind:editprofile="openProfileEditor"></photoRank>
     </scroll-view>
   </swiper-item><!-- 拍照月榜 end -->
 
   <!-- 成就榜 -->
   <swiper-item>
     <scroll-view scroll-y="1" style="height: 100%;">
-      <achievementRank id="achievement-rank"></achievementRank>
+      <achievementRank id="achievement-rank" bind:showcase="openAchievementShowcase" bind:editprofile="openProfileEditor"></achievementRank>
     </scroll-view>
   </swiper-item><!-- 成就榜 end -->
 
 </swiper>
 
+<popup style="--popup-background: var(--color-surface);" show="{{showAchievementShowcase}}" position="center" max-height="78vh" bind:close="closeAchievementShowcase">
+  <popup-header slot="header" title="{{achievementShowcaseName}}展示的成就" bind:close="closeAchievementShowcase" />
+  <view class="achievement-showcase-state" wx:if="{{achievementShowcaseLoading}}">加载中...</view>
+  <view class="achievement-showcase-state" wx:elif="{{achievementShowcaseError}}">加载失败，请稍后重试</view>
+  <view class="achievement-showcase-state" wx:elif="{{achievementShowcase.length === 0}}">还没有展示成就</view>
+  <view class="achievement-showcase-board count-{{achievementShowcase.length}}" wx:else>
+    <view class="achievement-showcase-placement" wx:for="{{achievementShowcase}}" wx:key="key" style="{{item.placementStyle}}">
+      <view class="achievement-showcase-entry" style="{{item.entryStyle}}">
+        <view class="achievement-showcase-art">
+          <view class="achievement-showcase-shadow"></view>
+          <achievementBadge class="achievement-showcase-badge" front="{{item.frontImage}}" back="{{item.backImage}}" size="{{item.displaySize}}" />
+        </view>
+        <view class="achievement-showcase-name material-{{item.materialKey}}" style="{{item.materialColor ? 'color: ' + item.materialColor : ''}}">{{item.tierName}}</view>
+      </view>
+    </view>
+  </view>
+</popup>
+
+<!-- 个人信息编辑放在页面根部，放进 swiper 会被裁在滑动区内 -->
+<modifyUserInfo show="{{showProfileEditor}}" bind:close="closeProfileEditor"></modifyUserInfo>
+
 <!-- 底tab占位 -->
-<view style="height: {{tabBarHeight}}px;"></view>
+<view class="tab-bar-spacer"></view>
+
+<achievement-unlock id="achievement-unlock" />

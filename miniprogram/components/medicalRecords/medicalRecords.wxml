@@ -1,0 +1,43 @@
+<view class="medical-manager">
+  <medical-editor id="medicalEditor" cat-id="{{catId}}" bind:saved="onSaved" />
+
+  <!-- 旧绝育标记还没有对应医疗记录：提示管理员补一条，有原日期就带进来 -->
+  <view class="sterilize-hint" wx:if="{{sterilizeHint}}">
+    <view class="sterilize-hint-body">
+      <view class="sterilize-hint-title">该猫已标记为已绝育</view>
+      <view class="sterilize-hint-desc" wx:if="{{sterilizeHint.date}}">原记录日期 {{sterilizeHint.date}}，但还没有对应的医疗记录，补充后才会出现在时间线里。</view>
+      <view class="sterilize-hint-desc" wx:else>原记录里没有绝育日期，补充一条绝育记录并确认日期后才会出现在时间线里。</view>
+    </view>
+    <view class="sterilize-hint-action" bindtap="addSterilizeRecord">{{sterilizeHint.date ? '补充记录' : '补充日期'}}</view>
+  </view>
+
+  <view class="empty" wx:if="{{!loading && records.length === 0}}">暂无医疗记录</view>
+
+  <!-- 卡片：首行类型、标题，日期和箭头贴右；第二行地点、主导人、到期状态；第三行缩略图。点卡片编辑，左滑删除 -->
+  <view class="record-list">
+    <view class="record-item" wx:for="{{records}}" wx:key="_id">
+      <!-- 只在左滑时渲染：常驻的话红底会从卡片圆角边缘透出一条细线 -->
+      <view class="swipe-actions" wx:if="{{item.offsetX}}">
+        <view class="action-delete" catchtap="deleteRecord" data-id="{{item._id}}" aria-role="button" aria-label="删除这条记录">删除</view>
+      </view>
+      <view class="record-content" style="transform: translateX({{item.offsetX || 0}}rpx)"
+        bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd"
+        data-index="{{index}}" data-id="{{item._id}}" bindtap="tapRecord" aria-role="button" aria-label="编辑{{item.typeName}}记录：{{item.title}}">
+        <view class="record-head">
+          <text class="tag record-type">{{item.typeName}}</text>
+          <text class="record-title">{{item.title}}</text>
+          <text class="record-date">{{item.record_date_formatted}}</text>
+          <view class="iconfont icon-chevron-right record-chevron"></view>
+        </view>
+        <view class="record-meta" wx:if="{{item.hospital || item.owner || item.status}}">
+          <view class="meta-item" wx:if="{{item.hospital}}"><view class="iconfont icon-map-pin"></view><text>{{item.hospital}}</text></view>
+          <view class="meta-item" wx:if="{{item.owner}}"><view class="iconfont icon-user-check"></view><text>{{item.owner}}</text></view>
+          <view class="meta-item {{item.status.expired ? 'expired' : ''}}" wx:if="{{item.status}}"><view class="iconfont icon-clock"></view><text>{{item.status.text}}</text></view>
+        </view>
+        <view class="record-thumbs" wx:if="{{item.photoCount}}">
+          <image class="record-thumb" wx:for="{{item.photos}}" wx:for-item="photo" wx:for-index="pi" wx:key="*this" src="{{item.thumbs[pi]}}" mode="aspectFill" />
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

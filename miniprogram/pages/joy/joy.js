@@ -1,0 +1,135 @@
+// miniprogram/pages/joy/joy.js —— 猫乐园：公告 / 科普入口 + 小游戏
+import { text as text_cfg } from "../../config";
+import { showTab } from "../../utils/page";
+import { checkCanJoy } from "../../utils/user";
+import { gameOp } from "../../utils/cloudApi";
+
+// 四个小游戏都在 pages/game 分包里，成绩存在云端 game_record。
+// modes 列出该游戏的全部难度档，取其中最高的一局展示。
+const GAMES = [
+  {
+    id: "guess",
+    title: "猜猜我是谁",
+    desc: text_cfg.game.desc_guess,
+    icon: "/pages/public/images/info/btn/guess.svg",
+    path: "/pages/game/guess/guess",
+    modes: ["sprint", "challenge"],
+    statLabel: "最高分",
+  },
+  {
+    id: "puzzle",
+    title: "猫咪拼图",
+    desc: text_cfg.game.desc_puzzle,
+    icon: "/pages/public/images/info/btn/puzzle.svg",
+    path: "/pages/game/puzzle/puzzle",
+    modes: ["puzzle3", "puzzle4", "puzzle5"],
+    statLabel: "最高分",
+  },
+  {
+    id: "memory",
+    title: "记忆翻牌",
+    desc: text_cfg.game.desc_memory,
+    icon: "/pages/public/images/info/btn/memory.svg",
+    path: "/pages/game/memory/memory",
+    modes: ["memory6", "memory8", "memory12"],
+    statLabel: "最高分",
+  },
+  {
+    id: "merge",
+    title: "合成咪",
+    desc: text_cfg.game.desc_merge,
+    icon: "/pages/public/images/info/btn/merge.svg",
+    path: "/pages/game/merge/merge",
+    modes: ["merge5", "merge8", "merge10"],
+    statLabel: "最高分",
+  },
+];
+
+const share_text = text_cfg.app_name + " · 猫乐园";
+
+// 从「各模式最好一局」里挑出这个游戏最高的一条
+function bestText(modes, list) {
+  let best = 0;
+  (list || []).forEach((mode) => {
+    const row = modes[mode];
+    if (row && row.score > best) best = row.score;
+  });
+  return best > 0 ? best + " 分" : "还没玩过";
+}
+
+Page({
+  data: {
+    games: [],
+  },
+
+  onLoad() {
+    this.setData({ games: GAMES.map(game => ({ ...game, statValue: "还没玩过" })) });
+  },
+
+  async onShow() {
+    showTab(this);
+    // 分享链接可以绕过底栏直接进本页，这里再判一次
+    if (!await checkCanJoy()) {
+      wx.switchTab({ url: "/pages/genealogy/genealogy" });
+      return;
+    }
+    this.refreshBestScores();
+  },
+
+  // 每次回到本页（含从游戏里退出）都从云上重新读一次，不在本地存分
+  async refreshBestScores() {
+    const jsData = this.jsData || (this.jsData = {});
+    if (jsData.fetching) return;
+    jsData.fetching = true;
+    const seq = (jsData.seq || 0) + 1;
+    jsData.seq = seq;
+
+    try {
+      const res = await gameOp({ op: "myBest" });
+      // 连点 tab 可能连发几次请求，只认最后一次
+      if (jsData.seq !== seq) return;
+      const modes = (res && res.modes) || {};
+      this.setData({
+        games: this.data.games.map(game => ({
+          ...game,
+          statValue: bestText(modes, game.modes),
+        })),
+      });
+    } catch (e) {
+      console.warn("[joy] 读取最佳成绩失败", e);
+    } finally {
+      jsData.fetching = false;
+    }
+  },
+
+  goNewsList() {
+    wx.navigateTo({ url: "/pages/joy/newsList/newsList" });
+  },
+
+  goScience() {
+    wx.navigateTo({ url: "/pages/joy/sciDetail/sciDetail?cate=0" });
+  },
+
+  openGame(e) {
+    const path = (e.currentTarget.dataset || {}).path;
+    if (!path) return;
+    wx.navigateTo({
+      url: path,
+      fail: (err) => {
+        console.warn("[game] 打开小游戏失败", err);
+        wx.showToast({ title: "暂时进不去，稍后再试", icon: "none" });
+      },
+    });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: share_text,
+      path: "/pages/joy/joy",
+    };
+  },
+
+  onShareTimeline() {
+    return { title: share_text };
+  },
+});

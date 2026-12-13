@@ -1,0 +1,9 @@
+{
+  "name": "maopu-migrate",
+  "private": true,
+  "type": "module",
+  "description": "mongodump → 支付宝云 的数据导入工具。bson 只在这里用。",
+  "dependencies": {
+    "bson": "^7.3.4"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "testRunner",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=18 <19"
+  },
+  "dependencies": {
+    "@alipay/faas-server-sdk": "^1.1.33"
+  }
+}

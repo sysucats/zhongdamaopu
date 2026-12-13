@@ -9,6 +9,7 @@ Page({
    * 页面的初始数据
    */
   data: {
+    showEdit: false,
     isAuth: false,
     user: {},
     feedbackLength: 0,
@@ -22,7 +23,7 @@ Page({
    */
   onLoad: async function (options) {
     if (options.cat_id != undefined) {
-      const { result: catRes } = await app.mpServerless.db.collection('cat').findOne({ _id: options.cat_id }, { projection: { name: 1, _id: 1 } })
+      const { result: catRes } = await app.cloud.db.collection('cat').findOne({ _id: options.cat_id }, { projection: { name: 1, _id: 1 } })
       this.setData({
         cat: catRes
       });
@@ -53,6 +54,10 @@ Page({
       showEdit: true
     });
   },
+  async onUserInfoUpdated() {
+    await getPageUserInfo(this);
+  },
+
   closeEdit: function () {
     this.setData({
       showEdit: false

@@ -1,3 +1,4 @@
+@import "/pages/public/wxss/tag.wxss";
 /* components/newsModal/newsModal.wxss */
 .wx-modal-catlogo {
     position: absolute;
@@ -8,149 +9,131 @@
 }
 
 .wx-modal {
-    width: 600rpx;
-    background-color: #FFFFFF;
-    border-radius: 40rpx;
-    overflow: visible;
-    padding: 20rpx 35rpx 0 35rpx;
+  /* 宽度、留白与滚动由弹窗统一给出 */
+  padding: 15rpx 0;
 }
 
-.wx-modal-row{
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 8rpx;
+/* 标题区自带较高的上下留白，元信息往上收一点，贴近标题；多猫行与署名行间距 8rpx */
+.wx-modal-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: calc(-1 * var(--space-sm)) 0 var(--space-sm);
 }
 
-.wx-modal-title {
-    /* padding: 15px 15px 5px; */
-    margin: 0 0 10rpx 5rpx;
-    text-align: left;
-    font-size: 33rpx;
-    font-weight: 600;
+/* 署名行用公共 .meta-line，这里只管居中 */
+.wx-modal-byline {
+  justify-content: center;
+  max-width: 100%;
+}
+
+.wx-modal-row {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .wx-modal-content {
-    /* padding: 15px 15px 5px;
+  /* padding: 15px 15px 5px;
     min-height: 40px;
     line-height: 1.3;
     */
-    white-space: pre-wrap;
-    font-size: 28rpx;
-    font-weight: 400;
-    margin-bottom: 30rpx;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    color: var(--color-gray-max);
+  white-space: pre-wrap;
+  font-size: 28rpx;
+  font-weight: 400;
+  margin-bottom: 30rpx;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  color: var(--color-gray-max);
 }
 
 /* 无图片时不限制内容显示行数 */
 .wx-modal-content.full-height {
-    -webkit-line-clamp: unset;
-    margin-bottom: 0;
+  -webkit-line-clamp: unset;
+  margin-bottom: 0;
 }
 
 .wx-modal-image {
-    margin: 10rpx;
-    width: 540rpx;
+  margin: 10rpx;
+  width: 540rpx;
 }
 
-.wx-modal-scroll {
-    width: auto;
-    padding: 15rpx 5rpx;
-    height: 600rpx;
-    background-color: #FFFFFF;
-}
 
-/* 无图片时减少滚动区域高度，使布局更紧凑 */
-.wx-modal-scroll.no-image {
-    height: auto;
-    max-height: 450rpx;
-}
 
-.wx-modal-class {
-    width: 80rpx;
-    height: 38rpx;
-    border-radius: 15rpx;
-    margin: 0 12rpx 0 0;
-    
-    font-size: 24rpx;
-    font-weight: 500;
-    text-align: center;
-    line-height: 38rpx;
 
-    background-color: var(--color-primary-light);
-    color: var(--color-primary);
-}
-
-.wx-modal-user {
-    font-size: 26rpx;
-    color: var(--color-gray-dark);
-    margin-right: 20rpx;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
-}
-
-.wx-modal-time {
-    font-size: 26rpx;
-    color: var(--color-gray-dark);
-    flex-grow: 1;
-    text-align: right;
-    white-space: nowrap;  
-    text-overflow:ellipsis; 
-    overflow: hidden;
-}
 
 .wx-modal-footer {
-    display: flex;
-    align-items: center;
-    position: relative;
-    line-height: 90rpx;
-    font-size: 32rpx;
+  /* 对话框式底栏铺满弹窗宽度并贴住底边：抵消底栏区域统一给出的留白 */
+  margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-lg)) calc(-1 * var(--popup-pad-bottom));
+  display: flex;
+  align-items: center;
+  position: relative;
+  line-height: 90rpx;
+  font-size: 32rpx;
 }
 
 .wx-modal-footer::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    height: 1px;
-    border-top: 1px solid #D5D5D6;
-    color: #D5D5D6;
-    -webkit-transform-origin: 0 0;
-    transform-origin: 0 0;
-    -webkit-transform: scaleY(0.5);
-    transform: scaleY(0.5);
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  height: 1px;
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-divider);
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+  -webkit-transform: scaleY(0.5);
+  transform: scaleY(0.5);
 }
 
 .wx-modal-btn {
-    display: block;
-    flex: 1;
-    position: relative;
-    text-align: center;
+  display: block;
+  flex: 1;
+  position: relative;
+  text-align: center;
 }
 
 .wx-modal-footer .wx-modal-btn:nth-of-type(1) {
-    color: var(--color-gray-max);
+  color: var(--color-gray-max);
 }
 
 .wx-modal-footer .wx-modal-btn:nth-of-type(2) {
-    color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .wx-modal-footer .wx-modal-btn:nth-of-type(2):after {
-    content: " ";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 1px;
-    bottom: 0;
-    border-left: 1px solid #D5D5D6;
-    color: #D5D5D6;
-    transform-origin: 0 0;
-    transform: scaleX(0.5);
+  content: " ";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  bottom: 0;
+  border-left: 1px solid var(--color-divider);
+  color: var(--color-divider);
+  transform-origin: 0 0;
+  transform: scaleX(0.5);
+}
+
+/* 关联猫猫 */
+/* 只包住标签本身，名字过长时可收窄 */
+.wx-modal-cat {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+/* 署名行里的单只猫：不被挤，空间不够时先省略发布人 */
+.wx-modal-cat.inline {
+  flex-shrink: 0;
+  max-width: 50%;
+  margin-right: var(--space-sm);
+}
+
+.wx-modal-cat-hover {
+  opacity: 0.75;
 }

@@ -1,4 +1,5 @@
 import config from "../../../config";
+import { formatMedicalRecord, sortMedicalRecords } from "../../../utils/medical";
 import {
   shareTo,
   getCurrentPath,
@@ -9,6 +10,9 @@ import {
 import {
   checkCanUpload,
   checkCanComment,
+  checkCanFeedback,
+  checkCanRating,
+  checkCanAdopt,
   isManagerAsync,
   getUser
 } from "../../../utils/user";
@@ -29,11 +33,12 @@ import { showMpcode } from "../../../utils/mpcode";
 import { signCosUrl } from "../../../utils/common";
 import api from "../../../utils/cloudApi";
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
-import { trackViewCat, trackFollow } from "../../../utils/achievement";
+import { trackViewCat, refreshAchievements } from "../../../utils/achievement";
 
 const app = getApp();
 
 import { loadUserBadge, loadBadgeDefMap, loadCatBadge, mergeAndSortBadges, } from "../../../utils/badge";
+import { toTime } from "../../../utils/dateQuery";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
@@ -73,6 +78,10 @@ Page({
     hideBgBlock: false, // 隐藏背景黄块
     canvas: {}, // 画布的宽高
     canUpload: false, // 是否可以上传照片
+    canComment: false, // 是否可以使用便利贴墙
+    canFeedback: false, // 是否可以反馈
+    canRating: false, // 是否可以评分
+    canAdopt: false, // 是否可以提交领养申请
     showGallery: false,
     galleryPhotos: [],
     currentImg: 0, // 预览组件当前预览的图片
@@ -89,21 +98,9 @@ Page({
     // 是否展开评分详情
     showDetailRating: false,
 
-    // 疫苗记录相关
-    showVaccineHistory: false,
-    vaccineHistory: [],
-
     // 医疗记录相关
     showMedicalHistory: false,
     medicalTimeline: [],
-    medicalTypeName: {
-      vaccine: '疫苗',
-      sterilize: '绝育',
-      clinic: '就诊',
-      deworm: '驱虫',
-      injury: '伤病',
-      other: '其他',
-    },
 
   },
 
@@ -178,11 +175,17 @@ Page({
       this.loadCat(),
       checkCanUpload(),
       checkCanComment(),
+      checkCanFeedback(),
+      checkCanRating(),
+      checkCanAdopt(),
       this.reloadUserBadge(),
-    ]).then(([_, canUpload, canComment]) => {
+    ]).then(([_, canUpload, canComment, canFeedback, canRating, canAdopt]) => {
       this.setData({
         canUpload: !!canUpload,
-        canComment: !!canComment
+        canComment: !!canComment,
+        canFeedback: !!canFeedback,
+        canRating: !!canRating,
+        canAdopt: !!canAdopt
       });
     });
   },
@@ -225,7 +228,18 @@ Page({
   /**
    * 生命周期函数--监听页面显示
    */
-  onShow: function () { },
+  onShow: function () {
+    if (!this.jsData.medicalTabOpened) return;
+    this.jsData.medicalTabOpened = false;
+    // 不先清空列表：新数据回来前继续显示旧的，否则会闪一下「暂无医疗记录」
+    app.cloud.db.collection('cat').findOne({ _id: this.jsData.cat_id }).then(({ result: cat }) => {
+      if (cat) this.setData({
+        'cat.sterilized': cat.sterilized,
+        'cat.sterilized_time': cat.sterilized_time || null
+      });
+    }).catch(error => console.error('刷新绝育状态失败:', error));
+    this.getMedicalTimeline(this.jsData.cat_id);
+  },
 
   /**
    * 生命周期函数--监听页面隐藏
@@ -273,7 +287,7 @@ Page({
   },
 
   async loadCat() {
-    let { result: cat } = await app.mpServerless.db.collection('cat').findOne({
+    let { result: cat } = await app.cloud.db.collection('cat').findOne({
       _id: this.jsData.cat_id,
       deleted: { $ne: 1 }
     });
@@ -312,7 +326,6 @@ Page({
       this.loadFollowCount(),
       this.loadRelations(),
       this.reloadCatBadge(),
-      this.getLatestVaccine(cat._id),
       this.getMedicalTimeline(cat._id),
     ]);
 
@@ -364,7 +377,7 @@ Page({
       verified: true,
       best: true
     };
-    this.jsData.photoMax = (await app.mpServerless.db.collection('photo').count(qf)).result;
+    this.jsData.photoMax = (await app.cloud.db.collection('photo').count(qf)).result;
     await Promise.all([
       this.loadMorePhotos(),
       this.reloadAlbum(),
@@ -379,7 +392,7 @@ Page({
 
   async loadFollowCount() {
     const { cat_id } = this.jsData;
-    const { result: total } = await app.mpServerless.db.collection('user').count({
+    const { result: total } = await app.cloud.db.collection('user').count({
       followCats: cat_id
     });
 
@@ -394,7 +407,7 @@ Page({
       cat_id: this.jsData.cat_id,
       verified: true
     };
-    this.jsData.albumMax = (await app.mpServerless.db.collection('photo').count(qf_album)).result;
+    this.jsData.albumMax = (await app.cloud.db.collection('photo').count(qf_album)).result;
     this.jsData.album_raw = [];
     await this.loadMoreAlbum();
     this.setData({
@@ -421,7 +434,7 @@ Page({
     //   mask: true
     // })
 
-    let { result: res } = await app.mpServerless.db.collection('photo').find(
+    let { result: res } = await app.cloud.db.collection('photo').find(
       qf,
       { sort: { mdate: -1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
     )
@@ -559,7 +572,7 @@ Page({
     // 使用聚合查询来排序(同一月份内按收录时间倒序)
     if (orderItem.key === 'shooting_date') {
       const sortOrder = orderItem.order === 'asc' ? 1 : -1;
-      res = (await app.mpServerless.db.collection('photo').aggregate([
+      res = (await app.cloud.db.collection('photo').aggregate([
         { $match: qf },
         // 提取月份 (YYYY-MM)
         { $addFields: { month: { $substr: ["$shooting_date", 0, 7] } } },
@@ -571,7 +584,7 @@ Page({
     } else {
       // 按收录时间排序
       const sortOrder = orderItem.order === 'asc' ? 1 : -1;
-      res = (await app.mpServerless.db.collection('photo').find(
+      res = (await app.cloud.db.collection('photo').find(
         qf, 
         { 
           sort: { mdate: sortOrder }, 
@@ -854,7 +867,7 @@ Page({
       await this.checkBadgeDefEmpty();
     }
     let badges = await loadCatBadge(catId);
-    badges.sort((a, b) => b.givenTime - a.givenTime);
+    badges.sort((a, b) => toTime(b.givenTime) - toTime(a.givenTime));
     let mergedBadges = await mergeAndSortBadges(badges, this.jsData.badgeDefMap);
     this.setData({
       catBadges: mergedBadges,
@@ -983,80 +996,11 @@ Page({
 
     // 成就：关注猫猫
     if (res && !followedCat) {
-      trackFollow((this.data.user.followCats || []).length);
+      refreshAchievements();
     }
   },
 
-  // 获取最新疫苗记录（疫苗已并入医疗记录，从 medical 集合按 type=vaccine 读取）
-  async getLatestVaccine(cat_id) {
-    try {
-      const result = await api.medicalOp({
-        operation: 'list',
-        cat_id: cat_id,
-        type: 'vaccine'
-      });
-
-      if (result?.result === true && Array.isArray(result.data) && result.data.length > 0) {
-        // 医疗记录字段映射回疫苗卡片需要的字段
-        const normalized = result.data.map(record => ({
-          ...record,
-          vaccine_type: record.title,
-          vaccine_date: record.record_date,
-        }));
-        // 处理所有疫苗记录的日期格式
-        const vaccineHistory = normalized.map(vaccine => {
-          // 判断疫苗是否过期
-          const today = new Date();
-          const expireDate = vaccine.expire_date ? new Date(vaccine.expire_date) : null;
-          const is_expired = expireDate ? today > expireDate : false;
-          return {
-            ...vaccine,
-            vaccine_date_formatted: vaccine.vaccine_date ? formatDate(vaccine.vaccine_date, "yyyy-MM-dd") : '',
-            expire_date_formatted: vaccine.expire_date ? formatDate(vaccine.expire_date, "yyyy-MM-dd") : '',
-            next_vaccine_date_formatted: vaccine.next_vaccine_date ? formatDate(vaccine.next_vaccine_date, "yyyy-MM-dd") : '',
-            is_expired
-          };
-        });
-
-        // 按日期排序
-        vaccineHistory.sort((a, b) => {
-          const dateA = a.vaccine_date ? new Date(a.vaccine_date).getTime() : 0;
-          const dateB = b.vaccine_date ? new Date(b.vaccine_date).getTime() : 0;
-          return dateB - dateA;
-        });
-
-        // 保存所有疫苗记录
-        this.setData({
-          vaccineHistory
-        });
-
-        // 设置最新的疫苗记录
-        if (vaccineHistory[0] && vaccineHistory[0].vaccine_date) {
-          this.setData({
-            'cat.lastVaccine': vaccineHistory[0]
-          });
-        }
-      }
-    } catch (error) {
-      console.error('获取疫苗记录失败:', error);
-    }
-  },
-
-  // 显示疫苗记录历史
-  toVaccineDetail() {
-    this.setData({
-      showVaccineHistory: true
-    });
-  },
-
-  // 隐藏疫苗记录历史
-  hideVaccineHistory() {
-    this.setData({
-      showVaccineHistory: false
-    });
-  },
-
-  // 获取医疗记录时间线（绝育/就诊/驱虫等）
+  // 获取统一的医疗记录时间线（包含疫苗）
   async getMedicalTimeline(cat_id) {
     try {
       const result = await api.medicalOp({
@@ -1065,17 +1009,8 @@ Page({
       });
 
       if (result?.result === true && Array.isArray(result.data)) {
-        const medicalTimeline = result.data.map(record => ({
-          ...record,
-          record_date_formatted: record.record_date ? formatDate(record.record_date, "yyyy-MM-dd") : '',
-          next_vaccine_date_formatted: record.next_vaccine_date ? formatDate(record.next_vaccine_date, "yyyy-MM-dd") : '',
-        }));
-        // 按日期降序
-        medicalTimeline.sort((a, b) => {
-          const dateA = a.record_date ? new Date(a.record_date).getTime() : 0;
-          const dateB = b.record_date ? new Date(b.record_date).getTime() : 0;
-          return dateB - dateA;
-        });
+        // 按日期倒序；类型名、日期、到期状态（疫苗过期 / 下次驱虫）统一由 utils/medical 算
+        const medicalTimeline = sortMedicalRecords(result.data).map(formatMedicalRecord);
         this.setData({ medicalTimeline });
       }
     } catch (error) {
@@ -1097,10 +1032,25 @@ Page({
     });
   },
 
-  // 跳转医疗记录管理（管理员）
-  toMedicalManage() {
+  // 打开单条医疗记录详情页（疫苗照片在这里查看，列表不默认展开图片）
+  openMedicalRecord(e) {
+    const recordId = e.currentTarget.dataset.id;
+    if (!recordId) return;
     wx.navigateTo({
-      url: '/pages/manage/medicalManage/medicalManage?cat_id=' + this.jsData.cat_id,
+      url: '/pages/genealogy/detailCat/medicalDetail/medicalDetail?record_id=' + recordId + '&cat_id=' + this.jsData.cat_id,
+    });
+  },
+
+  // 医疗记录详情页里编辑或删除后回调：回到本页时刷新时间线
+  onMedicalRecordsChanged() {
+    this.jsData.medicalTabOpened = true;
+  },
+
+  // 跳转猫猫管理的医疗选项卡（管理员）
+  toMedicalManage() {
+    this.jsData.medicalTabOpened = true;
+    wx.navigateTo({
+      url: '/pages/manage/catManage/catManage?cat_id=' + this.jsData.cat_id + '&activeTab=medical',
     });
   },
 

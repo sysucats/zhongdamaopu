@@ -142,7 +142,7 @@ const MOCK_SETTINGS = {
     _id: 'pages',
     genealogy: { catsStep: 1 },
     tabBarCtrl: {
-      fullTab: 'genealogy,followFeed,news,leaderboard,info,map',
+      fullTab: 'genealogy,followFeed,joy,leaderboard,info',
       ctrlTab: ''
     },
     accessCtrl: {
@@ -175,7 +175,7 @@ function _matchFilter(item, whereFilter) {
   });
 }
 
-function createMockMpServerless() {
+function createMockCloud() {
   const db = {
     command: {
       neq: (v) => ({ $ne: v }),
@@ -286,6 +286,6 @@ module.exports = {
   DEMO_PHOTOS,
   getDemoMapData,
   getDemoCat,
-  createMockMpServerless,
+  createMockCloud,
   DEMO_MARKER_ICONS,
 };

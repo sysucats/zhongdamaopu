@@ -1,71 +1,94 @@
-/* miniprogram/pages/info/devTeam/devTeam.wxss */
-/* 以下为 pages/info/reward/reward.wxss 的内容拷贝（分包隔离，不能直接 @import 跨包文件）——原 pages/info/devTeam/devTeam.wxss 中 @import */
-/* miniprogram/pages/info/reward/reward.wxss */
+@import "/pages/public/wxss/card.wxss";
 
-.block {
-  width: 690rpx;
-  margin: 50rpx 30rpx 0 30rpx;
-  padding: 50rpx 30rpx 25rpx 30rpx;
-  box-sizing: border-box;
-  border-radius: 10rpx;
-  box-shadow: 0 0 10rpx var(--color-gray-max);
-  position: relative;
+page { background: var(--color-gray-light); }
+.source-row {
   display: flex;
-  justify-content: center;
-  align-content: center;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 76rpx;
+  min-height: max(76rpx, 44px);
+  margin: var(--space-xxs) 0 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  line-height: 1.75;
+}
+.source-row::after { border: none; }
+.source-row:active { opacity: 0.65; }
+.source-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-primary-text);
+}
+.source-copy {
+  flex-shrink: 0;
+  color: var(--color-primary-text);
+  font-size: 32rpx;
+}
+
+/* 上游版本：标签 + 版本号 + 发布时间，右侧一枚状态签 */
+.release {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.release-main {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: var(--space-xs);
+  flex: 1;
+  min-width: 0;
 }
 
-.block .title {
-  font-size: 28rpx;
-  font-weight: 500;
-  background-color: var(--color-primary);
-  color: var(--color-text-onPrimary);
-  display: inline-block;
-  padding: 10rpx;
-  box-shadow: 0 0 10rpx var(--color-gray-max);
-  position: absolute;
-  top: -20rpx;
-  left: -15rpx;
-}
-
-.block .desc {
-  width: 100%;
-  font-size: 26rpx;
-  color: var(--color-black-light);
-  line-height: 50rpx;
-  margin-bottom: 10rpx;
-}
-
-.block .hl {
-  font-weight: 600;
-  /* background-color: lightgoldenrodyellow; */
-  text-align: center;
-}
-
-.block .buttons {
-  width: 100%;
-  display: flex;
-}
-
-button {
-  font-size: 30rpx;
-  line-height: 40rpx;
-  margin: 10rpx;
-  padding: 16rpx 30rpx;
-  border: 1rpx solid var(--color-gray-max);
-  border-radius: 25rpx;
-}
-
-button.primary {
-  background-color: var(--color-primary);
-  color: var(--color-text-onPrimary);
-}
-
-/* 最后的小tip */
-.tip {
-  font-size: 28rpx;
-  margin: 15rpx 40rpx;
+/* 「上游版本」是分类标签，「最新 / 上游有新版」是状态签，两者故意长得不一样 */
+.release-label {
+  flex-shrink: 0;
+  padding: 2rpx 10rpx;
+  border-radius: var(--radius-xs);
+  background: var(--color-gray-light);
   color: var(--color-gray-max);
+  font-size: 22rpx;
+  line-height: 1.5;
 }
-/* pages/info/reward/reward.wxss 内容拷贝结束 */
+
+.release-version {
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.release-date {
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+}
+
+.release-tag {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-gray-light);
+  color: var(--color-gray-max);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.release-tag.is-new {
+  background: var(--color-status-error-bg);
+  color: var(--color-red-dark);
+}
+
+.release-tip {
+  margin-top: var(--space-xs);
+  color: var(--color-red-dark);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+}

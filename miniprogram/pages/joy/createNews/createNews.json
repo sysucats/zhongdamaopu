@@ -1,0 +1,8 @@
+{
+  "usingComponents": {
+    "cat-chip": "/components/catChip/catChip",
+    "no-auth": "/components/noAuth/noAuth",
+    "searchCat": "/components/searchCat/searchCat"
+  },
+  "navigationBarTitleText": "创建新公告"
+}

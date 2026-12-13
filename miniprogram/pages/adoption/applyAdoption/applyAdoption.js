@@ -1,6 +1,6 @@
 // 提交领养申请
 import { getCatItem, getAvatar } from "../../../utils/cat";
-import { getUser } from "../../../utils/user";
+import { getUser, checkCanAdopt } from "../../../utils/user";
 import { formatDate } from "../../../utils/utils";
 import api from "../../../utils/cloudApi";
 
@@ -45,6 +45,18 @@ Page({
   },
 
   async onLoad(options) {
+    // 受限人群不给入口，也挡一下分享/路径直达
+    if (!await checkCanAdopt()) {
+      wx.showModal({
+        title: '提示',
+        content: '当前暂未开放领养申请',
+        showCancel: false,
+        success: () => wx.navigateBack({
+          fail: () => wx.switchTab({ url: '/pages/genealogy/genealogy' })
+        })
+      });
+      return;
+    }
     this.jsData.cat_id = options.cat_id;
     if (!this.jsData.cat_id) {
       wx.showToast({ title: '缺少猫咪信息', icon: 'none' });

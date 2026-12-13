@@ -16,7 +16,6 @@ import config from "../../../config";
 import api from "../../../utils/cloudApi";
 import { uploadFile } from "../../../utils/common"
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
-import { trackAddPhoto } from "../../../utils/achievement";
 import { loadFilter } from "../../../utils/page";
 
 const app = getApp();
@@ -34,15 +33,8 @@ Page({
     showEdit: false,
     location: null,
     campusCenters: {},  // 校区中心坐标字典
-    // 地图选点
-    mapPickerVisible: false,
-    pageMetaStyle: '',
-    mapPickerInitLat: 23.1026,
-    mapPickerInitLng: 113.2996,
-    mapPickerLat: 23.1026,
-    mapPickerLng: 113.2996,
-    mapPickerInitScale: 14,
-    mapPickerScale: 14,
+    // 地图选点浮层（components/mapPicker）
+    picker: { show: false, latitude: 0, longitude: 0, scale: 14 },
     demoMode: false,
   },
 
@@ -60,7 +52,7 @@ Page({
         canUpload: true,
       });
     } else {
-      var catRes = (await app.mpServerless.db.collection('cat').findOne({ _id: cat_id }, { projection: { birthday: 1, name: 1, campus: 1 } })).result;
+      var catRes = (await app.cloud.db.collection('cat').findOne({ _id: cat_id }, { projection: { birthday: 1, name: 1, campus: 1 } })).result;
       this.setData({
         cat: catRes,
         birth_date: catRes.birthday || ''
@@ -136,138 +128,52 @@ Page({
 
   // ==================== 地图选点（内嵌 map 组件） ====================
 
-  // 自动定位：获取当前位置后打开地图选点，供用户微调确认
+  // 自动定位只提供选点起点，确认前不修改照片位置。
   autoLocate() {
-    var that = this;
     wx.showLoading({ title: '定位中...' });
     wx.getFuzzyLocation({
-      type: 'wgs84',
-      success(res) {
+      type: 'gcj02',
+      success: res => {
         wx.hideLoading();
-        that.setData({
-          location: {
-            latitude: res.latitude,
-            longitude: res.longitude,
-          },
-        });
-        // 在自动定位的基础上打开地图，让用户微调后确认
-        that.openMapPicker();
-        wx.showToast({ title: '已定位，可微调后确认', icon: 'none' });
+        this.showMapPicker({ latitude: res.latitude, longitude: res.longitude });
       },
-      fail(err) {
+      fail: err => {
         wx.hideLoading();
         console.log('[autoLocate] - 定位失败:', err);
         wx.showModal({
           title: '定位失败',
-          content: (err && err.errMsg) ? err.errMsg : '未知原因，请改用「地图选点」',
+          content: '暂时无法获取当前位置，请使用「选择拍摄位置」在地图上选点。',
           showCancel: false,
         });
-      }
+      },
     });
   },
 
   openMapPicker() {
-    var lat, lng, scale;
-    // 已选过位置，地图中心定位到已选坐标
-    if (this.data.location) {
-      lat = this.data.location.latitude;
-      lng = this.data.location.longitude;
-    }
-    // scale 统一从校区中心或 config 读取（不记录在 location 中）
-    var campus = this.data.cat && this.data.cat.campus;
-    var centers = this.data.campusCenters;
-    if (campus && centers && centers[campus]) {
-      var c = centers[campus];
-      if (!lat) { lat = c.latitude; lng = c.longitude; }
-      scale = c.scale || 14;
-    } else {
-      if (!lat) {
-        lat = config.map_center.latitude;
-        lng = config.map_center.longitude;
-      }
-      scale = 14;
-    }
+    this.showMapPicker(this.data.location);
+  },
+
+  showMapPicker(location) {
+    const campus = this.data.cat && this.data.cat.campus;
+    const campusCenter = this.data.campusCenters[campus];
+    const center = location || campusCenter || config.map_center;
+    const scale = campusCenter ? (campusCenter.scale || 14) : 14;
     this.setData({
-      mapPickerVisible: true,
-      pageMetaStyle: 'overflow: hidden;',
-      mapPickerInitLat: lat,
-      mapPickerInitLng: lng,
-      mapPickerInitScale: scale,
-      mapPickerLat: lat,
-      mapPickerLng: lng,
-      mapPickerScale: scale,
+      picker: { show: true, latitude: center.latitude, longitude: center.longitude, scale },
     });
   },
 
-  onMapRegionChange(e) {
-    if (e.type === 'end') {
-      if (e.detail && e.detail.centerLocation) {
-        var lat = e.detail.centerLocation.latitude;
-        var lng = e.detail.centerLocation.longitude;
-        this.setData({
-          mapPickerLat: lat,
-          mapPickerLng: lng,
-        });
-      } else {
-        var that = this;
-        var mapCtx = wx.createMapContext('photoMapPicker');
-        mapCtx.getCenterLocation({
-          success: function (res) {
-            that.setData({
-              mapPickerLat: res.latitude,
-              mapPickerLng: res.longitude,
-            });
-          }
-        });
-        mapCtx.getScale({
-          success: function (res) {
-            that.setData({ mapPickerScale: res.scale });
-          }
-        });
-      }
-    }
-  },
-
-  confirmMapPicker() {
+  onPickerConfirm(e) {
+    const { latitude, longitude } = e.detail;
     this.setData({
-      location: {
-        latitude: this.data.mapPickerLat,
-        longitude: this.data.mapPickerLng,
-      },
-      mapPickerVisible: false,
-      pageMetaStyle: '',
+      location: { latitude, longitude },
+      'picker.show': false,
     });
     wx.showToast({ title: '已选择位置', icon: 'success' });
   },
 
-  cancelMapPicker() {
-    this.setData({ mapPickerVisible: false, pageMetaStyle: '' });
-  },
-
-  zoomMapIn() {
-    var s = this.data.mapPickerInitScale;
-    if (s < 18) {
-      var ns = s + 1;
-      this.setData({
-        mapPickerInitLat: this.data.mapPickerLat,
-        mapPickerInitLng: this.data.mapPickerLng,
-        mapPickerInitScale: ns,
-        mapPickerScale: ns,
-      });
-    }
-  },
-
-  zoomMapOut() {
-    var s = this.data.mapPickerInitScale;
-    if (s > 3) {
-      var ns = s - 1;
-      this.setData({
-        mapPickerInitLat: this.data.mapPickerLat,
-        mapPickerInitLng: this.data.mapPickerLng,
-        mapPickerInitScale: ns,
-        mapPickerScale: ns,
-      });
-    }
+  onPickerCancel() {
+    this.setData({ 'picker.show': false });
   },
 
   clearLocation() {
@@ -299,12 +205,13 @@ Page({
       }
 
       photos.push({
-        file: file
+        file: file,
+        shooting_date: this.data.set_all.shooting_date,
+        pher: this.data.set_all.pher,
       });
     }
     this.setData({
-      photos: photos,
-      set_all: {},
+      photos: this.data.photos.concat(photos),
     });
   },
 
@@ -422,9 +329,6 @@ Page({
         content: `成功上传 ${photos.length} 张照片`,
         showCancel: false
       });
-
-      // 成就：上传照片
-      trackAddPhoto();
     } catch (error) {
       console.error('批量上传失败:', error);
       wx.showToast({
@@ -438,11 +342,11 @@ Page({
 
   async ifSendNotifyVeriftMsg() {
     try {
-      const subMsgSetting = (await app.mpServerless.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
+      const subMsgSetting = (await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
       if (!subMsgSetting) return;
       const triggerNum = subMsgSetting.verifyPhoto?.triggerNum;
       if (!triggerNum) return;
-      var numUnchkPhotos = (await app.mpServerless.db.collection('photo').count({
+      var numUnchkPhotos = (await app.cloud.db.collection('photo').count({
         verified: false
       })).result;
 

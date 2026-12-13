@@ -1,61 +1,9 @@
-#search .popup-container {
-  width: 100%;
-  max-height: 80vh;
-  background-color: white;
-  border-radius: 20rpx 20rpx 0 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.popup-header {
-  padding: 30rpx 20rpx;
-  text-align: center;
-  font-size: 30rpx;
-  font-weight: 500;
-  border-bottom: 1rpx solid var(--color-gray-light);
-}
-
-.search-input {
-  display: flex;
-  align-items: center;
-  padding: 20rpx;
-  background-color: var(--color-gray-light);
-}
-
-.input-icon {
-  margin-right: 15rpx;
-}
-
-.search-icon {
-  width: 36rpx;
-  height: 36rpx;
-}
-
-.input-field {
-  flex: 1;
-  height: 72rpx;
-  background-color: white;
-  border-radius: 36rpx;
-  padding: 0 20rpx;
-  font-size: 26rpx;
-  box-shadow: 0 2rpx 5rpx rgba(0, 0, 0, 0.05);
-}
-
-.placeholder {
-  color: var(--color-gray-dark);
-}
-
-.search-results {
-  flex: 1;
-  max-height: 600rpx;
-}
-
+@import "/pages/public/wxss/cat-list.wxss";
+/* 按下效果见公共 .press-row */
 .search-cat-item {
   display: flex;
   align-items: center;
-  padding: 15rpx 20rpx;
-  border-bottom: 1rpx solid var(--color-gray-light);
+  border-bottom: 1rpx solid var(--color-gray-normal);
 }
 
 .search-cat-item.disabled {
@@ -85,16 +33,13 @@
 }
 
 .search-cat-tag {
-  padding: 6rpx 14rpx;
-  border-radius: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
   background-color: var(--color-gray-light);
-  color: var(--color-gray-dark);
-  font-size: 22rpx;
+  color: var(--color-black-min);
+  font-size: var(--font-size-tag);
 }
 
-.item-hover {
-  background-color: #f5f5f5;
-}
 
 .search-empty {
   text-align: center;
@@ -102,3 +47,4 @@
   color: var(--color-gray-dark);
   font-size: 26rpx;
 }
+

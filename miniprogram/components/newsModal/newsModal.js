@@ -48,6 +48,11 @@ Component({
         type : String ,
         value : ''
       },
+      // 关联猫猫（utils/cat.js 的 getCatBrief 结果数组）
+      cats :{
+        type : Array ,
+        value : []
+      },
     },
 
   
@@ -94,6 +99,10 @@ Component({
         this.hideNewsModal();
         //触发成功回调
         this.triggerEvent("confirmEvent");
+      },
+      // 点击关联猫猫头像
+      _catTap(){
+        this.triggerEvent("catTap");
       }
     }
   })

@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "cat-sheet": "/components/catSheet/catSheet"
+  }
+}

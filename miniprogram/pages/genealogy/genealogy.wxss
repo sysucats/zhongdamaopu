@@ -1,5 +1,11 @@
+page {
+  /* 浮动搜索区高度：上 24 + 搜索框 80 + 下 16（校区行自带 8rpx 内边距，合起来也是 24） */
+  --search-area: 120rpx;
+}
+
 /* miniprogram/pages/genealogy/genealogy.wxss */
 @import "/pages/public/wxss/hFilter.wxss";
+@import "/pages/public/wxss/button.wxss";
 
 page {
   height: 100%;
@@ -12,45 +18,50 @@ scroll-view {
   background-color: var(--color-gray-light);
 }
 
-.cards{
+.cards {
+  height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   align-items: center;
 }
 
+/* 浮动搜索栏的占位：纵向 flex 里不允许被压缩。高度含搜索框到第一张卡片的 24rpx 间距 */
+.search-spacer {
+  flex-shrink: 0;
+  height: var(--search-area);
+  width: 100%;
+}
+
 .card {
-  margin-bottom: 50rpx;
-  font-size: 24rpx;
-  line-height: 24rpx;
-  width: 625rpx;
-  border-radius: 15rpx;
-
-  box-sizing: border-box;
-  background-color: white;
-
-  box-shadow: 13rpx 13rpx 30rpx var(--color-gray);
   position: relative;
-  /* TODO：重写为flex布局 */
-
-  /* 平滑过渡：宽度、阴影、上浮、圆角在展开/收起时动画 */
-  transition: width 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease, margin 0.3s ease;
   z-index: 1;
+  width: 625rpx;
+  margin-bottom: 50rpx;
+  border-radius: var(--radius-xl);
+  box-sizing: border-box;
+  background-color: var(--color-surface);
+  /* 均匀轻投影，不再向右下偏移 */
+  box-shadow: var(--shadow-card);
+  font-size: 24rpx;
+  /* 平滑过渡：宽度、阴影、上浮在展开/收起时动画 */
+  transition: width 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease, margin 0.3s ease;
 }
 
 .card.wide {
+  /* 只压住相邻卡片（1）；根节点 fixed 浮层为 50~63，滑动时不能被展开卡片盖过 */
+  z-index: 2;
   width: 700rpx;
-  /* 高级感：更强的投影 + 主题色高光 + 轻微上浮 */
-  box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, 0.22), 0 4rpx 12rpx rgba(255, 209, 1, 0.25);
+  /* 展开后浮起一层 */
+  box-shadow: var(--shadow-float);
   transform: translateY(-6rpx);
-  z-index: 100;
 }
 
 .card view.image {
-  height:590rpx;
-  border-radius: 15rpx 15rpx 0 0;
   position: relative;
+  height: 590rpx;
   overflow: hidden;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background-color: var(--color-gray-light);
   background-image: var(--img-default);
   background-position: center center;
@@ -59,22 +70,24 @@ scroll-view {
 }
 
 .card.wide view.image {
-  height:500rpx;
+  height: 500rpx;
 }
 
-.card view.image .image-title{
-  width: 100%;
-  height: 40rpx;
-  line-height: 40rpx;
-  background-color: var(--color-black-light);
-  opacity: .4;
-  text-align: center;
-  color: white;
-  position: absolute;
-  bottom: 0;
+/* 无封面照片：暖色插画铺满占位区（aspectFill），文字压在底部渐隐层上 */
+.card view.image.no-photo {
+  height: 240rpx;
+  background-image: none;
 }
 
-.card view.image image {
+.card view.image.no-photo .no-cover-art {
+  height: 100%;
+}
+
+.card view.image.no-photo .photo-overlay {
+  padding-top: 28rpx;
+}
+
+.card view.image > image {
   width: 100%;
   /* widthFix 模式下高度按图片比例自适应，移除固定 height */
   position: absolute;
@@ -85,13 +98,13 @@ scroll-view {
 }
 
 /* aspectFill 模式（横屏照片填满容器）：需明确高度 100% 才能填满 */
-.card view.image image.mode-fill {
+.card view.image > image.mode-fill {
   height: 100%;
 }
 
 /* 竖屏照片自动上下往返：CSS animation infinite alternate 由渲染引擎驱动，
    无需 JS transitionend 切换方向，避免到顶/底时因 setData 异步导致的闪烁 */
-.card view.image image.pan-animate {
+.card view.image > image.pan-animate {
   animation: cardPhotoPan var(--pan-duration, 6s) ease-in-out infinite alternate;
 }
 
@@ -100,140 +113,209 @@ scroll-view {
   to   { transform: translateY(calc(var(--pan-distance, 0px) * -1)); }
 }
 
-.card view.image.to_star image {
+.card view.image.to_star > image {
   filter: grayscale(100%);
 }
 
-.card .info {
-  padding: 35rpx 35rpx 20rpx 35rpx;
-}
-
-.card .hoverInfo{
-  background-color: var(--color-gray-light);
-  border-radius: 15rpx;
-}
-
-.card .info .name {
-  height: 30rpx;
-  font-size: 33rpx;
-  line-height: 30rpx;
-
+/* 照片上的磨砂胶囊：左上「新照片」、右上「管理」 */
+.photo-chip {
+  position: absolute;
+  top: 20rpx;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 44rpx;
+  padding: 0 18rpx 0 16rpx;
+  border: 1rpx solid var(--glass-dark-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-text-inverse);
+  font-size: 22rpx;
   font-weight: 600;
-  letter-spacing: 2rpx;
+  box-sizing: border-box;
+}
 
-  /* 猫咪名字过长时，省略号处理 */
-  max-width: 250rpx;
+.photo-chip.new-photo {
+  left: 20rpx;
+}
+
+.new-dot {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+}
+
+.new-photo-time {
+  margin-left: 6rpx;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.photo-chip.card-manage-btn {
+  right: 20rpx;
+  padding: 0 22rpx;
+  font-weight: 500;
+  animation: cardBtnFadeIn 0.3s ease 0.1s both;
+}
+
+.photo-chip.card-manage-btn:active {
+  background-color: var(--glass-dark-bg-active);
+}
+
+/* 照片底部渐隐：名字、状态胶囊、拍摄者压在上面 */
+.photo-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 92rpx 28rpx 20rpx;
+  background: var(--grad-photo-overlay);
+  color: var(--color-text-inverse);
+}
+
+.overlay-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.overlay-head .name {
+  max-width: 300rpx;
   overflow: hidden;
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.card .info image.gender {
-  height: 27rpx;
-  width: 27rpx;
-  margin-right: 15rpx;
-  margin-left: 8rpx;
+.overlay-head image.gender {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: 10rpx;
 }
 
-.card .info .adopt {
-  padding: 0 10rpx;
-  height: 30rpx;
-  border-radius: 15rpx;
-  font-size: 18rpx;
-  line-height: 30rpx;
-  text-align: center;
-  background-color: var(--color-primary-light);
-  color: var(--color-primary);
-  margin-left: 8rpx;
-}
-
-.card .info .to_star {
-  height: 30rpx;
-  border-radius: 15rpx;
-  font-size: 18rpx;
-  line-height: 30rpx;
-  text-align: center;
-  background-color: var(--color-gray-max);
-  color: #fff;
-
-  padding: 0 10rpx;
-  margin: 0 10rpx;
-}
-
-.card .info .popularity {
+.overlay-counts {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 20rpx;
   margin-left: auto;
-  order: 2;
-  display: flex;
-  align-items: center;
-}
-.iconfont {
-  font-size: 25rpx;
-  margin-right: 8rpx;
-}
-.iconfont.gray {
-  color: var(--color-gray-dark);
-}
-.iconfont.primary {
-  color: var(--color-primary);
+  color: var(--color-text-inverse);
+  font-size: 24rpx;
+  font-weight: 600;
 }
 
-.card .info .comment {
-  margin-left: 15rpx;
-  order: 2;
+.overlay-counts .count {
   display: flex;
   align-items: center;
 }
-.comment image {
-  height: 27rpx;
-  width: 27rpx;
-  margin-right: 8rpx;
+
+/* 热度、留言图标都用主题黄 */
+.overlay-counts .iconfont {
+  margin-right: 6rpx;
+  color: var(--color-primary);
+  font-size: 26rpx;
+  line-height: 1;
+}
+
+.overlay-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.overlay-chips .cat-status-rows {
+  display: flex;
+}
+
+/* 花色、位置：白色半透明胶囊 */
+/* 尺寸同猫猫状态，只换成玻璃底、沿用照片上的白字 */
+.overlay-chip {
+  background-color: var(--glass-light-bg);
+  -webkit-backdrop-filter: blur(12rpx);
+  backdrop-filter: blur(12rpx);
+  color: inherit;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.overlay-chip .iconfont {
+  margin-right: 6rpx;
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+.overlay-credit {
+  color: var(--color-text-inverse-secondary);
+  font-size: 20rpx;
+}
+
+/* 照片下方：生日、特征、性格逐行，底栏左评分右序号 */
+.card .info {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 28rpx 32rpx 32rpx;
+}
+
+.card .hoverInfo {
+  background-color: var(--color-gray-light);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 }
 
 .card .line {
   display: flex;
-  /* align-items: flex-start; */
-  vertical-align: baseline;
-  margin-bottom: 10rpx;
-
+  align-items: flex-start;
   color: var(--color-black-min);
-  line-height: 1.05rem;
+  font-size: 26rpx;
+  line-height: 1.55;
 }
 
-.card .line:first-child{
+.card .line .iconfont {
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  color: var(--color-gray-dark);
+  font-size: 26rpx;
+  line-height: 40rpx;
+}
+
+.info-foot {
   display: flex;
   align-items: center;
-  margin-bottom: 20rpx;
-  margin-left: 3rpx;
+  min-height: 36rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--color-gray-normal);
 }
 
-.card .line image.icon {
-  height: 28rpx;
-  width: 28rpx;
-  min-width: 26rpx;
-  margin-right: 20rpx;
-  vertical-align: text-top;
+/* 上方没有生日/特征/性格行时，分割线与上留白都多余，底栏直接展示页码 */
+.info-foot.no-detail {
+  padding-top: 0;
+  border-top: none;
 }
 
-.card .line .index {
-  margin-left:auto;
-  order:2;
+.info-foot .index {
+  margin-left: auto;
   color: var(--color-gray);
-}
-
-.card .line .characteristics{
-  line-height: 1.05rem;
-  vertical-align: text-top;
-}
-
-.card .line .habit{
-  line-height: 1.05rem;
-  vertical-align: text-top;
+  font-size: 22rpx;
+  font-variant-numeric: tabular-nums;
 }
 
 .loading image {
-  width: 165.9rpx;
+  display: block;
+  width: 191rpx;
   height: 90.3rpx;
-  margin: 10rpx 292rpx 200rpx 292rpx;
+  margin: 10rpx auto 200rpx;
 }
 .loadnomore image {
   width: 750rpx;
@@ -241,100 +323,20 @@ scroll-view {
   margin: 10rpx 0 200rpx 0;
 }
 
-/* 新图标签 */
-.card .label {
-  display: inline-block;
-  text-align: left;
-  background-color: var(--color-primary);
-  border-color: var(--color-primary-dark);
-  color: var(--color-text-onPrimary);
-  border-radius: 0 10rpx 10rpx 0;
-  padding: 10rpx;
-  font-size: 22rpx;
-  position: absolute;
-  top: 30rpx;
-  left: -17.5rpx;
-  z-index: 1;
-}
-
-.card .label::after {
-    position: absolute;
-    top: 100%;
-    right: auto;
-    left: 0;
-
-    border-style: solid;
-    border-width: 0 17.5rpx 17.5rpx 0;
-    border-color: transparent;
-    border-top-color: inherit!important;
-    background-color: transparent!important;
-    border-right-color: inherit!important;
-
-    content: '';
-    width: 0;
-    height: 0;
-}
-
 /* 展开卡片的动作按钮组：底部三个按钮（上传喵照 / 便利贴墙 / 猫猫详情） */
 .card-action-row {
   display: flex;
-  margin: 24rpx 0 8rpx;
+  margin-top: 8rpx;
   gap: 16rpx;
   z-index: 5;
   animation: cardBtnFadeIn 0.3s ease 0.1s both;
 }
 
+/* 两个次按钮灰底、「详情相册」黄底，样式见 public/wxss/button.wxss */
 .card-action-btn {
   flex: 1;
-  text-align: center;
-  font-size: 26rpx;
+  font-size: var(--font-size-chip);
   font-weight: 600;
-  letter-spacing: 2rpx;
-  padding: 20rpx 0;
-  border-radius: 14rpx;
-  color: #fff;
-}
-
-.card-action-btn:active {
-  opacity: 0.85;
-  transform: scale(0.97);
-}
-
-/* 上传喵照：柔和绿（鼠尾草绿） */
-.card-action-btn.btn-upload {
-  background: #6FB58A;
-  box-shadow: 0 4rpx 12rpx rgba(111, 181, 138, 0.35);
-}
-
-/* 便利贴墙：柔和橙（杏橙） */
-.card-action-btn.btn-comment {
-  background: #E89B6C;
-  box-shadow: 0 4rpx 12rpx rgba(232, 155, 108, 0.35);
-}
-
-/* 猫猫详情：主题色黄（柔化版，降低饱和度避免刺眼） */
-.card-action-btn.btn-detail {
-  background: #F0C04A;
-  box-shadow: 0 4rpx 12rpx rgba(240, 192, 74, 0.4);
-}
-
-/* 右上角"管理"按钮（仅管理员） */
-.card-manage-btn {
-  position: absolute;
-  top: 24rpx;
-  right: 24rpx;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  font-size: 22rpx;
-  padding: 8rpx 22rpx;
-  border-radius: 24rpx;
-  z-index: 5;
-  animation: cardBtnFadeIn 0.3s ease 0.1s both;
-}
-
-.card-manage-btn:active {
-  opacity: 0.8;
-  background: rgba(0, 0, 0, 0.7);
 }
 
 @keyframes cardBtnFadeIn {
@@ -345,181 +347,538 @@ scroll-view {
 /* 广告栏 */
 
 .card-ad {
-  margin-bottom: 50rpx;
-  width: 635rpx;
-  border-radius: 15rpx;
-  background-color: white;
-  box-shadow: 13rpx 13rpx 30rpx var(--color-gray);
-  overflow: hidden;
-
+  /* 原生模板广告：外层与猫卡片同宽，圆角、投影同猫卡片。
+     优选模式下有的样式只画约 300px，不能铺满，所以广告按自身宽度在卡片里水平居中，两侧留白对称。
+     外层不能 overflow: hidden：容器初始高度为 0 时广告被整个裁掉，不会加载 */
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
+  width: 625rpx;
+  margin-bottom: 50rpx;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
 
-  min-height: 200rpx;
-  box-sizing: border-box;
-
+/* 不定宽度：样式能铺满时自然铺满，画不满时按实际宽度居中 */
+.card-ad-inner {
+  display: block;
+  max-width: 100%;
+  /* 圆角裁在广告组件自身上，同猫卡片 */
+  border-radius: var(--radius-xl);
+  overflow: hidden;
 }
 
 .card-ad.hidden {
   display: none;
 }
 
-/* 顶部的搜索框还有筛选 */
+/* 自定义导航栏：状态栏 + 胶囊行，名字靠左；层级高于筛选蒙层（60） */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 61;
+  height: var(--nav-bottom, 176rpx);
+  background-color: var(--color-primary);
+  transition: box-shadow 0.2s ease;
+}
+
+.nav-bar.collapsed {
+  box-shadow: var(--shadow-card);
+}
+
+.nav-title {
+  position: absolute;
+  /* 和胶囊同高、顶边对齐 */
+  top: var(--cap-top, 48rpx);
+  height: var(--cap-h, 64rpx);
+  left: var(--space-lg);
+  display: flex;
+  align-items: center;
+  color: var(--color-text-main);
+  font-size: 38rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+
+/* 搜索行：展开时在导航栏下方，滚过阈值后由 collapseNav.wxs 先收窄变矮、再升进胶囊左侧 */
 #search {
+  --nav-gap: var(--space-sm);
+  position: fixed;
+  top: var(--search-top, 0);
+  left: 0;
+  z-index: 62;
   width: 750rpx;
-  background-color: var(--color-gray-light);
   box-sizing: border-box;
-
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  flex-wrap: nowrap;
-
-}
-
-#search.shadow {
-  box-shadow: 0 0 10rpx var(--color-gray);
-}
-
-#search .input-block {
-  width: 75%;
+  padding: 0 var(--space-lg);
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  background-color: white;
+  gap: var(--nav-gap);
+  will-change: transform;
 }
 
-#search .input-icon {
-  font-size: 100%;
-  margin: 0 10rpx;
+/* 这一排四个胶囊取同一个宽度：行内容宽减去三个间隔再四等分。
+   不用 flex: 1 1 0 均分 —— 那样 flex-basis 会被元素自己的 padding / border 顶到 26rpx 以上，
+   带 12rpx 内边距的入口会比搜索框宽出一截，四个就不齐了 */
+.search-field,
+.top-action {
+  flex: 0 0 auto;
+  width: calc(25% - var(--nav-gap) * 0.75);
 }
 
-#search input.name {
-  width: 90%;
-  height: 2.2rem;
-  line-height: 2.2rem;
-  background-color: white;
-  border-top-right-radius: 10rpx;
-  border-bottom-right-radius: 10rpx;
-  display: inline-block;
-  box-sizing: border-box;
-  margin: 0;
-
-  font-size: 80%;
+/* 搜索框本体见 components/searchBar。常态和三个入口同宽，点开后（.compact 时）占满三个圆钮之外的宽度 */
+.search-field {
+  min-width: 80rpx;
 }
 
-.filter-btn {
-  width: 7%;
-  height: 55%;
+/* 拍照识别收在搜索框尾部：前面一道短分隔线，跟框一起升降。
+   没有输入框时（.solo）占胶囊右半边，和左半边的放大镜等分，中间那道线就是两者的分界 */
+.recognize-btn {
+  position: relative;
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  align-items: center;
-  font-size: 20rpx;
-  text-align: center;
+  width: 80rpx;
+  height: calc(var(--search-h, 80rpx) - 16rpx);
+  margin-left: 8rpx;
   color: var(--color-black-min);
 }
 
-.filter-btn .iconfont {
+/* 没有输入框时：放大镜和相机各占一半。两边都用 flex: 1 1 0 严格均分，
+   竖线画在相机格的 left:0，也就是两格交界处，正好落在胶囊的几何中心。
+   如果给其中一格写死宽度，两格会差 2rpx，肉眼就看得出来 */
+.recognize-btn.solo {
+  flex: 1 1 0;
+  width: auto;
+  height: var(--search-h, 80rpx);
+  margin-left: 0;
+}
+
+/* 与胶囊里的放大镜同字号，两个图标墨迹大小一致 */
+.recognize-btn.solo .iconfont {
   font-size: 36rpx;
-  line-height: 36rpx;
-  margin: 0;
 }
 
-/* 过滤器点开的部分 */
-#filter-block {
-  width: 750rpx;
-  position: fixed;
-  z-index: 2;
-  background-color: rgba(0, 0, 0, .8);
+.recognize-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1rpx;
+  height: 32rpx;
+  margin-top: -16rpx;
+  background-color: var(--color-gray-normal);
 }
 
+.recognize-btn .iconfont {
+  display: block;
+  font-size: 40rpx;
+  line-height: 1;
+}
 
-#filter-block .filters {
-  width: 100%;
-  background-color: white;
+/* 顶栏入口：常态是「图标 + 名字」的胶囊，宽度与搜索框同宽（见上面的四等分规则）；
+   收起来时宽度收到与高一致，只剩图标。高度跟 --search-h 走，
+   所以上滑收进胶囊那一行时跟着一起变矮变圆 */
+.top-action {
+  position: relative;
   display: flex;
-  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  height: var(--search-h, 80rpx);
+  padding: 0 12rpx;
+  border-radius: var(--radius-pill);
+  border: 1rpx solid var(--glass-border);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-black-min);
+  box-sizing: border-box;
+  transition: width 0.18s cubic-bezier(.3, .7, .2, 1), padding 0.18s cubic-bezier(.3, .7, .2, 1),
+    background-color 0.25s cubic-bezier(.3, .7, .2, 1), border-color 0.25s cubic-bezier(.3, .7, .2, 1),
+    border-width 0.25s cubic-bezier(.3, .7, .2, 1), color 0.25s cubic-bezier(.3, .7, .2, 1), transform 0.15s ease;
 }
 
-.f-column {
-  padding: 0rpx 10rpx;
-  height: 400rpx;
+/* 按下：轻微缩小，松手回弹 */
+.top-action.pressed {
+  transform: scale(0.94);
 }
-.f-column .padding-block {
-  height: 20rpx;
+
+/* 筛选卡片展开中：白底黄描边 */
+.top-action.open {
+  border: 3rpx solid var(--color-primary);
+  background-color: var(--color-surface);
+  color: var(--color-primary-text);
 }
-.f-column-1 {
-  width: 31%;
+
+/* 有筛选或非默认排序生效：浅黄底黄描边，已筛项数角标挂在右上角 */
+.top-action.active {
+  border: 3rpx solid var(--color-primary);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-text);
+}
+
+/* 图标：一个普通 flex 子项，行高压成字号本身（盒子 = 1em 见方），盒子中心和按钮中心就重合了。
+   这样收起变矮、宽度收缩时图标都跟着容器走，不需要绝对定位和任何负边距补偿 */
+.top-action-icon {
+  display: block;
+  flex: 0 0 auto;
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+/* 双向箭头转 90° 成上下箭头，表示「排序与筛选」 */
+.top-action-icon-sort {
+  transform: rotate(90deg);
+}
+
+/* 折页地图比定位针扁：墨迹高 751/1024，pin 是 871/1024，同字号会小一圈，放大到 40 才齐 */
+.top-action-icon-map {
+  font-size: 40rpx;
+}
+
+/* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步。
+   line-height 取图标字号：文字盒子也是 36rpx，两个盒子同高，外层 align-items: center 才落到同一条中线。
+   收起时 max-width 归 0，min-width 也要显式归 0（否则 flex item 默认 min-width: auto 会按文字最小内容宽度
+   顶住不缩），宽度真到 0 后图标就是唯一的在流子项，父级 flex 直接把它居中 */
+.top-action-text {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 64rpx;
+  margin-left: 16rpx;
+  overflow: hidden;
+  font-size: 26rpx;
+  line-height: 36rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  white-space: nowrap;
+  transition: max-width 0.18s cubic-bezier(.3, .7, .2, 1), margin-left 0.18s cubic-bezier(.3, .7, .2, 1),
+    opacity 0.12s linear;
+}
+
+/* 收起：三个入口不再等分，改回定宽圆钮（宽度跟高度一致），剩下的宽度全给搜索框 */
+.search-row.compact .search-field {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.search-row.compact .top-action {
+  flex: 0 0 auto;
+  width: var(--search-h, 80rpx);
+  padding: 0;
+}
+
+.search-row.compact .top-action-text {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+
+/* 圆钮态不用给图标单独定位：名字宽度、外边距归 0 后它就是唯一的在流子项，
+   父级的 align-items / justify-content: center 直接把它放在正中，跟按钮多高、多宽无关 */
+
+/* 筛选按钮右上角的校区标签：一个校区写名字，多个写「N 个校区」。
+   贴着按钮上沿挂，高度和字号压到最小，不参与按钮内容的布局 */
+.filter-count {
+  position: absolute;
+  top: -12rpx;
+  right: -10rpx;
+  height: 30rpx;
+  padding: 0 10rpx;
+  border-radius: var(--radius-pill);
+  border: 3rpx solid var(--color-surface);
+  background-color: var(--color-primary);
+  color: var(--color-black-light);
+  font-size: 18rpx;
+  font-weight: 600;
+  line-height: 24rpx;
+  white-space: nowrap;
   box-sizing: border-box;
 }
 
-.f-column .item {
-  height: 40rpx;
-  font-size: 30rpx;
-  line-height: 40rpx;
-  margin: 10rpx;
-  padding: 2rpx 20rpx;
-  display: inline-flex;
-  flex-wrap: nowrap;
-  border: 3rpx solid transparent;
+/* 收进圆钮后按钮只剩 64rpx 宽，名字比按钮还长，挂上去会压到旁边的圆钮，这一行就藏起来 */
+.search-row.compact .filter-count {
+  display: none;
 }
 
-.f-column .item.active {
-  color: var(--color-primary);
-  border: 3rpx solid var(--color-primary);
-  border-radius: 40rpx;
+/* 蒙层外层：固定定位 + z-index 自成层叠上下文，mask 组件内部的层级再大也只在 z 60 这一层里，
+   不会越过导航栏 61、搜索栏 62、筛选卡片 63。零尺寸、不挡点击，组件自身仍铺满屏幕 */
+.mask-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 60;
 }
 
-.f-column.main .item.active {
-  color:var(--color-text-onPrimary);
-  background-color: var(--color-primary);
-  border-radius: 40rpx;
-}
-
-.f-column .item .right-arrow {
-  width: 20rpx;
-  height: 40rpx;
-  margin-left: 10rpx;
-
-  display: inline-block;
-}
-
-.right-arrow.iconfont {
-  color: var(--color-black-min)
-}
-
-#filter-block .divider {
-  width: 100%;
-  height: 1rpx;
-  background-color: var(--color-gray);
-}
-
-#filter-block .buttons {
-  width: 100%;
-  background-color: var(--color-gray);
+/* 筛选卡片：从筛选按钮下方展开，左右与搜索栏对齐；蒙层 z 60，导航栏 61，搜索栏 62，卡片 63 */
+.filter-card {
+  position: fixed;
+  top: var(--filter-top, var(--search-area));
+  left: var(--space-lg);
+  right: var(--space-lg);
+  z-index: 63;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-12rpx) scale(0.97);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(.3, .7, .2, 1);
 }
 
-#filter-block .buttons .btn {
-  /* 留1rpx给中间的分割线 */
-  width: 374.8rpx;
-  height: 80rpx;
-  line-height: 80rpx;
-  font-size: 30rpx;
-  background-color: white;
-  color: var(--color-gray-dark);
+.filter-card.show {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* 排序页签：单选列表（当前项打勾），跟筛选胶囊区分开 */
+.filter-card .sort-list {
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 76rpx;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-lg);
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+  /* 选中只靠颜色和对勾变化：不加按压底色、不换字重，避免点一下先闪灰底、文字宽度跳动 */
+  transition: color 0.2s ease;
+}
+
+.sort-row-icon {
+  width: 40rpx;
+  margin-right: 8rpx;
+  font-size: var(--font-size-page);
+  line-height: 1;
   text-align: center;
+  color: var(--color-gray-max);
+  transition: color 0.2s ease;
 }
 
-#filter-block .buttons .active {
-  color: var(--color-primary);
+.sort-row-name {
+  flex: 1;
 }
 
-.searchPlaceholderStyle{
+.sort-row-check {
+  font-size: 32rpx;
+  color: var(--color-primary-text);
+  /* 勾选：淡入并从小弹到原大，取消时淡出 */
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.18s ease, transform 0.25s cubic-bezier(.3, 1.4, .5, 1);
+}
+
+.sort-row.active {
+  color: var(--color-primary-text);
+}
+
+.sort-row.active .sort-row-icon {
+  color: var(--color-primary-text);
+}
+
+.sort-row.active .sort-row-check {
+  opacity: 1;
+  transform: none;
+}
+
+/* 分组标签：与榜单频道栏同一套下划线 */
+.filter-tabs {
+  position: relative;
+  flex-shrink: 0;
   display: flex;
+  height: 84rpx;
+  border-bottom: 1rpx solid var(--color-gray-normal);
+}
+
+.filter-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-body);
+  transition: color 0.2s ease;
+}
+
+.filter-tab.active {
+  color: var(--color-black-light);
+  font-weight: 600;
+}
+
+.filter-tab-count {
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: 19rpx;
+  font-weight: 700;
+  line-height: 30rpx;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.filter-tab-label {
+  position: relative;
+}
+
+/* 绝对定位贴在文字右上角，出现时不挤动「排序」两个字；淡入淡出代替 wx:if */
+.filter-tab-dot {
+  position: absolute;
+  top: 2rpx;
+  right: -18rpx;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background-color: var(--color-primary-dark);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.18s ease, transform 0.2s ease;
+}
+
+.filter-tab-dot.on {
+  opacity: 1;
+  transform: none;
+}
+
+.filter-tab-indicator {
+  position: absolute;
+  bottom: 10rpx;
+  width: 28rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background-color: var(--color-primary-dark);
+  transition: left 300ms cubic-bezier(.3, .7, .2, 1);
+}
+
+/* 内容区外层：高度由 JS 按内容量出，过渡平滑伸缩；上限与内层 scroll-view 相同 */
+.filter-body-wrap {
+  flex-shrink: 0;
+  overflow: hidden;
+  max-height: calc(100vh - var(--filter-top, var(--search-area)) - 232rpx - var(--tab-bar-height));
+  transition: height 0.25s cubic-bezier(.3, .7, .2, 1);
+}
+
+.filter-body-wrap .filter-body {
+  height: 100%;
+}
+
+/* 切页签、展开区域时新出现的内容淡入，配合外层高度伸缩 */
+.filter-body-inner > view {
+  animation: filter-content-in 0.22s ease both;
+}
+
+@keyframes filter-content-in {
+  from { opacity: 0; transform: translateY(8rpx); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 页面给所有 scroll-view 铺了灰底，这里改回卡片白 */
+.filter-body {
+  background-color: var(--color-surface);
+  /* 卡片最高到窗口底部留 32rpx：减去分组标签 84rpx 和按钮区 116rpx */
+  max-height: calc(100vh - var(--filter-top, var(--search-area)) - 232rpx - var(--tab-bar-height));
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.filter-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) 12rpx;
+  padding: var(--space-md);
+}
+
+.filter-group {
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.filter-group .filter-chip-row {
+  padding-top: var(--space-sm);
+}
+
+.filter-group-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-md) 0;
+  color: var(--color-black-light);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.filter-group-hint {
+  color: var(--color-gray-max);
+  font-size: 22rpx;
+  font-weight: 400;
+}
+
+/* 选项胶囊：与外显校区行一致，未选灰描边，选中黄描边浅黄底 */
+.filter-chip {
+  display: flex;
+  align-items: center;
+  height: 60rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid var(--color-gray-normal);
+  border-radius: var(--radius-pill);
+  color: var(--color-black-min);
+  font-size: var(--font-size-chip);
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.filter-chip.active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.filter-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+/* 按钮样式见 public/wxss/button.wxss，这里只管两颗按钮的宽度分配 */
+.filter-actions .form-button {
+  flex: 1;
+}
+
+.filter-actions .reset-button {
+  flex: 0 0 34%;
+}
+
+/* ---------- 排序面板：与筛选共用 .filter-card / .filter-actions，只是内部是单选列表 ---------- */
+.sort-title {
+  flex-shrink: 0;
+  padding: var(--space-md) var(--space-md) var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+}
+
+/* 六项按最低 96rpx 排，合计约 576rpx，加标题与按钮在小屏上也放得下 */
+.sort-list {
+  flex-shrink: 0;
+  padding: 0 var(--space-md) var(--space-sm);
 }
 
 /* 寻找领养按钮 */
@@ -532,17 +891,6 @@ scroll-view {
   justify-content: center;
   align-items: center;
   flex-direction: column;
-
-  filter: drop-shadow(0 0 5rpx var(--color-gray-dark));
-  transform: translateZ(0);
-}
-
-/* 返回首页 */
-#back-to-firstpage {
-  position: fixed;
-  bottom: 200rpx;
-  right: 30rpx;
-  z-index: 50;
 
   filter: drop-shadow(0 0 5rpx var(--color-gray-dark));
   transform: translateZ(0);
@@ -562,18 +910,21 @@ scroll-view {
   color: var(--color-black-light);
 }
 
+/* 提示在筛选按钮内部：箭头对准按钮中心，气泡右边和按钮右边对齐 */
 .adopt-filter-tip {
-  position: fixed;
-  top: 100rpx;
-  right: 20rpx;
+  position: absolute;
+  top: calc(100% + 8rpx);
+  right: 0;
+  width: 100%;
+  pointer-events: none;
   opacity: 1;
 
-  transition: top 1s, opacity 1s;
+  transition: transform 1s, opacity 1s;
 }
 
 .adopt-filter-tip.hide {
   opacity: 0;
-  top: 50rpx;
+  transform: translateY(-25px);
 }
 
 .adopt-filter-tip .tri {
@@ -584,16 +935,17 @@ scroll-view {
   border-color: transparent transparent var(--color-black-transparent) transparent;
 
   position: absolute;
-  right: 20rpx;
+  left: 50%;
+  margin-left: -10rpx;
 }
 
 .adopt-filter-tip .content {
-  width: 180rpx;
+  white-space: nowrap;
   text-align: center;
   font-size: 22rpx;
   padding: 10rpx;
   background-color: var(--color-black-transparent);
-  color: white;
+  color: var(--color-text-inverse);
 
   border-radius: 10rpx;
   
@@ -667,13 +1019,6 @@ scroll-view {
   }
 }
 
-
-#back-to-firstpage .back-btn {
-  width: 80rpx;
-  height: 80rpx;
-  margin: 0rpx 10rpx;
-  display: block;
-}
 
 .news-container {
   z-index: 99;

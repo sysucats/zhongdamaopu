@@ -1,0 +1,137 @@
+<!-- pages/game/merge/merge.wxml -->
+<import src="../rankBlock.wxml" />
+<view class="merge-page">
+
+  <view wx:if="{{status === 'loading'}}" class="state-box">
+    <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
+    <view class="state-text">正在准备猫猫照片…</view>
+  </view>
+
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view class="state-title">喵，猫猫没凑齐</view>
+    <view class="state-text">{{errorText}}</view>
+    <button class="primary-btn state-btn" bindtap="changeCats">再试一次</button>
+  </view>
+
+  <view wx:elif="{{status === 'ready'}}" class="ready-page">
+    <view class="head">
+      <view class="head-title">合成咪</view>
+      <view class="head-sub">滑动合并同级猫猫，冲向目标等级</view>
+    </view>
+
+    <view class="cat-preview">
+      <view class="cat-preview-head">
+        <text class="cat-preview-title">本局猫猫图鉴</text>
+        <text class="cat-preview-range">Lv.1 → Lv.10</text>
+      </view>
+      <view class="cat-preview-grid">
+        <view
+          class="cat-preview-item lv-{{item.level}} {{item.level === selectedTarget ? 'is-target' : ''}}"
+          wx:for="{{catLevels}}"
+          wx:key="level"
+          style="animation-delay: {{index * 26}}ms"
+        >
+          <image class="cat-preview-img" src="{{item.url}}" mode="aspectFill"></image>
+          <view class="cat-preview-no">{{item.level}}</view>
+        </view>
+      </view>
+      <view class="change-cats" bindtap="changeCats">换一组猫猫</view>
+    </view>
+
+    <view class="ready-cards">
+      <view class="ready-card {{selectedTarget === 5 ? 'active' : ''}}" data-target="5" bindtap="onReadyTarget" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 40ms">
+        <view class="ready-card-title">Lv.5 · 轻松</view>
+        <view class="ready-card-desc">合到 Lv.5 就过关，先热热身</view>
+      </view>
+      <view class="ready-card {{selectedTarget === 8 ? 'active' : ''}}" data-target="8" bindtap="onReadyTarget" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 100ms">
+        <view class="ready-card-title">Lv.8 · 进阶</view>
+        <view class="ready-card-desc">需要一点布局规划</view>
+      </view>
+      <view class="ready-card {{selectedTarget === 10 ? 'active' : ''}}" data-target="10" bindtap="onReadyTarget" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 160ms">
+        <view class="ready-card-title">Lv.10 · 挑战</view>
+        <view class="ready-card-desc">高手向的长局</view>
+      </view>
+    </view>
+
+    <view class="ready-best">当前目标最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
+    <template is="rank-block" data="{{scope: 'Lv.' + selectedTarget, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+  </view>
+
+  <block wx:else>
+    <view class="head">
+      <view class="head-title">
+        {{status === 'result' ? (result.won ? '合成成功' : '棋盘满啦') : '合成咪'}}
+        <text wx:if="{{status === 'result' && result.isNew}}" class="head-new">新纪录</text>
+      </view>
+      <view class="head-sub">
+        {{status === 'result'
+          ? (result.won ? '你合出了 Lv.' + result.target + ' 猫猫' : '没地方挪了，换个顺序再试')
+          : '目标：合成 Lv.' + target + ' 猫猫'}}
+      </view>
+    </view>
+
+    <view wx:if="{{status === 'playing'}}" class="difficulty">
+      <view class="difficulty-item {{target === 5 ? 'active' : ''}}" data-target="5" bindtap="onDifficulty">Lv.5</view>
+      <view class="difficulty-item {{target === 8 ? 'active' : ''}}" data-target="8" bindtap="onDifficulty">Lv.8</view>
+      <view class="difficulty-item {{target === 10 ? 'active' : ''}}" data-target="10" bindtap="onDifficulty">Lv.10</view>
+    </view>
+
+    <view class="stats">
+      <view class="stat">
+        <text class="stat-num">{{status === 'result' ? result.score : 'Lv.' + topLevel}}</text>
+        <text class="stat-label">{{status === 'result' ? '得分' : '最高等级'}}</text>
+      </view>
+      <view class="stat stat-center">
+        <text class="stat-num">{{moves}}</text>
+        <text class="stat-label">移动次数</text>
+      </view>
+      <view class="stat stat-right">
+        <text class="stat-num">{{status === 'result' ? result.msText : elapsedText}}</text>
+        <text class="stat-label">用时</text>
+      </view>
+    </view>
+
+    <view
+      class="board {{status === 'result' ? 'board--done' : ''}}"
+      style="width: {{boardWidth}}rpx; height: {{boardWidth}}rpx;"
+      bindtouchstart="onBoardTouchStart"
+      catchtouchmove="noop"
+      bindtouchend="onBoardTouchEnd"
+      bindtouchcancel="onBoardTouchEnd"
+    >
+      <view
+        class="slot"
+        wx:for="{{slots}}"
+        wx:key="id"
+        style="{{item.style}}"
+      ></view>
+      <view
+        class="tile lv-{{item.level > 10 ? 10 : item.level}} {{item.pop ? 'tile--pop' : ''}}"
+        wx:for="{{tiles}}"
+        wx:key="id"
+        style="{{item.style}}"
+      >
+        <image wx:if="{{item.url}}" class="tile-img" src="{{item.url}}" mode="aspectFill"></image>
+        <text wx:else class="tile-cat">咪</text>
+        <view class="tile-level">{{item.level}}</view>
+      </view>
+      <view
+        class="gain"
+        wx:for="{{gains}}"
+        wx:key="id"
+        style="left: {{item.left}}rpx; top: {{item.top}}rpx;"
+      >{{item.text}}</view>
+    </view>
+
+    <view wx:if="{{status === 'playing'}}" class="hint">滑动棋盘，同级猫猫相遇就合成</view>
+
+    <view class="actions {{status === 'result' ? 'actions--done' : ''}}">
+      <button wx:if="{{status === 'result'}}" class="primary-btn" bindtap="restart">再来一局</button>
+      <button wx:else class="ghost-btn" bindtap="restart">重新开始</button>
+      <button wx:if="{{status === 'result'}}" class="ghost-btn" bindtap="changeCats">换一组猫猫</button>
+      <button wx:else class="ghost-btn" bindtap="backToPark">回猫乐园</button>
+    </view>
+  </block>
+
+</view>

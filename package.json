@@ -1,35 +1,18 @@
 {
-  "name": "laf-app",
-  "description": "the app engine service of lat",
-  "dependencies": {
-    "laf-cli": "^1.0.0"
+  "name": "zhongdamaopu",
+  "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsCloud 云函数）",
+  "private": true,
+  "scripts": {
+    "build:npm": "node maintenance/scripts/buildNpm.mjs",
+    "preview": "node maintenance/scripts/preview.mjs",
+    "upload": "node maintenance/scripts/upload.mjs",
+    "deploy": "node maintenance/scripts/deploy.mjs",
+    "test:cloud": "node maintenance/test-cloud/run.mjs",
+    "login": "node maintenance/scripts/login.mjs",
+    "release": "node wb_code/release.mjs",
+    "release:check": "node wb_code/release.mjs --check"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "^3.231.0",
-    "@aws-sdk/client-sts": "^3.231.0",
-    "@aws-sdk/s3-request-presigner": "^3.231.0",
-    "@kubernetes/client-node": "^1.4.0",
-    "@lafjs/cloud": "1.0.0-beta.7",
-    "axios": "^1.18.1",
-    "chatgpt": "^5.2.5",
-    "crypto-js": "4.1.1",
-    "database-proxy": "^0.8.2",
-    "dayjs": "^1.11.7",
-    "dotenv": "^8.2.0",
-    "ejs": "^3.1.8",
-    "express": "^4.22.0",
-    "express-xml-bodyparser": "^0.3.0",
-    "jsonwebtoken": "^8.5.1",
-    "lodash": "^4.17.21",
-    "log4js": "^6.7.1",
-    "minio": "^7.0.32",
-    "mongodb": "^4.12.1",
-    "mongodb-uri": "^0.9.7",
-    "multer": "^2.3.0",
-    "node-modules-utils": "^0.8.2",
-    "nodemailer": "^9.1.1",
-    "tencentcloud-sdk-nodejs": "4.0.571",
-    "validator": "^13.7.0",
-    "ws": "^8.11.0"
+    "miniprogram-ci": "^2.1.48"
   }
 }

@@ -38,27 +38,42 @@
 
 <!-- 卡片布局 -->
 <view class="card-container">
-  <view class="card {{item.css}}" wx:for="{{cards}}" wx:key="label" bindtap='clickbtn' data-to='{{item.path}}'>
-    <image wx:if="{{item.icon}}" class="icon" src="{{item.icon}}"></image>
+  <view class="card {{item.css}}" wx:for="{{cards}}" wx:key="label" bindtap='clickbtn' data-to='{{item.path}}' wx:if="{{!item.key || auth[item.key]}}">
+    <view wx:if="{{item.icon}}" class="icon-wrap">
+      <image class="icon" src="{{item.icon}}"></image>
+      <view wx:if="{{item.dot && nums[item.dot]}}" class="icon-dot"></view>
+    </view>
     <view class="card-text">{{item.label}}</view>
   </view>
 </view>
 
-<view class='block-name'>友情链接</view>
+<block wx:if="{{friendApps.length}}">
+  <view class='block-name'>友情链接</view>
 
-<!-- <scroll-view class="scroll-friend-link-box" scroll-x="true" enable-flex='true' enhanced="true" show-scrollbar='false'></scroll-view> -->
-<view class="block">
-  <view wx:for="{{friendApps}}" class="friend-link" bindtap="clickFriendLink" data-appid="{{item.appid}}" wx:key="name">
-    <image mode='aspectFit' src="{{item.logo}}"></image>
-    <view class="friend-link-text">{{item.name}}</view>
+  <view class="content-card friend-links">
+    <view wx:for="{{flRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key"
+          class="fl-box {{row.hasStats ? '' : 'is-flat'}}" data-row="{{ri}}"
+          bindtouchstart="onFlTouchStart" bindtouchmove="onFlTouchMove"
+          bindtouchend="onFlTouchEnd" bindtouchcancel="onFlTouchEnd">
+      <view class="fl-track" style="transform: translate3d({{row.offset}}px, 0, 0); transition-duration: {{row.dur}}ms;">
+        <view class="fl-group" wx:for="{{row.copies}}" wx:for-item="copy" wx:for-index="ci" wx:key="*this">
+          <view class="friend-link" wx:for="{{row.apps}}" wx:for-item="app" wx:key="appid"
+                bindtap="showFriendDetail" data-appid="{{app.appid}}">
+            <image mode='aspectFit' src="{{app.logo}}" data-appid="{{app.appid}}" binderror="onFriendLogoError"></image>
+            <view class="friend-link-text">{{app.name}}</view>
+            <view class="friend-link-stat" wx:if="{{app.statsText}}">{{app.statsText}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
-</view>
+</block>
 
 <!-- 工具 -->
 <block wx:for="{{menuList}}" wx:key="title" wx:for-item="menu" wx:if="{{showCond[menu.show]}}">
   <view wx:if="{{menu.type != '管理后台'}}" class='block-name'>{{menu.title}}</view>
   <view wx:if="{{menu.type != '管理后台'}}" class='card-container'>
-    <view class="tool" wx:for="{{menu.items}}" wx:key="name" wx:if="{{!item.show || showCond[item.show]}}" bindtap='clickbtn' data-to='{{item.path}}'>
+    <view class="tool" wx:for="{{menu.items}}" wx:key="name" bindtap='clickbtn' data-to='{{item.path}}'>
       <view class="iconfont {{item.icon}}"></view>
       <view class="card-text" style="margin-left: 30rpx;">{{item.name}}</view>
     </view>
@@ -68,8 +83,8 @@
 <!-- 宫格式布局，待处理数量右上角红点标记 -->
 <block wx:for="{{menuList}}" wx:key="title" wx:for-item="menu" wx:if="{{showCond[menu.show]}}">
   <view wx:if="{{menu.type == '管理后台'}}" class='block-name'>{{menu.title}}</view>
-    <view wx:if="{{menu.type == '管理后台'}}" class="block">
-      <view wx:for="{{menu.items}}" wx:key="name" wx:if="{{!item.show || showCond[item.show]}}" class="grid-item" bindtap='clickbtn' data-to='{{item.path}}'>
+    <view wx:if="{{menu.type == '管理后台'}}" class="content-card block">
+      <view wx:for="{{menu.items}}" wx:key="name" class="grid-item" bindtap='clickbtn' data-to='{{item.path}}'>
           <view class="iconfont {{item.icon}}"></view>
           <text wx:if="{{nums[item.num]}}" class="badge">{{nums[item.num]}}</text>
           <view wx:if="{{item.dot}}" class="dot"></view>
@@ -79,4 +94,32 @@
 </block>
 
 <!-- 底tab占位 -->
-<view style="height: {{tabBarHeight}}px;"></view>
+<view class="tab-bar-spacer"></view>
+
+<!-- 友链详情：点卡片任意位置都是打开这张详情卡，跳转只从卡片里的按钮走 -->
+<popup style="--popup-background: var(--color-surface);" show="{{friendDetailShow}}" footer="{{true}}" bind:close="closeFriendDetail">
+  <popup-header slot="header" title="友情链接" bind:close="closeFriendDetail" />
+  <view class="fd-body" wx:if="{{friendDetail}}">
+    <image class="fd-logo" mode="aspectFit" src="{{friendDetail.logo}}" bindtap="previewFriendLogo" />
+    <view class="fd-name">{{friendDetail.name}}</view>
+    <view class="fd-desc" wx:if="{{friendDetail.desc}}">{{friendDetail.desc}}</view>
+
+    <view class="fd-rows">
+      <view class="fd-row" wx:if="{{friendDetail.campusText}}">
+        <text class="fd-key">学校或校区</text>
+        <text class="fd-val">{{friendDetail.campusText}}</text>
+      </view>
+      <view class="fd-row" wx:if="{{friendDetail.allStatsText}}">
+        <text class="fd-key">档案规模</text>
+        <text class="fd-val">{{friendDetail.allStatsText}}</text>
+      </view>
+      <view class="fd-row" wx:if="{{friendDetail.lastReportText}}">
+        <text class="fd-key">最近上报</text>
+        <text class="fd-val">{{friendDetail.lastReportText}}</text>
+      </view>
+    </view>
+  </view>
+  <button slot="footer" class="form-button primary" bindtap="openFriendApp">打开小程序</button>
+</popup>
+
+<achievement-unlock id="achievement-unlock" />

@@ -1,0 +1,82 @@
+.cat-card + .cat-card {
+  margin-top: var(--space-md);
+}
+
+.cat-card {
+  display: flex;
+  align-items: center;
+  padding: var(--space-md);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+
+}
+
+.cat-avatar {
+  flex-shrink: 0;
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-gray-normal);
+}
+
+.cat-avatar.placeholder {
+  box-sizing: border-box;
+  padding: var(--space-md);
+}
+
+.cat-info {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-md);
+}
+
+.cat-name {
+  overflow: hidden;
+  color: var(--color-black-light);
+  font-size: 30rpx;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-desc {
+  overflow: hidden;
+  margin-top: var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-count {
+  flex-shrink: 0;
+  margin-left: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gray-light);
+  color: var(--color-black-min);
+  font-size: 22rpx;
+}
+
+/* 可点的列表行：按下的灰底比内容大一圈——左右各多出 --space-sm、用负外边距抵回去，内容仍与标题对齐。
+   用法：class 加 press-row，hover-class="press-row-hover"。 */
+.press-row {
+  margin: 0 calc(-1 * var(--space-sm));
+  padding: var(--space-sm);
+  border-radius: var(--radius-lg);
+}
+
+.press-row-hover {
+  background-color: var(--color-gray-light);
+}
+
+/* 猫头像：没有照片时用名字首字（字号随头像尺寸由使用处给）。
+   使用处的头像类别再设 background，灰色占位底单独给图片的类，否则会盖掉这里的主题色。 */
+.cat-avatar-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+  font-weight: 600;
+}

@@ -1,0 +1,126 @@
+@import "/pages/public/wxss/iconfont.wxss";
+
+:host {
+  display: block;
+}
+
+/* 胶囊框高 80rpx；字体图标统一 line-height: 1 并用 flex 居中，避免基线偏移 */
+.search-bar {
+  display: flex;
+  align-items: center;
+  /* 高度可由外部 --search-h 覆盖（首页上滑时收矮） */
+  height: var(--search-h, 80rpx);
+  padding: 0 8rpx 0 28rpx;
+  border-radius: var(--radius-pill);
+  box-sizing: border-box;
+}
+
+.search-bar.glass {
+  border: 1rpx solid var(--glass-border);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.search-bar.surface {
+  border: 1rpx solid var(--color-gray-normal);
+  background-color: var(--color-surface);
+}
+
+.search-bar.fill {
+  background-color: var(--color-gray-light);
+}
+
+.search-icon {
+  flex-shrink: 0;
+  margin-right: 14rpx;
+  color: var(--color-gray-max);
+  font-size: 34rpx;
+  line-height: 1;
+}
+
+/* 没有输入框时：放大镜占左半边，尾部插槽（拍照识别）占右半边，两个图标各自居中；
+   中间那道竖线由插槽自己的 ::before 画，正好落在两者交界处 */
+.search-bar.icon-only {
+  padding: 0;
+}
+
+.search-bar.icon-only .search-icon {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 0;
+  color: var(--color-black-min);
+  /* 与尾部格里的相机同字号，两个图标墨迹大小才一致 */
+  font-size: 36rpx;
+}
+
+.search-bar.icon-only .search-input,
+.search-bar.icon-only .search-clear {
+  display: none;
+}
+
+/* 只留图标又要露名字（首页没开拍照识别、尾部没插槽）：放大镜和名字按一组居中，
+   跟旁边几个入口胶囊一致；放大镜不再占左半边 */
+.search-bar.icon-only.with-label {
+  padding: 0 12rpx;
+  justify-content: center;
+}
+
+.search-bar.icon-only.with-label .search-icon {
+  flex: 0 0 auto;
+  font-size: 36rpx;
+}
+
+/* 名字：字号、字距、行高与首页入口胶囊里的名字对齐（行高取图标字号，flex 居中才落到同一条中线） */
+.search-label {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  line-height: 36rpx;
+  white-space: nowrap;
+  color: var(--color-black-min);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--search-h, 80rpx);
+  line-height: var(--search-h, 80rpx);
+  margin: 0;
+  color: var(--color-black-min);
+  font-size: var(--font-size-body);
+}
+
+.search-placeholder {
+  color: var(--color-gray-max);
+}
+
+/* 清除：64rpx 点击区，里面是灰色小圆点 */
+.search-clear {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.search-clear-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background-color: var(--color-gray-max);
+  color: var(--color-surface);
+}
+
+.search-clear-dot .iconfont {
+  font-size: 20rpx;
+  line-height: 1;
+}

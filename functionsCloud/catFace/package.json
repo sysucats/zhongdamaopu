@@ -1,0 +1,14 @@
+{
+  "name": "catFace",
+  "version": "1.2.3",
+  "private": true,
+  "description": "猫谱小程序识猫云函数（custom 档）：对接喵ID MeowID（识别 + 建档绑定 + 每日额度）",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18 <19"
+  },
+  "dependencies": {
+    "@alipay/faas-server-sdk": "^1.1.33",
+    "axios": "^1.20.0"
+  }
+}

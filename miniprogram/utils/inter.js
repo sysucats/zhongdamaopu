@@ -1,6 +1,6 @@
 import { getUser, setUserRole } from "./user";
 import { getCacheItem, setCacheItem, cacheTime } from "./cache";
-import { trackLike } from "./achievement";
+import { refreshAchievements } from "./achievement";
 import api from "./cloudApi";
 const app = getApp();
 
@@ -28,7 +28,7 @@ async function _likeGet(item_ids) {
     return [];
   }
   await ensureUser();
-  const { result } = await app.mpServerless.db.collection('inter').find({ type: TYPE_LIKE, uid: user.openid, item_id: { $in: item_ids } });
+  const { result } = await app.cloud.db.collection('inter').find({ type: TYPE_LIKE, uid: user.openid, item_id: { $in: item_ids } });
   return result;
 }
 
@@ -70,7 +70,7 @@ async function likeToInvite() {
     return;
   }
 
-  const { result: count } = await app.mpServerless.db.collection('inter').count({ type: TYPE_LIKE, uid: user.openid });
+  const { result: count } = await app.cloud.db.collection('inter').count({ type: TYPE_LIKE, uid: user.openid });
 
   if (count >= 2) {
     console.log("invite user with like_count >= 2");
@@ -91,25 +91,20 @@ async function likeAdd(item_id, item_type) {
 
   // 没有记录
   await ensureUser();
-  await api.curdOp({
+  const added = await api.curdOp({
     operation: "add",
     collection: "inter",
     data: {
       type: TYPE_LIKE,
       uid: user.openid,
       item_id: item_id,
+      item_type: item_type,
       count: 1
     }
   });
 
-  // 加上去
-  console.log("like", item_type, item_id);
-  await api.curdOp({
-    operation: "inc",
-    collection: item_type,
-    type: "like",
-    item_id, item_id,
-  });
+  if (!added?.ok) throw new Error(added?.errMsg || '点赞失败');
+  if (added.alreadyLiked) return false;
 
   // 刷新缓存
   await likeCheck([item_id], {
@@ -117,7 +112,7 @@ async function likeAdd(item_id, item_type) {
   });
 
   // 成就：点赞
-  trackLike();
+  refreshAchievements();
 
   // 特邀用户
   likeToInvite();

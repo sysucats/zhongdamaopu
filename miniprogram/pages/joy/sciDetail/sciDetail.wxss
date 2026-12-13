@@ -1,0 +1,193 @@
+/* miniprogram/pages/joy/sciDetail/sciDetail.wxss */
+page {
+  background: var(--color-gray-light);
+  --sci-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sci-page {
+  box-sizing: border-box;
+  padding: 24rpx var(--space-lg) 48rpx;
+}
+
+/* 分类横幅 */
+.hero {
+  position: relative;
+  background: var(--color-bg-subtle);
+  border-radius: 32rpx;
+  overflow: hidden;
+  box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.1);
+  animation: hero-in 520ms var(--sci-ease) backwards;
+}
+
+.hero-pager {
+  display: block;
+  width: 100%;
+  height: 300rpx;
+}
+
+.hero-img {
+  display: block;
+  width: 100%;
+  height: 300rpx;
+}
+
+.hero-dots {
+  position: absolute;
+  right: 22rpx;
+  bottom: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10rpx;
+  pointer-events: none;
+}
+
+.hero-dot {
+  width: 9rpx;
+  height: 9rpx;
+  border-radius: 5rpx;
+  background: rgba(255, 255, 255, 0.45);
+  transition: width 280ms var(--sci-ease), background-color 280ms var(--sci-ease);
+}
+
+.hero-dot--on {
+  width: 34rpx;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+/* 问答列表 */
+.list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 40rpx 8rpx 18rpx;
+}
+
+.list-title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  color: var(--color-text-main);
+}
+
+.list-count {
+  font-size: 21rpx;
+  color: var(--color-text-muted);
+}
+
+.qna {
+  box-sizing: border-box;
+  padding: 30rpx 28rpx;
+  margin-bottom: 20rpx;
+  border-radius: 26rpx;
+  background: var(--color-surface);
+  box-shadow: 0 2rpx 12rpx var(--color-ltblack-transparent);
+  animation: qna-rise 420ms var(--sci-ease) backwards;
+  transition: box-shadow 220ms var(--sci-ease), transform 220ms var(--sci-ease);
+}
+
+.qna:last-child {
+  margin-bottom: 0;
+}
+
+.qna--open {
+  box-shadow: 0 16rpx 36rpx rgba(0, 0, 0, 0.08);
+}
+
+.qna-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+
+.qna-question {
+  flex: 1;
+  min-width: 0;
+  font-size: 31rpx;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--color-text-main);
+}
+
+.qna--open .qna-question {
+  font-weight: 600;
+}
+
+.qna-chevron {
+  flex-shrink: 0;
+  margin-top: 4rpx;
+  font-size: 26rpx;
+  line-height: 1;
+  color: var(--color-text-muted);
+  transform: rotate(90deg);
+  transition: transform 260ms var(--sci-ease), color 200ms ease;
+}
+
+.qna--open .qna-chevron {
+  color: var(--color-primary-dark);
+  transform: rotate(-90deg);
+}
+
+.qna-answer {
+  margin-top: 22rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid rgba(0, 0, 0, 0.06);
+  font-size: 27rpx;
+  line-height: 1.85;
+  color: var(--color-text-secondary);
+  white-space: pre-line;
+  animation: answer-in 280ms var(--sci-ease) both;
+}
+
+.empty {
+  padding: 120rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-muted);
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(14rpx) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qna-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes answer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .qna,
+  .qna-answer {
+    animation: none;
+  }
+
+  .hero-dot,
+  .qna-chevron {
+    transition: none;
+  }
+}

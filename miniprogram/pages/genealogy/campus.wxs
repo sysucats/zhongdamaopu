@@ -1,0 +1,28 @@
+// 顶栏筛选按钮右上角的校区标签：选一个写名字，选多个写数量，没选返回空串（角标不渲染）。
+// 写成 wxs 而不是在 js 里维护一份 data：filters 有几处直接 setData 的地方（初始加载、
+// 重置、从领养状态入口跳进来），挂 data 迟早会漏同步一次
+function short(filters) {
+  var area = filters && filters[0];
+  if (!area || !area.category) return '';
+  var names = [];
+  for (var i = 1; i < area.category.length; i++) {
+    var c = area.category[i];
+    var on = c.all_active;
+    if (!on && c.items) {
+      for (var j = 0; j < c.items.length; j++) {
+        if (c.items[j].active) {
+          on = true;
+          break;
+        }
+      }
+    }
+    if (on) names.push(c.name);
+  }
+  if (names.length === 1) return names[0];
+  if (names.length > 1) return names.length + ' 个校区';
+  return '';
+}
+
+module.exports = {
+  short: short
+};

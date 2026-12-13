@@ -1,7 +1,10 @@
 /* miniprogram/pages/info/info.wxss */
+@import "/pages/public/wxss/card.wxss";
+@import "/pages/public/wxss/button.wxss";
+
 page {
-  width: 750rpx;
-  padding: 30rpx 30rpx;
+  /* 底部不留内边距：页尾的 .tab-bar-spacer 已让出 tabBar 和安全区，最后一张卡片自带 24rpx 下边距 */
+  padding: var(--space-md) var(--space-lg) 0;
   box-sizing: border-box;
   background-color: var(--color-gray-light);
 }
@@ -20,7 +23,7 @@ page {
   flex-wrap: wrap;
   justify-content: space-between;
   row-gap: 30rpx;
-  margin: 10rpx 6rpx 10rpx 6rpx;
+  margin: 10rpx 0;
 }
 
 .card {
@@ -38,6 +41,7 @@ page {
   box-shadow: 0rpx 1rpx 10rpx var(--color-ltblack-transparent);
   background-color: white;
 }
+/* 卡片底部主题色横条，暂停使用
 .card:after {
   content: '';
   position: absolute;
@@ -48,6 +52,31 @@ page {
   border-bottom-right-radius: 10rpx;
   border-bottom-left-radius: 10rpx;
   background-color: var(--color-primary);
+}
+*/
+
+/* 图标右上角红点：有新点亮的成就 */
+.icon-wrap {
+  position: relative;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+  line-height: 0;
+}
+
+.icon-wrap .icon {
+  display: block;
+  margin-right: 0;
+}
+
+.icon-dot {
+  position: absolute;
+  top: -4rpx;
+  right: -4rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background-color: var(--color-red);
+  box-shadow: 0 0 0 3rpx var(--color-surface);
 }
 
 .card.long {
@@ -124,45 +153,154 @@ page {
 .block-name {
   font-size:30rpx;
   font-weight: 400;
-  margin-top: 35rpx;
+  margin-top: var(--space-lg);
+  margin-bottom: var(--space-sm);
   width: 100%;
   text-align: center;
 }
 
 .block{
-  background-color: white;
-  margin: 10rpx 6rpx 10rpx 6rpx;
-  padding: 15rpx 15rpx;
-  box-shadow: 0rpx 10rpx 25rpx var(--color-ltblack-transparent);
-  border-radius: 15rpx;
   display: flex;
   flex-wrap: wrap;
 }
 
 
+/* 友链：跑马灯，行数由 js 按条数决定（≤8 一行，更多两行）。
+   位移由 js 写 translate3d、wxss 只给过渡曲线，
+   动画跑在合成层，比逐帧改 scroll-left 平滑得多 */
+.friend-links {
+  padding-left: 0;
+  padding-right: 0;
+  overflow: hidden;
+}
+
+/* 行高由内容撑开：有摘要的行自然高一些，没有的矮一些；
+   不写死高度，系统字体调大时摘要也不会被 overflow 裁掉 */
+.fl-box {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.fl-box + .fl-box {
+  margin-top: var(--space-sm);
+}
+
+.fl-track {
+  display: inline-flex;
+  vertical-align: top;
+  /* duration 由页面按「移动一格 / 瞬跳回绕」动态给，默认 0 免得初始闪一下 */
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.33, 0, 0.25, 1);
+  will-change: transform;
+}
+
+.fl-group {
+  display: inline-flex;
+  /* 组内不再留接缝：间距由卡片的左右 padding 出，
+     4 张正好等于卡片内容宽，一屏刚好 4 个不多不少 */
+}
+
 .friend-link {
-  margin: 28rpx 10rpx 20rpx 5rpx;
-  width: 148rpx;
-  display: flex;
+  /* 一格 = 卡片内容宽的四分之一：屏宽减掉 page 的左右留白（--space-lg × 2）。
+     这张卡片的左右内边距被 .friend-links 归零，所以内容宽就是屏宽减这 64rpx */
+  width: calc((100vw - var(--space-lg) * 2) / 4);
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  padding: 0 12rpx; /* 左右各半格 → 相邻卡片之间是 24rpx，与组间接缝一致 */
+  display: inline-flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
+  gap: var(--space-sm);
+  vertical-align: top;
 }
 
 .friend-link image {
   width: 100rpx;
   height: 100rpx;
   border-radius: 50rpx;
-  margin-bottom: 15rpx;
+  flex-shrink: 0;
 }
 
 .friend-link-text {
   width: 100%;
-  font-size: 25rpx;
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
   text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
+}
+
+/* 友链的统计摘要：文案是「1K猫 98K照 3.8K贴」，卡片宽度固定，一律不换行 */
+.friend-link-stat {
+  width: 100%;
+  margin-top: -6rpx;
+  color: var(--color-gray-max);
+  font-size: 18rpx;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 友链详情弹窗：外壳、标题栏、按钮都用公共的 popup / popup-header / form-button，这里只排正文 */
+.fd-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.fd-logo {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 50%;
+  background: var(--color-gray-normal);
+}
+
+.fd-name {
+  margin-top: var(--space-md);
+  color: var(--color-black-light);
+  font-size: var(--font-size-page);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.fd-desc {
+  margin-top: var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-body);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.fd-rows {
+  width: 100%;
+  margin-top: var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.fd-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-xs) 0;
+}
+
+.fd-key {
+  flex-shrink: 0;
+  width: 150rpx;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+}
+
+.fd-val {
+  flex: 1;
+  color: var(--color-black-light);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
 }
 
 /* grid */
@@ -201,7 +339,7 @@ page {
   height: 26rpx;
   line-height: 26rpx;
   border-radius: 26rpx;
-  background-color: red;
+  background-color: var(--color-red);
   color: white;
   font-size: 22rpx;
   font-weight: bold;
@@ -217,7 +355,7 @@ page {
   right: 70rpx;
   width: 11rpx;
   height: 11rpx;
-  background-color: red;
+  background-color: var(--color-red);
   border-radius: 50%;
 }
 

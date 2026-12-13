@@ -6,6 +6,7 @@ import { signCosUrl } from "../../../utils/common";
 import { getCatItem } from "../../../utils/cat";
 import { formatDate } from "../../../utils/utils";
 import api from "../../../utils/cloudApi";
+// 个性化：MeowID 审核同步开关（识猫服务页模式判定）
 import { getGlobalSettings } from "../../../utils/page";
 import { getRecognizeMode } from "../../../utils/recognize";
 
@@ -13,8 +14,8 @@ const app = getApp();
 
 // 审核记录的操作类型（数据源为 photo 表 verified=true 的照片，best 区分精选/通过）
 const HISTORY_ACTIONS = {
-  pass: { text: '通过', class: 'pass' },
-  best: { text: '精选', class: 'best' },
+  pass: { text: '通过' },
+  best: { text: '精选' },
 };
 
 Page({
@@ -31,14 +32,19 @@ Page({
     showTransferSelect: false,
     // 模式：pending 待审核 / history 审核记录（回溯，所有管理员的审核互相可见）
     mode: 'pending',
+    pendingCount: 0,
     // 审核记录（不区分校区，统一按审核时间倒序）
     historyList: [],
     historyTotal: 0,
     historyLoading: false,
     historyNoMore: false,
-    historyInited: false,
     // 图片默认不加载，勾选后才批量签名；未勾选时可点击单张加载
     showHistoryImages: false,
+    // MeowID 同步开关：仅识猫模式（meowid）下显示；关闭后审核不内联同步，稍后在识猫服务页手动同步
+    showSyncToggle: false,
+    syncMeowid: true,
+    // 审核进度写在页面内：wx.showLoading 是应用级的，审核中切到别的页面会一直挂着进度
+    syncProgress: { active: false, text: '' },
   },
 
   jsData: {
@@ -60,6 +66,12 @@ Page({
     this.jsData.rawPhotos = {};
     this.jsData.loadedCampus = {};
     this.jsData.historyState = { list: [], total: 0, noMore: false, loading: false };
+
+    // MeowID 同步开关：记住上次选择；识猫模式为 meowid 时才显示
+    this.setData({ syncMeowid: wx.getStorageSync('checkPhotos_syncMeowid') !== false });
+    getGlobalSettings('recognize').then((settings) => {
+      this.setData({ showSyncToggle: getRecognizeMode(settings) === 'meowid' });
+    }).catch(() => {});
 
     if (await checkAuth(this, 1)) {
       this.loadAllPhotos();
@@ -84,12 +96,12 @@ Page({
 
     try {
       // 获取所有未审核照片
-      var { result: total_count } = await app.mpServerless.db.collection('photo').count({ verified: false });
+      var { result: total_count } = await app.cloud.db.collection('photo').count({ verified: false });
 
       var pools = [];
       for (var i = 0; i < total_count; i += 100) {
         pools.push(
-          app.mpServerless.db.collection('photo').find(
+          app.cloud.db.collection('photo').find(
             { verified: false },
             { skip: i, limit: 100 }
           )
@@ -138,6 +150,7 @@ Page({
       this.setData({
         campus_list,
         campus_counts,
+        pendingCount: Object.values(campus_counts).reduce((sum, value) => sum + value, 0),
         hasPhotos: Object.keys(campus_counts).length > 0,
         active_campus: cache_active_campus,
       });
@@ -206,8 +219,7 @@ Page({
     const mode = e.currentTarget.dataset.mode;
     if (mode === this.data.mode) return;
     this.setData({ mode });
-    if (mode === 'history' && !this.data.historyInited) {
-      this.setData({ historyInited: true });
+    if (mode === 'history') {
       this.loadHistory(true);
     }
   },
@@ -272,9 +284,10 @@ Page({
     for (const p of list) {
       const cat = catCache[p.cat_id] || {};
       p.cat_name = cat.name || '未知猫猫';
-      const act = HISTORY_ACTIONS[p.action] || { text: p.action, class: '' };
+      p.cat_campus = cat.campus || '';
+      p.cat_area = cat.area || '';
+      const act = HISTORY_ACTIONS[p.action] || { text: p.action };
       p.action_text = act.text;
-      p.action_class = act.class;
       p.check_time_formatted = p.check_time ? formatDate(p.check_time, 'yyyy-MM-dd hh:mm') : '';
     }
     if (this.data.showHistoryImages) {
@@ -314,14 +327,22 @@ Page({
   async loadOneHistoryImage(e) {
     const index = e.currentTarget.dataset.index;
     const item = this.jsData.historyState.list[index];
-    if (!item || !item.thumb || item.thumbSigned || item.imgError) return;
+    if (!item || !item.thumb || item.imgError) return;
+
+    if (item.thumbSigned) {
+      item.imageExpanded = true;
+      this.setData({ [`historyList[${index}].imageExpanded`]: true });
+      return;
+    }
 
     try {
       item.thumb = await signCosUrl(item.thumb);
       item.thumbSigned = true;
+      item.imageExpanded = true;
       this.setData({
         [`historyList[${index}].thumb`]: item.thumb,
         [`historyList[${index}].thumbSigned`]: true,
+        [`historyList[${index}].imageExpanded`]: true,
       });
     } catch (err) {
       console.error('[loadOneHistoryImage] - 签名失败:', err);
@@ -333,6 +354,8 @@ Page({
   // 审核记录中的图片加载失败（如已删除的照片）
   onHistoryImgError(e) {
     const index = e.currentTarget.dataset.index;
+    const item = this.jsData.historyState.list[index];
+    if (item) item.imgError = true;
     this.setData({
       [`historyList[${index}].imgError`]: true,
     });
@@ -507,11 +530,17 @@ Page({
     this.setData({ showTransferSelect: false });
   },
 
+  // 切换「审核时同步 MeowID」：关闭后审核只做审核，不同步识猫，稍后在识猫服务页手动同步
+  onSyncMeowidToggle(e) {
+    const syncMeowid = !!e.detail.value;
+    this.setData({ syncMeowid });
+    wx.setStorageSync('checkPhotos_syncMeowid', syncMeowid);
+  },
+
   // 开始批量处理
   async doCheckMulti(transfer_cat_id) {
-    wx.showLoading({
-      title: '处理中...',
-    })
+    this.setData({ syncProgress: { active: true, text: '正在审核…' } });
+    try {
     var active_campus = this.data.active_campus;
     var photos = this.data.campus_list[active_campus];
     const mask2type = {
@@ -521,6 +550,7 @@ Page({
     }
     var all_queries = [], new_photos = [];
     var transferFailCount = 0;
+    // 个性化：MeowID 同步结果统计
     let syncFailCount = 0;
     let syncPendingCount = 0;
     const syncErrors = new Set();
@@ -533,33 +563,34 @@ Page({
       syncErrors.add((result.msg || '未返回具体原因') + (result.requestId ? '（请求编号：' + result.requestId + '）' : ''));
     };
     const useMeowid = getRecognizeMode(await getGlobalSettings('recognize', { nocache: true })) === 'meowid';
+    // 是否在审核时同步 MeowID：仅 meowid 模式下有效；开关关闭则只审核不同步
+    const syncMeowid = useMeowid && this.data.syncMeowid !== false;
     for (const photo of photos) {
       if (!photo.mark || photo.mark == "") {
         new_photos.push(photo);
         continue;
       }
 
-      // 转移：审核通过并移到目标猫名下
+      // 转移：先转移并校验归属，再审核，确保 MeowID 注册到正确的猫咪档案
       if (photo.mark == "transfer") {
         if (!transfer_cat_id) {
           console.error('[doCheckMulti] - 缺少转移目标猫');
           new_photos.push(photo);
           continue;
         }
-        // 先转移并校验归属，再审核，确保注册到正确的猫咪档案。
         all_queries.push(() => (async () => {
           await api.managePhoto({
             type: "transfer",
             photo: photo,
             target_cat_id: transfer_cat_id,
           });
-          const { result: latest } = await app.mpServerless.db.collection('photo').findOne({
+          const { result: latest } = await app.cloud.db.collection('photo').findOne({
             _id: photo._id
           });
           if (!latest || latest.cat_id !== transfer_cat_id) {
             throw new Error('transfer not applied: ' + photo._id);
           }
-          const checked = await api.managePhoto({ type: 'check', photo: latest, best: false });
+          const checked = await api.managePhoto({ type: 'check', photo: latest, best: false, syncMeowid });
           recordSync(checked);
         })().then(() => {
           this.addNotice(photo, true);
@@ -576,6 +607,7 @@ Page({
         type: mask2type[photo.mark],
         photo: photo,
         best: photo.mark == "best",
+        syncMeowid,
       }
 
       all_queries.push(async () => {
@@ -584,22 +616,37 @@ Page({
       })
       this.addNotice(photo, (photo.mark != "delete"));
     }
-    // 阻塞一下
-    if (useMeowid) {
-      for (const task of all_queries) await task();
+    // 开着 MeowID 同步时串行执行并显示进度；关闭同步（或非 meowid 模式）时并行快速完成
+    const total = all_queries.length;
+    let done = 0;
+    let opFailCount = 0;
+    const showProgress = useMeowid && syncMeowid && total > 1;
+    const bump = () => {
+      done++;
+      this.setData({ syncProgress: { active: true,
+        text: (showProgress ? '同步识猫 ' : '审核中 ') + done + '/' + total } });
+    };
+    const runSafe = task => task().then(bump, err => {
+      console.error('[doCheckMulti] - 任务失败:', err);
+      opFailCount++;
+      bump();
+    });
+    if (useMeowid && syncMeowid) {
+      for (const task of all_queries) await runSafe(task);
     } else {
-      await Promise.all(all_queries.map(task => task()));
+      await Promise.all(all_queries.map(runSafe));
     }
-    wx.hideLoading();
-
     // 更新校区照片列表和计数
     var newCount = new_photos.length;
     this.setData({
       [`campus_list.${active_campus}`]: new_photos,
       [`campus_counts.${active_campus}`]: newCount,
+      pendingCount: Math.max(0, this.data.pendingCount - (this.data.campus_counts[active_campus] - newCount)),
     });
 
-    if (transferFailCount > 0) {
+    if (opFailCount > 0) {
+      wx.showModal({ title: '部分处理失败', content: opFailCount + ' 张照片审核未完成，请检查网络后重试', showCancel: false });
+    } else if (transferFailCount > 0) {
       wx.showModal({
         title: '部分转移失败',
         content: transferFailCount + ' 张照片转移未生效（云函数可能未更新，请重新部署后重试），已保留在待审列表中',
@@ -608,9 +655,10 @@ Page({
     } else if (syncFailCount > 0) {
       wx.showModal({ title: '审核完成', content: syncFailCount + ' 张照片未完成 MeowID 同步。\n' + Array.from(syncErrors).slice(0, 3).join('\n') + '\n可在识猫服务页继续全量同步。', showCancel: false });
     } else {
-      wx.showToast({
-        title: syncPendingCount ? '审核通过，同步处理中' : '审核通过',
-      });
+      wx.showToast({ title: syncPendingCount ? '审核通过，同步处理中' : '审核通过' });
+    }
+    } finally {
+      this.setData({ syncProgress: { active: false, text: '' } });
     }
   },
 })

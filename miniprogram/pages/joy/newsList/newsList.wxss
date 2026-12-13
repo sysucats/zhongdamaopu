@@ -1,0 +1,134 @@
+@import "/pages/public/wxss/tag.wxss";
+@import "/pages/public/wxss/card.wxss";
+
+page {
+  box-sizing: border-box;
+  padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
+  background: var(--color-gray-light);
+}
+
+.news-box {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  overflow: hidden;
+}
+
+.news.infoBox {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.news.title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 元信息行（公共 .meta-line）紧跟标题 */
+.news-meta {
+  margin-top: var(--space-xxs);
+}
+/* 猫名过长时先省略猫名 */
+.news-meta-cats {
+  display: flex;
+  min-width: 0;
+}
+
+.news.content {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-gray-max);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.loading image {
+  width: 191rpx;
+  height: 90.3rpx;
+  display: block;
+  margin: 10rpx auto;
+  margin-top: 40rpx;
+}
+
+.cover-image {
+  width: 160rpx;
+  height: 160rpx;
+
+  border-radius: var(--radius-md);
+
+  flex-shrink: 0;
+}
+
+.button_container {
+  display: flex;
+  flex-direction: row;
+  margin: var(--space-md) 0;
+  width: 100%;
+  height: 130rpx;
+}
+
+/* 按钮未选中 */
+.normal_button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  border-bottom: 5rpx solid transparent;
+  background: transparent;
+  padding: 8rpx 5rpx;
+  box-sizing: border-box;
+  transition: background-color 500ms ease,
+              border-color 500ms ease,
+              color 500ms ease,
+              font-weight 500ms ease;
+}
+
+/* 按钮选中 */
+.checked_button {
+  border-color: var(--color-primary-dark);
+  color: var(--color-primary-text);
+  font-weight: bold;
+}
+
+.tab-logo{
+  width: 80rpx;
+  height: 86rpx;
+  padding: 8rpx 10rpx;
+  transition: background-color 500ms ease,
+              border-color 500ms ease,
+              color 500ms ease,
+              font-weight 500ms ease;
+}
+.checked_button .tab-logo {
+background-color: var(--color-primary-light);
+border-radius: 10rpx;
+}
+
+.tab-text{
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.checked_button .tab-text{
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+.emptyImg {
+  width: 100%;
+  height: 100rpx;
+  margin: 30rpx 0;
+}

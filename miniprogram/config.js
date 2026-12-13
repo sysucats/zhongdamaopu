@@ -6,15 +6,12 @@
 
 module.exports = {
   // 版本号
-  app_version: "v1.20.1",
+  app_version: "v2.3.0",
   // 小程序appid
   app_id: "wx5bd705b2bc91c73b",
-  // EMAS空间ID
-  space_id: "mp-4bc42af8-4abd-490d-85dd-7cb5b9e58f5b",
-  // 服务空间 secret key
-  space_secret: (() => { try { return require('./appSecret').space_secret; } catch(e) { return ''; } })(),
-  // 服务空间地址Api Endpoint
-  space_endpoint: "https://api.next.bspapp.com",
+
+  // 云环境参数，实际值放在 gitignore 掉的 appSecret.js 里
+  alipay_cloud: (() => { try { return require('./appSecret').alipay_cloud || {}; } catch(e) { return {}; } })(),
   use_private_tencent_cos: true,
   // 私有的腾讯云cos签名过期时间（秒）
   sign_expires_tencent_cos: 3600 * 2,
@@ -61,9 +58,9 @@ module.exports = {
     // 首页，pages/genealogy/genealogy
     genealogy: {
       share_tip: "发现身边校园猫咪",
-      search_tip: "搜索猫猫名字或昵称",
-      filter_tip: "点此进行筛选",
-      new_photo_tip: "有新相片！",
+      search_tip: "搜索名称/昵称",
+      filter_tip: "点此可以排序及筛选",
+      new_photo_tip: "新照片",
       no_photo_tip: "暂无封面照片...",
       photo_by_tip: "Photo by ",
       photo_by_unknow_tip: "匿名猫友",
@@ -178,6 +175,17 @@ module.exports = {
     // 精选，pages/leaderboard/leaderboard
     leaderboard: {
       share_tip: "榜单",
+    },
+    // 猫乐园小游戏，pages/game/*
+    game: {
+      guess_sub: "看照片，认出这是哪只校园猫",
+      guess_tip: "这是哪只校园猫咪？",
+      share_cat_default: "校园猫猫",
+      // 猫乐园首页的小游戏卡片说明
+      desc_guess: "看照片认出校园猫",
+      desc_puzzle: "交换碎片拼回原样",
+      desc_memory: "翻牌找出同一只猫",
+      desc_merge: "同级相遇合成更高",
     },
     // 特邀用户，pages/inviteUser/inviteUser
     inviteUser: {

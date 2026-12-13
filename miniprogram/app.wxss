@@ -1,18 +1,60 @@
 /**app.wxss**/
 page {
-  /* 定义一些颜色变量 */
+  /* 按钮：主题底配 text-onPrimary，浅主题底配 primary-text。
+   * 次按钮：灰底深字；禁用：灰底灰字；删除：灰底红字或红底白字。
+   */
+  /* 浅底按钮的深色文字。 */
   --color-primary-text: #92400E;
+  /* 主题按钮按下时的底色，不用作浅底文字。 */
   --color-primary-dark: #dfb600;
+  /* 主按钮底色。 */
   --color-primary: #ffd101;
+  /* 浅主题底色，配 primary-text。 */
   --color-primary-light: #fffced;
+  --color-primary-bg: #fffef7;
 
   --color-white-dark: #fafafa;
+  /* 普通卡片底色。 */
+  --color-surface: #fff;
+  /* 深色底上的文字。 */
+  --color-text-inverse: #fff;
 
   --color-gray-light: #f7f7f7;
   --color-gray-normal:#eeeeee;
   --color-gray: #dddddd;
+  --color-gray-mid: #cccccc;
   --color-gray-dark: #bbbbbb;
   --color-gray-max: #888;
+  --color-gray-deep: #666666;
+
+  /* 正文文字层级：主/次/辅助/占位，按灰阶递浅。 */
+  --color-text-main: #333;
+  --color-text-secondary: #666666;
+  --color-text-muted: #999999;
+  --color-text-placeholder: #cccccc;
+
+  --color-black: #000;
+  /* 页面/区块底色：page 用于整页，subtle 用于卡片内部浅底。 */
+  --color-bg-page: #f5f5f5;
+  --color-bg-subtle: #f8f8f8;
+  /* 浅边框（列表分隔、卡片描边）。 */
+  --color-border: #e5e5e5;
+  /* 自定义 tabBar 的实际高度，与 custom-tab-bar/index.wxss 保持一致：96rpx + 底部安全区（至少 16rpx） */
+  --tab-bar-height: calc(96rpx + max(16rpx, env(safe-area-inset-bottom)));
+
+  /* 磨砂玻璃：浮在滚动内容上方的控件（搜索框等），半透明白 + 背景模糊 + 细描边。 */
+  --glass-bg: rgba(255, 255, 255, 0.6);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-blur: blur(20rpx) saturate(1.6);
+  /* 深色磨砂：压在照片上的小控件（新照片、管理等），配白字；active 为按压态 */
+  --glass-dark-bg: rgba(20, 18, 12, 0.36);
+  --glass-dark-bg-active: rgba(20, 18, 12, 0.56);
+  --glass-dark-border: rgba(255, 255, 255, 0.18);
+  /* 照片上的浅色玻璃底（状态胶囊等）与次要白字 */
+  --glass-light-bg: rgba(255, 255, 255, 0.2);
+  --color-text-inverse-secondary: rgba(255, 255, 255, 0.65);
+  /* 照片底部渐隐遮罩：由深到透明，保证压在照片上的白字可读 */
+  --grad-photo-overlay: linear-gradient(to top, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0) 100%);
 
   --color-black-min:#414141;
   --color-black-light: #222222;
@@ -20,15 +62,128 @@ page {
   --color-black-transparent: rgba(0,0,0,0.6);
   --color-ltblack-transparent: rgba(0,0,0,0.05);
 
-  --color-red: #dc3545;
-  --color-red-dark: #8b0000;
+  /* 语义色：基础色用于填充、图标、描边；
+   * -dark 是高对比变体，用于浅底上的文字和按下态，不是深色模式。
+   */
+  /* 删除/错误 */
+  --color-red: #ff383c;
+  --color-red-dark: #e9152d;
+  --color-red-light: rgba(255, 56, 60, 0.12);
+  /* 成功 */
+  --color-green: #34c759;
+  --color-green-dark: #008932;
+  --color-green-light: rgba(52, 199, 89, 0.12);
+  /* 待处理/警示 */
+  --color-orange: #ff8d28;
+  --color-orange-dark: #c55300;
+  --color-yellow: #ffcc00;
+  --color-yellow-dark: #a16a00;
+  /* 信息/链接 */
+  --color-blue: #0088ff;
+  --color-blue-dark: #1e6ef4;
+  --color-system-gray: #8e8e93;
 
-  --color-green: #22ad6d;
-  --color-green-dark: #015e32;
+  --color-warm-text: #5D4037;
+  --color-warm-sub: #8D6E63;
+  --color-warm-line: #E6D0B3;
 
+  --color-badge-S: #ff383c;
   --color-badge-A: #ffa601;
   --color-badge-B: #004ad3;
   --color-badge-C: #258100;
+
+  --color-achievement-bronze: #c88a4b;
+  --color-achievement-silver: #9aa5b1;
+  --color-achievement-gold: #e6a823;
+  --color-achievement-locked: #d9dde3;
+
+  /* 成就浅底色（榜单票签等），配对应的成就色文字。 */
+  --color-achievement-gold-bg: #fff8e5;
+  --color-achievement-silver-bg: #eef1f5;
+  --color-achievement-bronze-bg: #f8eee3;
+
+  /* 浅橙横幅渐变（领养入口等暖色 CTA）。 */
+  --grad-warm-banner: linear-gradient(90deg, #fff7e6, #ffe7ba);
+
+  /* 通用间距 / 圆角 / 阴影规范 */
+  --space-xxs: 4rpx;
+  --space-xs: 8rpx;
+  --space-sm: 16rpx;
+  --space-md: 24rpx;
+  --space-lg: 32rpx;
+  --space-xl: 40rpx;
+  --space-2xl: 48rpx;
+  --space-section: 64rpx;
+  --radius-xs: 4rpx;
+  --radius-sm: 8rpx;
+  --radius-md: 12rpx;
+  --radius-lg: 16rpx;
+  --radius-xl: 24rpx;
+  --radius-modal: 40rpx;
+  --radius-pill: 999rpx;
+  /* 标签文字、可点击选项文字。 */
+  --font-size-tag: 24rpx;
+  --font-size-chip: 26rpx;
+  /* 内容页：分区标题、正文、辅助说明。 */
+  --font-size-section: 30rpx;
+  --font-size-body: 28rpx;
+  --font-size-caption: 24rpx;
+  /* 页面主标题、主要统计数字。 */
+  --font-size-page: 36rpx;
+  --font-size-stat: 40rpx;
+  /* 状态色：浅底配 -dark 文字或基础色描边。 */
+  --color-status-pending-bg: #fff1e5;
+  --color-status-pending-text: var(--color-orange-dark);
+  --color-status-reviewing-bg: #e0f1ff;
+  --color-status-reviewing-text: var(--color-blue-dark);
+  --color-status-success-bg: #e7f8eb;
+  --color-status-success-line: var(--color-green);
+  --color-status-error-bg: #ffe7e8;
+  --color-status-error-line: var(--color-red);
+  /* 错误态描边的淡版：2rpx 细描边用 --color-status-error-line 会过重（同 -red 系取淡，随状态色一起换过） */
+  --color-status-error-line-weak: #ffd7d8;
+  /* 微信品牌绿，只用于微信品牌元素；成功态用 --color-green。 */
+  --color-brand-wechat: #07c160;
+  /* 链接/次级操作蓝。 */
+  --color-link: var(--color-blue);
+  --shadow-hairline: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 4rpx 16rpx rgba(0, 0, 0, 0.08);
+  --shadow-card-strong: 0 8rpx 24rpx rgba(0, 0, 0, 0.12);
+  --shadow-float: 0 12rpx 24rpx rgba(0, 0, 0, 0.15);
+  --shadow-modal: 0 20rpx 60rpx rgba(0, 0, 0, 0.25);
+
+  /* 细分割线（弹窗分隔、缩放条）。 */
+  --color-divider: #d5d5d6;
+
+  /* 关系类型标签色板：浅底配深字。 */
+  --color-tag-blue: #3b82f6;
+  --color-tag-blue-bg: #eff6ff;
+  --color-tag-pink: #ec4899;
+  --color-tag-pink-bg: #fdf2f8;
+  --color-tag-gray: #9ca3af;
+  --color-tag-gray-bg: #f3f4f6;
+  --color-tag-purple: #a855f7;
+  --color-tag-purple-bg: #f3e8ff;
+
+  /* 族谱关系图：节点与连线。 */
+  --color-graph-node-blue: #a2d2ff;
+  --color-graph-node-pink: #ffc8dd;
+  --color-graph-node-main: #ffb347;
+  --color-graph-node-border: #fff0d6;
+  --color-graph-line: #ccc;
+
+  /* 编辑操作按钮底色（对应删除用的 red）。 */
+  --color-edit: #787aff;
+
+  /* 地图截图/缩放控件的选区高亮。 */
+  --color-filter-accent: var(--color-status-error-line);
+
+  /* 排行榜暖色底。 */
+  --color-warm-bg: #fbf7f0;
+
+  /* 成就解锁光晕（内/外圈）。 */
+  --color-achievement-glow-inner: #fff0b9;
+  --color-achievement-glow-outer: #fff8e5;
 
   --color-comment-paper-white: #ffffff;
   --color-comment-paper-yellow: #fff7ee;
@@ -39,7 +194,8 @@ page {
   --color-vaccine: #FFC043; 
   --color-vaccine-light: rgba(255, 192, 67, 0.15);
 
-  --color-text-onPrimary: #333;
+  /* 主题色底上的文字和图标。 */
+  --color-text-onPrimary: var(--color-text-main);
 
   --img-default: url(data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBzdGFuZGFsb25lPSJubyI/PjwhRE9DVFlQRSBzdmcgUFVCTElDICItLy9XM0MvL0RURCBTVkcgMS4xLy9FTiIgImh0dHA6Ly93d3cudzMub3JnL0dyYXBoaWNzL1NWRy8xLjEvRFREL3N2ZzExLmR0ZCI+PHN2ZyB0PSIxNTUzOTI5NDU5ODM3IiBjbGFzcz0iaWNvbiIgc3R5bGU9IiIgdmlld0JveD0iMCAwIDEyMTYgMTAyNCIgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHAtaWQ9IjIxMzYiIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMjM3LjUiIGhlaWdodD0iMjAwIj48ZGVmcz48c3R5bGUgdHlwZT0idGV4dC9jc3MiPjwvc3R5bGU+PC9kZWZzPjxwYXRoIGQ9Ik0xMTIwIDEwMjRIOTZjLTU0LjQgMC05Ni00MS42LTk2LTk2Vjk2YzAtNTQuNCA0MS42LTk2IDk2LTk2aDEwMjRjNTQuNCAwIDk2IDQxLjYgOTYgOTZ2ODMyYzAgNTQuNC00MS42IDk2LTk2IDk2ek05NiA2NGMtMTkuMiAwLTMyIDEyLjgtMzIgMzJ2ODMyYzAgMTkuMiAxMi44IDMyIDMyIDMyaDEwMjRjMTkuMiAwIDMyLTEyLjggMzItMzJWOTZjMC0xOS4yLTEyLjgtMzItMzItMzJIOTZ6IiBwLWlkPSIyMTM3IiBmaWxsPSIjY2RjZGNkIj48L3BhdGg+PHBhdGggZD0iTTY0IDc2OGMtOS42IDAtMTYtMy4yLTIyLjQtOS42LTEyLjgtMTIuOC0xMi44LTMyIDAtNDQuOGwzNTItMzUyYzEyLjgtMTIuOCAyOC44LTEyLjggNDEuNi0zLjJMODAwIDY2Mi40bDE3Mi44LTExNS4yYzEyLjgtNi40IDI1LjYtNi40IDM4LjQgMy4ybDE2MCAxMjhjMTIuOCA5LjYgMTYgMzIgNi40IDQ0LjgtOS42IDEyLjgtMzIgMTYtNDQuOCA2LjRMOTkyIDYxNy42bC0xNzIuOCAxMTUuMmMtMTIuOCA2LjQtMjguOCA2LjQtMzguNC0zLjJsLTM2MS42LTMwMC44TDg2LjQgNzU4LjRjLTYuNCA2LjQtMTIuOCA5LjYtMjIuNCA5LjZ6IiBwLWlkPSIyMTM4IiBmaWxsPSIjY2RjZGNkIj48L3BhdGg+PHBhdGggZD0iTTg5NiA1MTJjLTg5LjYgMC0xNjAtNzAuNC0xNjAtMTYwczcwLjQtMTYwIDE2MC0xNjAgMTYwIDcwLjQgMTYwIDE2MC03MC40IDE2MC0xNjAgMTYweiBtMC0yNTZjLTU0LjQgMC05NiA0MS42LTk2IDk2czQxLjYgOTYgOTYgOTYgOTYtNDEuNiA5Ni05Ni00MS42LTk2LTk2LTk2eiIgcC1pZD0iMjEzOSIgZmlsbD0iI2NkY2RjZCI+PC9wYXRoPjwvc3ZnPg==);
 }
@@ -65,4 +221,10 @@ page {
 }
 
 @import '/packages/weui/weui-wxss/dist/style/weui.wxss';
-@import "./pages/public/wxss/iconfont.wxss"
+@import "./pages/public/wxss/iconfont.wxss";
+
+/* tab 页底部占位：给自定义 tabBar 让出位置 */
+.tab-bar-spacer {
+  flex-shrink: 0;
+  height: var(--tab-bar-height);
+}

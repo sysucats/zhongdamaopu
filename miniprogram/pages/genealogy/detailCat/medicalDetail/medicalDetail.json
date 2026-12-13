@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "医疗记录",
+  "usingComponents": {
+    "medical-editor": "/components/medicalEditor/medicalEditor"
+  }
+}

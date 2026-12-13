@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "medical-editor": "/components/medicalEditor/medicalEditor"
+  }
+}

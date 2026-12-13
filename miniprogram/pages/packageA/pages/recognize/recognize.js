@@ -13,6 +13,7 @@ import {
 
 import drawUtils from "../../../../utils/draw";
 import { signPhotoUrls } from  "../../../../utils/cat";
+import { checkCanAds } from "../../../../utils/user";
 import api from "../../../../utils/cloudApi";
 import { getRecognizeMode } from "../../../../utils/recognize";
 
@@ -43,6 +44,7 @@ Page({
     catCount: 0,
     showResultBox: false, // 用来配合动画延时展示resultBox
     showAdBox: true, // 展示banner广告
+    canAds: false, // 广告位权限，判断完再显示
     ad: {},
     text_cfg: text_cfg,
 
@@ -63,6 +65,9 @@ Page({
 
   async onLoad() {
     this.initJsData();
+    checkCanAds()
+      .then(can => this.setData({ canAds: !!can }))
+      .catch(error => console.warn('读取广告位权限失败', error));
     var res = await loadFilter();
     console.log('filterRes:', res);
     this.setData({
@@ -221,7 +226,7 @@ Page({
     } catch (err) {
       console.log('get error from catFace:', err);
       const isTimeout = ['FunctionTimeout', 'timeout', 'ETIMEDOUT'].includes((err && err.code) || '');
-      const message = isTimeout ? '识别请求超时（超过 55 秒），请稍后重试。'
+      const message = isTimeout ? '识别请求超时（超过 165 秒），请稍后重试。'
         : stage === '读取识猫配置' ? '读取识猫配置失败，请稍后重试。'
         : stage === '处理图片' ? '图片处理失败，请重新选择照片后再试。'
         : stage === '加载猫咪档案' ? '识别已返回，但加载猫咪档案失败，请稍后重试。'
@@ -419,7 +424,7 @@ Page({
   },
 
   async getCatInfo(cat) {
-    const { result: catInfo } = await app.mpServerless.db.collection('cat').findOne({ _id: cat.catID });
+    const { result: catInfo } = await app.cloud.db.collection('cat').findOne({ _id: cat.catID });
     catInfo.score = cat.score;
     return catInfo;
   },
@@ -433,7 +438,7 @@ Page({
     };
     var total = catInfo.photo_count_best;
     var index = randomInt(0, total);
-    var { result: photoURL } = await app.mpServerless.db.collection('photo').findOne(query, { skip: index });
+    var { result: photoURL } = await app.cloud.db.collection('photo').findOne(query, { skip: index });
     const signedPhotoURL = await signPhotoUrls(photoURL);
     return signedPhotoURL;
   },

@@ -2,12 +2,22 @@
   "pages": [
     "pages/genealogy/genealogy",
     "pages/info/info",
-    "pages/news/news",
+    "pages/joy/joy",
     "pages/leaderboard/leaderboard",
     "pages/followFeed/followFeed",
-    "pages/map/index/index"
+    "pages/map/map",
+    "pages/gallery/gallery"
   ],
   "subPackages": [
+    {
+      "root": "pages/game",
+      "pages": [
+        "guess/guess",
+        "puzzle/puzzle",
+        "memory/memory",
+        "merge/merge"
+      ]
+    },
     {
       "root": "pages/packageA",
       "pages": [
@@ -27,22 +37,22 @@
         "replyFeedback/replyFeedback",
         "rewards/rewards",
         "pageSettings/pageSettings",
+        "friendLinks/friendLinks",
         "badgeDef/badgeDef",
         "badgeDef/addBadgeDef/addBadgeDef",
+        "badgeDef/achievementEditor/achievementEditor",
         "checkComment/checkComment",
         "badgeCode/badgeCode",
         "badgeCode/addBadgeCode/addBadgeCode",
         "catManage/catManage",
         "checkAdoption/checkAdoption",
-        "medicalManage/medicalManage"
+        "photoLocation/photoLocation"
       ]
     },
     {
       "root": "pages/debug",
       "pages": [
         "debug",
-        "deployTip/deployTip",
-        "genKeys/genKeys",
         "meowid/meowid"
       ]
     },
@@ -65,7 +75,8 @@
         "detailCat",
         "badgeDetail/badgeDetail",
         "ratingDetail/ratingDetail",
-        "relationGraph/relationGraph"
+        "relationGraph/relationGraph",
+        "medicalDetail/medicalDetail"
       ]
     },
     {
@@ -154,28 +165,38 @@
       ]
     },
     {
-      "root": "pages/news/detailNews",
+      "root": "pages/joy/detailNews",
       "pages": [
         "detailNews"
       ]
     },
     {
-      "root": "pages/news/modifyNews",
+      "root": "pages/joy/modifyNews",
       "pages": [
         "modifyNews"
       ]
     },
     {
-      "root": "pages/news/createNews",
+      "root": "pages/joy/createNews",
       "pages": [
         "createNews"
       ]
     },
     {
-      "root": "pages/news/sciDetail",
+      "root": "pages/joy/sciDetail",
       "pages": [
         "sciDetail"
       ]
+    },
+    {
+      "root": "pages/joy/newsList",
+      "pages": [
+        "newsList"
+      ]
+    },
+    {
+      "root": "components/badge3d",
+      "pages": []
     }
   ],
   "tabBar": {
@@ -191,24 +212,18 @@
         "pagePath": "pages/followFeed/followFeed"
       },
       {
-        "pagePath": "pages/news/news"
+        "pagePath": "pages/joy/joy"
       },
       {
         "pagePath": "pages/leaderboard/leaderboard"
       },
       {
         "pagePath": "pages/info/info"
-      },
-      {
-        "pagePath": "pages/map/index/index",
-        "text": "喵地图",
-        "iconPath": "images/map.png",
-        "selectedIconPath": "images/map-active.png"
       }
     ]
   },
   "window": {
-    "backgroundColor": "#fff",
+    "backgroundColor": "#f7f7f7",
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#ffd101",
     "navigationBarTitleText": "笃行猫谱",

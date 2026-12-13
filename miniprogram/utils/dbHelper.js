@@ -4,7 +4,7 @@ const app = getApp();
 // 获取所有照片
 async function getAllPhotos() {
   try {
-    const { result } = await app.mpServerless.db.collection('photo')
+    const { result } = await app.cloud.db.collection('photo')
       .find({}, {
         fields: ['_id', 'cat_id', 'user_id', 'best', 'create_date', 'photo_compressed', 'photo_watermark', 'verified', 'shooting_date'],
         sort: { create_date: -1 }
@@ -20,7 +20,7 @@ async function getAllPhotos() {
 // 获取指定猫猫的所有照片
 async function getPhotosByCatId(catId) {
   try {
-    const { result } = await app.mpServerless.db.collection('photo')
+    const { result } = await app.cloud.db.collection('photo')
       .find({ 
         cat_id: catId 
       }, {

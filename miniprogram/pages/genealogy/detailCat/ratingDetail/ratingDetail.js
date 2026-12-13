@@ -57,7 +57,7 @@ Page({
       console.log(this.data);
       return
     }
-    const { result: myRatingsItems } = await app.mpServerless.db.collection('rating').findOne({ _openid: this.data.user.openid, cat_id: this.data.cat_id })
+    const { result: myRatingsItems } = await app.cloud.db.collection('rating').findOne({ _openid: this.data.user.openid, cat_id: this.data.cat_id })
 
     console.log(myRatingsItems);
 
@@ -78,7 +78,7 @@ Page({
   // 重新加载猫猫信息
   async reloadCatRating() {
     let { cat_id } = this.data;
-    let { result: cat } = await app.mpServerless.db.collection('cat').findOne({ _id: cat_id })
+    let { result: cat } = await app.cloud.db.collection('cat').findOne({ _id: cat_id })
 
     console.log(cat);
 

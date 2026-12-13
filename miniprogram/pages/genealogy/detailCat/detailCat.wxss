@@ -1,3 +1,7 @@
+@import "/pages/public/wxss/tag.wxss";
+@import "/pages/public/wxss/card.wxss";
+@import "/pages/public/wxss/button.wxss";
+@import "/pages/public/wxss/formControls.wxss";
 page {
   height: 100%;
   overflow: hidden;
@@ -18,20 +22,24 @@ page {
   height: 100%;
   overflow: hidden;
 }
-#bg-big-circle {
+/* 色带以下的灰底，盖住 fixed 的黄块（那层只在页面上拉时露出来） */
+#bg-plate {
   width: 750rpx;
-  height: 470rpx;
+  height: 490rpx;
   background-color: var(--color-gray-light);
   position: absolute;
+  left: 0;
+  top: 0;
 }
-#big-circle {
-  width: 1250rpx;
-  height: 1250rpx;
+/* 顶部色带：直边矩形，占满顶部区域的 75%（490 的 75%）。
+ * 底边是直线，滑图时缝隙里只有纯色，不会有弧线在照片后面游动 */
+#band {
+  width: 750rpx;
+  height: 367.5rpx;
   background-color: var(--color-primary);
-  border-radius: 1250rpx;
   position: absolute;
-  left: -250rpx;
-  top: -850rpx;
+  left: 0;
+  top: 0;
 }
 
 swiper {
@@ -70,13 +78,23 @@ swiper-item image {
 .info {
   width: 750rpx;
   box-sizing: border-box;
-  padding: 30rpx 30rpx 15rpx 30rpx;
+  padding: 30rpx var(--space-lg) 15rpx;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-content: center;
   background-color: var(--color-gray-light);
-  background-image: radial-gradient(circle at left bottom, #f7f7fa 15rpx, transparent 16rpx), radial-gradient(circle at right bottom, #f7f7fa 15rpx, transparent 16rpx);
+  background-image:
+    radial-gradient(
+      circle at left bottom,
+      var(--color-gray-light) 15rpx,
+      transparent 16rpx
+    ),
+    radial-gradient(
+      circle at right bottom,
+      var(--color-gray-light) 15rpx,
+      transparent 16rpx
+    );
 }
 
 .info .identity {
@@ -103,7 +121,7 @@ swiper-item image {
 .info image.gender {
   margin-left: 10rpx;
   height: 34rpx;
-  width: 34rpx;  
+  width: 34rpx;
   padding-bottom: 12rpx;
 }
 
@@ -139,37 +157,26 @@ swiper-item image {
   margin-left: auto;
 }
 
-
 .tags {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-}
-
-.tags .tag {
-  font-size: 20rpx;
-  height: 40rpx;
-  box-sizing: border-box;
-  border-radius: 20rpx;
-  background-color: var(--color-primary-light);
-  color: var(--color-primary);
-  padding: 6rpx 15rpx 8rpx 15rpx;
-  margin-right: 20rpx;
-}
-
-
-.tags .to_star {
-  background-color: var(--color-gray-max);
-  color: white;
+  gap: var(--space-sm);
 }
 
 .tags .mpcode {
-  font-size: 40rpx;
   margin-left: auto;
-  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 64rpx;
+  min-height: 64rpx;
+  font-size: 40rpx;
+  color: var(--color-primary-text);
 }
 
-.fb-button, .badge-all {
+.badge-all {
+  float: right;
   font-size: 20rpx;
   font-weight: 500;
   height: 40rpx;
@@ -178,7 +185,7 @@ swiper-item image {
   text-align: center;
   margin-left: auto;
   background-color: var(--color-primary-light);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   border-radius: 20rpx;
 }
 
@@ -201,10 +208,6 @@ swiper-item image {
 /* 卡片布局 */
 .details .card {
   width: 100%;
-  background-color: #fff;
-  border-radius: 20rpx;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.1);
-  margin-bottom: 30rpx;
   overflow: hidden;
 }
 
@@ -212,19 +215,15 @@ swiper-item image {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 15rpx 30rpx;
-}
-.card-header {
-  display: flex;
-  align-items: center;
-  padding: 20rpx;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-md);
   border-bottom: 1rpx solid var(--color-gray-light);
 }
 .card-title {
   display: flex;
   align-items: center;
-  font-size: 28rpx;
-  font-weight: bold;
+  font-size: var(--font-size-section);
+  font-weight: 600;
 }
 
 .card-title .iconfont {
@@ -235,16 +234,20 @@ swiper-item image {
 
 .details .item {
   width: 30%;
-  padding: 30rpx 30rpx;
+  padding: var(--space-md) 0;
   box-sizing: border-box;
   position: relative;
 }
 
+.details .item:last-child {
+  padding-bottom: 0;
+}
+
 .details .item:not(:last-child)::after {
-  content: '';
+  content: "";
   position: absolute;
-  left: 30rpx;
-  right: 30rpx;
+  left: 0;
+  right: 0;
   bottom: 0;
   height: 1rpx;
   background-color: rgba(0, 0, 0, 0.03);
@@ -304,7 +307,7 @@ swiper-item image {
 .sort-button .icon {
   height: 25rpx;
   width: 25rpx;
-  margin: 0 0 0 10rpx ;
+  margin: 0 0 0 10rpx;
 }
 .sort-button .type {
   font-weight: 400;
@@ -329,13 +332,7 @@ swiper-item image {
   justify-content: flex-start;
   align-items: stretch;
   flex-direction: column;
-  background-color: #fff;
-}
-
-.album-title {
-  text-align: center;
-  padding: 20rpx;
-  font-size: 34rpx;
+  background-color: var(--color-surface);
 }
 
 .album-block {
@@ -405,7 +402,7 @@ swiper-item image {
 .album .loading {
   width: 100%;
   text-align: center;
-  background-color: #fff;
+  background-color: var(--color-surface);
   color: var(--color-gray);
   font-size: 28rpx;
   margin-top: 10rpx;
@@ -426,42 +423,56 @@ swiper-item image {
   align-items: center;
   z-index: 1;
 }
-.plus .icon{
+.plus .icon {
   width: 100%;
   height: 100%;
 }
-.withdrawbtn{
-  width: 100%;
+.withdrawbtn {
   display: flex;
+  align-items: center;
   justify-content: center;
+  width: 100%;
+  height: 88rpx;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  line-height: 1;
 }
-.withdraw{
+
+.withdrawbtn::after {
+  border: none;
+}
+
+.withdraw {
   width: 72rpx;
   height: 19.5rpx;
-  margin-top: 30rpx;
-  margin-bottom: 30rpx;
 }
+
+.withdraw-hover {
+  opacity: 0.55;
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  box-sizing: border-box;
-  padding: 10rpx;
+  /* 行距放在行与行之间，最后一行下方只留弹窗统一的底部留白 */
+  row-gap: 50rpx;
 }
 .button {
   filter: drop-shadow(0px 12rpx 12rpx rgba(0, 0, 0, 0.15));
-  margin-bottom: 50rpx;
   width: 33.33%;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
 }
-.button .icon{
+.button .icon {
   width: 100rpx;
   height: 100rpx;
 }
-.button .icon.gray{
+.button .icon.gray {
   filter: grayscale(100);
 }
 .button-text {
@@ -475,10 +486,10 @@ swiper-item image {
 
 /* 下面开始悬浮标题 */
 .big-header {
-  background-color: white;
+  background-color: var(--color-surface);
   display: flex;
   align-items: center;
-  border:solid var(--color-gray-light);
+  border: solid var(--color-gray-light);
   border-width: 1rpx 0;
   position: sticky;
   top: 0;
@@ -555,13 +566,23 @@ swiper-item image {
 }
 
 /* 猫猫关系 */
-.relations, .badge-list {
-  width: 100%;
+.relations,
+.badge-list {
+  width: calc(100% + var(--space-lg) * 2);
+  margin-left: calc(0px - var(--space-lg));
   white-space: nowrap;
   box-sizing: border-box;
-  padding: 30rpx 5rpx;
 }
-.relation-block, .badge-item {
+.cat-strip-content {
+  display: inline-flex;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-md) var(--space-lg) 0;
+}
+.cat-strip-content .relation-block,
+.cat-strip-content .badge-item { flex-shrink: 0; }
+.relation-block,
+.badge-item {
   width: 150rpx;
   display: inline-flex;
   flex-direction: column;
@@ -569,16 +590,20 @@ swiper-item image {
   padding: 10rpx 0;
   border-radius: 20rpx;
 }
-.relation-block.tap, .badge-item.tap {
+.relation-block.tap,
+.badge-item.tap {
   background-color: var(--color-gray-light);
 }
+/* 关系和徽章两行同一套尺寸：圆 110rpx、小标、名字 24rpx */
 .relation-cat-avatar {
-  width: 100rpx;
-  height: 100rpx;
+  width: 110rpx;
+  height: 110rpx;
   border-radius: 100%;
   background-color: var(--color-white-dark);
 }
-.relation-name, .badge-item-count, .user-badge-item-count {
+.relation-name,
+.badge-item-count,
+.user-badge-item-count {
   max-width: 100rpx;
   margin-top: -20rpx;
   font-size: 20rpx;
@@ -586,16 +611,17 @@ swiper-item image {
   padding: 5rpx 10rpx;
   border-radius: 10rpx;
   white-space: nowrap;
-  text-overflow:ellipsis;
-  overflow:hidden;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
-.relation-cat-name, .badge-item-name {
+.relation-cat-name,
+.badge-item-name {
   max-width: 150rpx;
   font-size: 24rpx;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   white-space: nowrap;
-  text-overflow:ellipsis;
-  overflow:hidden;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 /* 关掉关系板块滚动条，安卓滚动条略丑 */
@@ -606,44 +632,8 @@ swiper-item image {
   color: transparent;
 }
 
-/* 徽章 */
-.badge-all {
-  float: right;
-}
-
-/* 赠予徽章 */
-.search {
-  width: 750rpx;
-  background-color: var(--color-white-dark);
-  position: fixed;
-  bottom: 0;
-  padding: 20rpx 20rpx;
-  padding-bottom: max(20rpx, constant(safe-area-inset-bottom));
-  padding-bottom: max(20rpx, env(safe-area-inset-bottom));
-  display: block;
-
-  /* border-top: 5rpx solid var(--color-primary); */
-  border-top-left-radius: 50rpx;
-  border-top-right-radius: 50rpx;
-
-  overflow: hidden;
-  box-sizing: border-box;
-  transition: height 400ms ease, bottom 400ms ease;
-
-  z-index: 999;
-
-  background-color: var(--color-gray-light);
-
-  filter: drop-shadow(0px 12rpx 12rpx rgba(0, 0, 0, 0.15));
-}
-
-.search.hidden {
-  bottom: -1000rpx;
-}
-
 .user-badge-list {
   display: flex;
-  height: 380rpx;
   flex-wrap: wrap;
 }
 
@@ -704,43 +694,15 @@ swiper-item image {
   color: var(--color-badge-C);
 }
 
-/* search按钮 */
-.search-buttons {
-  display: flex;
-  justify-content: space-evenly;
-  margin-top: 20rpx;
-}
-
-.search-btn {
-  width: 300rpx;
-  height: 42rpx;
-  line-height: 42rpx;
-  font-size: 22rpx;
-  text-align: center;
-  background-color: white;
-  border-radius: 10rpx;
-  border: 1rpx solid var(--color-gray-normal);
-}
-.search-btn.active {
-  background-color: var(--color-primary);
-  color: var(--color-text-onPrimary)
-}
-.search-btn.active.hover {
-  background-color: var(--color-primary-dark);
-}
-.search-btn.disabled {
-  background-color: var(--color-gray-dark);
-}
-
 /* 徽章 */
-.badge-item-name {
-  font-size: 20rpx;
-}
-
 .badge-item-avatar {
-  width: 120rpx;
-  height: 120rpx;
+  width: 110rpx;
+  height: 110rpx;
   border-radius: 100%;
+}
+/* 五角星插画的下面两个角超出内切圆，不能按圆形裁 */
+.badge-item-avatar.add-art {
+  border-radius: 0;
 }
 
 /* .badge-level-A .badge-item-avatar {
@@ -767,17 +729,18 @@ swiper-item image {
   color: var(--color-badge-C);
 }
 
-.badge-item-count, .user-badge-item-count {
+.user-badge-item-count {
   font-size: 18rpx;
   background-color: var(--color-gray-light);
   opacity: 0.7;
   padding: 3rpx 6rpx;
 }
 
+/* 「添加」格不显示小标，只留透明占位，让下面的文字和其他格对齐 */
+.relation-name.hidden,
 .badge-item-count.hidden {
-  opacity: 0.0;
+  opacity: 0;
 }
-
 
 /* 猫猫评分 */
 
@@ -792,7 +755,8 @@ swiper-item image {
   border-bottom: 1rpx solid var(--color-gray-light);
 }
 
-.one-rating .title, one-rating-title {
+.one-rating .title,
+one-rating-title {
   font-size: 24rpx;
   text-align: right;
 }
@@ -829,188 +793,194 @@ swiper-item image {
   font-weight: bold;
 }
 
-/* 疫苗记录 */
-.latest-vaccine {
-  background-color: var(--color-vaccine-light);
-  border-radius: 15rpx;
-  padding: 15rpx;
-  width: 100%;
-  box-sizing: border-box;
+/* 医疗记录 */
+.medical-card-actions {
   display: flex;
   align-items: center;
+  gap: 12rpx;
+  margin-left: auto;
 }
 
-.latest-vaccine .icon-check {
-  margin-right: 10rpx;
+.medical-card .card-header {
+  justify-content: flex-start;
 }
 
-.vaccine-info {
+.medical-card-actions .badge-all {
+  float: none;
+  flex: none;
+  margin: 0;
+}
+
+.medical-summary-meta,
+.timeline-meta {
   display: flex;
-  justify-content: space-between;
-  width: 100%;
-}
-
-/* 疫苗记录弹出层样式 */
-.modal-content-wrapper {
-  width: 80vw;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  border-radius: 40rpx;
-  overflow: hidden;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.1);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 30rpx;
-  background-color: white;
-  font-size: 32rpx;
-  font-weight: bold;
+  gap: 12rpx;
 }
 
-.modal-close {
+.medical-type-tag.recent {
+  background-color: var(--color-vaccine);
+  color: var(--color-black-min);
+}
+
+.medical-summary-check {
+  flex: none;
+  color: var(--color-vaccine);
   font-size: 40rpx;
-  color: var(--color-gray);
-  padding: 0 10rpx;
 }
 
-.modal-body {
+.medical-summary-title,
+.timeline-title {
   flex: 1;
-  margin-top: 20rpx;
-  max-height: 70vh;
-  overflow-y: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-black-light);
+  font-weight: 600;
 }
 
-/* 疫苗时间线样式 */
-.vaccine-timeline {
-  padding: 0 30rpx 0 50rpx;
+.medical-summary-title {
+  font-size: 28rpx;
+}
+
+.medical-summary-date,
+.timeline-date {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-gray-max);
+  font-size: 22rpx;
+  white-space: nowrap;
+}
+
+.medical-empty {
+  color: var(--color-gray-max);
+  font-size: 26rpx;
+}
+
+.medical-timeline {
+  /* 时间轴节点以左侧 26rpx 为中心：最近一条的节点（半径 20rpx + 6rpx 光圈）左沿正好落在外层内边距上，不再探出 */
+  padding: 0 0 0 26rpx;
   position: relative;
 }
 
 .timeline-item {
   position: relative;
   display: flex;
-  margin-bottom: 30rpx;
-  padding-left: 20rpx;
+  margin-bottom: 20rpx;
+}
+.timeline-item:last-child {
+  margin-bottom: 0;
 }
 
-.timeline-icon {
+.timeline-node {
   position: absolute;
   left: 0;
-  top: 24rpx; /* 调整图标位置，与疫苗类型中心对齐 */
-  z-index: 2;
-  width: 40rpx;
-  height: 40rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  transform: translateX(-50%);
-}
-
-.timeline-dot {
+  top: 34rpx;
   width: 20rpx;
   height: 20rpx;
   border-radius: 50%;
-  top: 32rpx; /* 调整图标位置，与疫苗类型中心对齐 */
-  background-color: var(--color-gray);
+  background-color: var(--color-surface);
+  border: 4rpx solid var(--color-gray-dark);
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  z-index: 2;
 }
 
-.icon-check {
-  font-size: 40rpx;
+.timeline-node.recent {
+  top: 24rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--color-vaccine-light);
   color: var(--color-vaccine);
-}
-
-.icon-bulb {
-  color: var(--color-red-dark); /* 过期图标颜色 */
-  font-size: 40rpx;
+  font-size: 26rpx;
+  line-height: 40rpx;
+  text-align: center;
+  box-shadow: 0 0 0 6rpx rgba(255, 192, 67, 0.12);
 }
 
 .timeline-connector {
   position: absolute;
-  top: 65rpx;
-  bottom: -50rpx;
+  top: 54rpx;
+  bottom: -54rpx;
   left: 0;
-  width: 2rpx;
-  background-color: var(--color-gray);
+  width: 3rpx;
+  background-color: var(--color-gray-normal);
   transform: translateX(-50%);
+  z-index: 0;
+}
+
+.timeline-item:first-child .timeline-connector {
+  top: 64rpx;
 }
 
 .timeline-content {
+  position: relative;
+  z-index: 1;
   flex: 1;
-  margin-left: 30rpx;
-  background-color: white;
-  border-radius: 15rpx;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
-  padding: 20rpx;
+  min-width: 0;
+  margin-left: 28rpx;
+  padding: 22rpx 24rpx;
+  border: 1rpx solid var(--color-gray-normal);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
-/* 第一条卡片特殊背景色 */
-.timeline-content.first-card {
-  background-color: var(--color-vaccine-light);
-}
-
-/* 过期卡片样式 */
-.timeline-content.expired-card {
-  background-color: white;
-}
-
-/* 过期卡片内所有文本颜色 */
-.timeline-content.expired-card .timeline-title,
-.timeline-content.expired-card .timeline-date,
-.timeline-content.expired-card .timeline-info {
-  color: var(--color-gray-max);
-}
-
-.timeline-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16rpx;
-  flex-wrap: wrap;
-  gap: 8rpx;
+.timeline-item:first-child .timeline-content {
+  border-color: var(--color-vaccine);
+  background-color: var(--color-primary-bg);
 }
 
 .timeline-title {
-  font-size: 30rpx;
-  font-weight: 500;
-  color: #333;
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.timeline-date {
-  font-size: 24rpx;
-  white-space: nowrap;
-}
-
-.timeline-body {
   font-size: 26rpx;
-  color: var(--color-black-min);
-  line-height: 1.6;
+}
+
+.timeline-chevron {
+  flex: none;
+  margin-right: -8rpx;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+}
+
+/* 第二行：图标代替「医院/地点：」这类文字标签，照片数贴右 */
+.timeline-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6rpx 20rpx;
+  margin-top: 10rpx;
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+  line-height: 1.5;
 }
 
 .timeline-info {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
   word-break: break-all;
-  margin-bottom: 8rpx;
 }
 
-/* 领养提示：单行小字 */
-.adopt-banner {
-  background: linear-gradient(90deg, #fff7e6, #ffe7ba);
-  border-radius: 12rpx;
-  padding: 10rpx 24rpx;
-  margin: 16rpx 30rpx 0;
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: #d46b08;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.timeline-info .iconfont {
+  font-size: var(--font-size-caption);
 }
+
+.timeline-info.expired {
+  color: var(--color-red-dark);
+}
+
+.timeline-photos {
+  margin-left: auto;
+}
+
+/* 领养入口保留原来的浅橙渐变，内容居中。 */
+.form-button.adopt-banner {
+  margin-top: var(--space-lg);
+  background: var(--grad-warm-banner);
+  color: var(--color-primary-text);
+}
+
