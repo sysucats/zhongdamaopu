@@ -573,10 +573,7 @@ scroll-view {
   margin: auto;
 }
 
-/* 地图图标放大到 40rpx，居中的负边距跟着按 40 的一半重算 */
-.search-row.compact .top-action-icon-map {
-  margin: -20rpx 0 0 -20rpx;
-}
+/* 地图图标放大到 40rpx，居中交给上面那条 margin: auto，别再补负边距——四边定位下负边距会把图标拽到角上 */
 
 .filter-count {
   position: absolute;
