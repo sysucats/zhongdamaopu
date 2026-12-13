@@ -66,7 +66,7 @@ module.exports = {
     },
     auditMode: {
       type: "bool",
-      tip: "简便审核模式：受限功能仅管理员可用，游客与特邀均不可见；关闭后可逐项配置人群与功能",
+      tip: "简便审核模式：受限功能对所有人隐藏，管理员也不例外；关闭后可逐项配置人群与功能",
       default: true
     },
     ctrlUser: {

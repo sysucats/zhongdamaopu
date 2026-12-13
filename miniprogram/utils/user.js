@@ -157,10 +157,10 @@ async function _checkFuncEnable(funcName) {
   const user = await getUser();
   const role = roleOf(user);
 
-  // 简便审核模式（未配置时按开启处理）：审核期受限功能只对管理员开放，
-  // 游客与特邀用户一律拿不到。关掉后按下方的版本、人群与功能配置判定。
+  // 简便审核模式（未配置时按开启处理）：审核期受限功能对所有人隐藏，管理员也不例外，
+  // 要先用「关于页 → 页面设置」关掉才恢复。关掉后按下方的版本、人群与功能配置判定。
   if (isAuditMode(accessCtrl)) {
-    return role === UserTypes.manager;
+    return false;
   }
 
   if (!toList(accessCtrl.ctrlUser).includes(role)) {
