@@ -1,0 +1,51 @@
+<!--miniprogram/pages/joy/sciDetail/sciDetail.wxml-->
+<mp-navigation-bar loading="{{loading}}" title="猫咪科普"></mp-navigation-bar>
+
+<view class="sci-page">
+  <!-- 分类横幅：左右滑动切换，分类名压在图上 -->
+  <view class="hero">
+    <swiper
+      class="hero-pager"
+      circular="1"
+      current="{{cate_current}}"
+      bindchange="changeCate"
+    >
+      <swiper-item wx:for="{{images}}" wx:key="*this">
+        <image class="hero-img" src="{{item}}" mode="aspectFill"></image>
+      </swiper-item>
+    </swiper>
+    <view class="hero-dots">
+      <view
+        wx:for="{{images}}"
+        wx:key="*this"
+        class="hero-dot {{index === cate_current ? 'hero-dot--on' : ''}}"
+      ></view>
+    </view>
+  </view>
+
+  <view class="list-head">
+    <text class="list-title">问与答</text>
+    <text class="list-count">{{count}} 条</text>
+  </view>
+
+  <view wx:if="{{list.length}}" class="qna-list">
+    <view
+      wx:for="{{list}}"
+      wx:key="key"
+      class="qna {{item.open ? 'qna--open' : ''}}"
+      bindtap="toggleQna"
+      data-index="{{index}}"
+      style="animation-delay: {{index * 45}}ms"
+      aria-role="button"
+      aria-label="{{item.question}}"
+    >
+      <view class="qna-head">
+        <text class="qna-question">{{item.question}}</text>
+        <view class="qna-chevron iconfont icon-chevron-right"></view>
+      </view>
+      <view wx:if="{{item.open}}" class="qna-answer">{{item.answer}}</view>
+    </view>
+  </view>
+
+  <view wx:else class="empty">这一类还没有内容</view>
+</view>

@@ -62,9 +62,13 @@ const {
 //       op=sendcode（带图答案发邮箱验证码），register 改成带 email + code
 // v1.34 friendLinkOp 新增 op=version：关于页读线上最新版本（公开，不写库）
 // v1.35 medicalOp 删除照片只清理本猫目录下的文件
-// v1.36 gameOp：小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），按 mode 独立统计，
+// v1.36 gameOp：猫乐园小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），按 mode 独立统计，
 //       同分 tie-breaker 为单次榜步数少者优先、总分榜场次少者优先
-const FUNCTION_VERSION = 'v1.36'
+// v1.39 gameOp 改存原始对局：表 game_record 一局一条，不再覆盖式存最高分；
+//       两个榜都在读取时聚合（单局最高 / 累计总分），为后续总排行榜留出空间
+// v1.40 gameOp 各模式单局满分统一 1000，总分榜改为「各模式最好一局之和」，
+//       读取时现算不落库
+const FUNCTION_VERSION = 'v1.40'
 
 const actionMap = {
     curdOp: curdOpHandler,

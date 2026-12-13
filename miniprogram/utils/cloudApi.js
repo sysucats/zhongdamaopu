@@ -1,5 +1,6 @@
 // 存放所有需要调用云函数的接口
 import config from "../config";
+import { signCosUrl } from "./common";
 
 function getDate(date) {
   date = date ? new Date(date) : new Date();
@@ -333,14 +334,25 @@ async function getTempCOS(options) {
 }
 
 // 小游戏成绩榜：提交成绩 / 读取榜单（写成绩需登录）
+// 榜单里的头像是私有 COS 对象的签名地址，写库时那份签名两小时就过期，
+// 所以每次出榜都重新签一次，否则榜单上只剩占位图。
+async function signRankList(list) {
+  return Promise.all((list || []).map(async (item) => (
+    item && item.avatarUrl ? { ...item, avatarUrl: await signCosUrl(item.avatarUrl) } : item
+  )));
+}
+
 async function gameOp(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
-  return (await app.cloud.function.invoke('unionOp', {
+  const result = (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "gameOp",
   })).result;
+  if (!result || result.ok === false || !result.best) return result;
+  const [best, total] = await Promise.all([signRankList(result.best), signRankList(result.total)]);
+  return { ...result, best, total };
 }
 
 // 识别猫脸

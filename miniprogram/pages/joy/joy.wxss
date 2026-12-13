@@ -1,0 +1,280 @@
+page {
+  background: var(--color-gray-light);
+  /* 入口卡材质：黄 = 公告，蓝 = 科普；两套色只在本页用 */
+  --park-yellow-1: #ffe271;
+  --park-yellow-2: #ffcb05;
+  --park-yellow-ink: #5a3400;
+  --park-yellow-ink-soft: rgba(90, 52, 0, 0.72);
+  --park-blue-1: #4d8bff;
+  --park-blue-2: #1c62e8;
+  --park-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.park-page {
+  box-sizing: border-box;
+  padding: 32rpx var(--space-lg) 0;
+}
+
+/* 顶部两个入口：公告 / 科普 */
+.entry-row {
+  display: flex;
+  gap: var(--space-md);
+}
+
+.entry-card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 148rpx;
+  box-sizing: border-box;
+  padding: 0 20rpx;
+  border-radius: 32rpx;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  animation: card-rise 460ms var(--park-ease) backwards;
+  transition: transform 200ms var(--park-ease), box-shadow 200ms var(--park-ease);
+  will-change: transform;
+}
+
+.entry-card-news {
+  background: linear-gradient(140deg, var(--park-yellow-1) 0%, var(--park-yellow-2) 100%);
+  color: var(--park-yellow-ink);
+  box-shadow: 0 12rpx 28rpx rgba(255, 190, 0, 0.28), inset 0 1rpx 0 rgba(255, 255, 255, 0.55);
+}
+
+.entry-card-sci {
+  background: linear-gradient(140deg, var(--park-blue-1) 0%, var(--park-blue-2) 100%);
+  color: var(--color-text-inverse);
+  box-shadow: 0 12rpx 28rpx rgba(28, 98, 232, 0.26), inset 0 1rpx 0 rgba(255, 255, 255, 0.35);
+  animation-delay: 80ms;
+}
+
+/* 斜向高光：光从左上打下来的那层，卡片才有材质而不是纯色块 */
+.entry-sheen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 64%);
+  pointer-events: none;
+  transition: opacity 200ms var(--park-ease);
+}
+
+.entry-icon-wrap {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 260ms var(--park-ease);
+  animation: icon-pop 460ms var(--park-ease) 160ms backwards;
+}
+
+.entry-card-sci .entry-icon-wrap {
+  animation-delay: 240ms;
+}
+
+.entry-icon {
+  font-size: 50rpx;
+  line-height: 1;
+  transition: transform 260ms var(--park-ease);
+}
+
+.entry-card-sci .entry-icon {
+  opacity: 0.92;
+}
+
+.entry-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.entry-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.5rpx;
+}
+
+.entry-sub {
+  font-size: 21rpx;
+  line-height: 1.2;
+  letter-spacing: 0.3rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entry-card-news .entry-sub {
+  color: var(--park-yellow-ink-soft);
+}
+
+.entry-card-sci .entry-sub {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* 按下即在原地收一下，高光和图标跟着收紧，卡片像被压进去 */
+.entry-card--press {
+  transform: scale(0.962);
+}
+
+.entry-card-news.entry-card--press {
+  box-shadow: 0 4rpx 12rpx rgba(255, 190, 0, 0.24), inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
+}
+
+.entry-card-sci.entry-card--press {
+  box-shadow: 0 4rpx 12rpx rgba(28, 98, 232, 0.22), inset 0 1rpx 0 rgba(255, 255, 255, 0.3);
+}
+
+.entry-card--press .entry-sheen {
+  opacity: 0.55;
+}
+
+.entry-card--press .entry-icon-wrap {
+  transform: scale(0.92);
+}
+
+.entry-card--press .icon-bell {
+  transform: rotate(-12deg);
+}
+
+.entry-card--press .icon-bulb {
+  transform: scale(1.14);
+}
+
+/* 小游戏 */
+.section-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 44rpx 8rpx 20rpx;
+}
+
+.section-title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  color: var(--color-text-main);
+}
+
+.section-note {
+  font-size: 21rpx;
+  color: var(--color-text-muted);
+}
+
+.game-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.game-tile {
+  flex: 1 1 calc(50% - 12rpx);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 28rpx 24rpx 24rpx;
+  border-radius: 28rpx;
+  background: var(--color-surface);
+  box-shadow: 0 2rpx 12rpx var(--color-ltblack-transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: card-rise 460ms var(--park-ease) backwards;
+  transition: transform 200ms var(--park-ease), box-shadow 200ms var(--park-ease);
+  will-change: transform;
+}
+
+.game-tile--press {
+  transform: scale(0.968);
+  box-shadow: 0 1rpx 6rpx var(--color-ltblack-transparent);
+}
+
+.game-icon {
+  width: 104rpx;
+  height: 104rpx;
+  display: block;
+}
+
+.game-title {
+  margin-top: 16rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text-main);
+}
+
+.game-desc {
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  line-height: 1.3;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.game-best {
+  margin-top: 16rpx;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-subtle);
+  font-size: 20rpx;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+
+@keyframes icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16rpx) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-card,
+  .game-tile,
+  .entry-icon-wrap {
+    animation: none;
+    transition: opacity 140ms ease;
+  }
+
+  .entry-card--press,
+  .game-tile--press,
+  .entry-card--press .entry-icon-wrap,
+  .entry-card--press .icon-bell,
+  .entry-card--press .icon-bulb {
+    transform: none;
+  }
+}

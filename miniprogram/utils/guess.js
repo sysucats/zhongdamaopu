@@ -3,14 +3,19 @@
 import { shuffle } from "./utils";
 import { signCosUrl } from "./common";
 
-const CAT_LIMIT = 200;
-const PHOTO_CHUNK = 40;
-const PHOTO_LIMIT = 1000;
+// 题库要把全部猫拉回来：单次 find 有上限，所以分页取。
+// 早先写死 200 只，全库 1028 只时只有前 200 只进题库，
+// 深圳校区这类排在后面的整块进不来（200 只只剩 6 只）。
+const CAT_PAGE = 1000;
+const CAT_MAX = 5000;
+const PHOTO_PAGE = 1000;
+const PHOTO_MAX = 5000;
 
 // 拼图专用：本地排除名单，避免同一台设备反复抽到构图不好的照片
 const PUZZLE_BAD_KEY = 'catPuzzleExcludedPhotos';
 
 let poolCache = null;
+let poolLoading = null;
 let puzzlePoolCache = null;
 const signedCache = new Map();
 
@@ -31,40 +36,63 @@ async function loadNamedCats() {
 
   // 去喵星的猫也留在题库里：它们偶尔出现时，会在揭晓答案后附一段纪念的话。
   // 拼图池会在 loadPuzzlePool 里单独过滤掉它们。
-  const { result: cats } = await app.cloud.db.collection('cat').find(
-    { deleted: { $ne: 1 } },
-    { projection: { _id: 1, name: 1, nickname: 1, to_star: 1, missing: 1 }, limit: CAT_LIMIT }
-  );
+  const cats = [];
+  for (let skip = 0; skip < CAT_MAX; skip += CAT_PAGE) {
+    const { result } = await app.cloud.db.collection('cat').find(
+      { deleted: { $ne: 1 } },
+      {
+        projection: { _id: 1, name: 1, nickname: 1, to_star: 1, missing: 1, campus: 1 },
+        limit: CAT_PAGE,
+        skip,
+      }
+    );
+    const page = result || [];
+    cats.push(...page);
+    if (page.length < CAT_PAGE) break;
+  }
 
   // 同名猫只留一只，否则选项里会出现两个一样的名字
   const byName = new Map();
-  (cats || []).forEach(cat => {
+  cats.forEach(cat => {
     const name = catName(cat);
     if (name && !byName.has(name)) byName.set(name, cat);
   });
   return Array.from(byName.values());
 }
 
-// 分批查已审核照片。bestOnly=true 时只取精选封面照（拼图用），
-// 否则按 best 优先、时间次之，给猜题兜底。
-async function loadPhotos(named, bestOnly) {
+// 每只猫取一张能用的照片。用一次聚合在服务端按 cat_id 归并（精选优先、时间次之），
+// 比按 40 只猫一批 $in 查询省掉十几二十次网络往返。
+async function loadPhotos(bestOnly) {
   const app = getApp();
   const photoMap = new Map();
+  const match = bestOnly ? { verified: true, best: true } : { verified: true };
+  const head = [
+    { $match: match },
+    // 选出「最好的一张」：精选优先，其次最新。photo 的 _id 是定长十六进制串，
+    // 字符序就是写入序，所以按 _id 倒序等于按时间倒序，且能落进索引。
+    { $sort: { best: -1, _id: -1 } },
+    {
+      $group: {
+        _id: '$cat_id',
+        compressed: { $first: '$photo_compressed' },
+        photoId: { $first: '$photo_id' },
+      },
+    },
+  ];
 
-  for (let i = 0; i < named.length; i += PHOTO_CHUNK) {
-    const ids = named.slice(i, i + PHOTO_CHUNK).map(cat => cat._id);
-    const query = { cat_id: { $in: ids }, verified: true };
-    if (bestOnly) query.best = true;
-    const { result: photos } = await app.cloud.db.collection('photo').find(query, {
-      projection: { cat_id: 1, photo_compressed: 1, photo_id: 1, best: 1, mdate: 1 },
-      sort: bestOnly ? { mdate: -1 } : { best: -1, mdate: -1 },
-      limit: PHOTO_LIMIT,
+  for (let skip = 0; skip < PHOTO_MAX; skip += PHOTO_PAGE) {
+    const { result } = await app.cloud.db.collection('photo').aggregate(
+      head.concat([{ $skip: skip }, { $limit: PHOTO_PAGE }])
+    );
+    const rows = result || [];
+    rows.forEach(row => {
+      // 删掉的照片在这里是字符串 deleted，不能当路径用
+      const compressed = row.compressed === 'deleted' ? '' : (row.compressed || '');
+      const photoId = row.photoId === 'deleted' ? '' : (row.photoId || '');
+      const path = compressed || photoId;
+      if (path) photoMap.set(row._id, path);
     });
-    (photos || []).forEach(photo => {
-      if (photoMap.has(photo.cat_id)) return;
-      const path = photo.photo_compressed || photo.photo_id;
-      if (path) photoMap.set(photo.cat_id, path);
-    });
+    if (rows.length < PHOTO_PAGE) break;
   }
   return photoMap;
 }
@@ -72,13 +100,14 @@ async function loadPhotos(named, bestOnly) {
 async function loadPool() {
   const named = await loadNamedCats();
   if (!named.length) return [];
-  const photoMap = await loadPhotos(named, false);
+  const photoMap = await loadPhotos(false);
   return named.reduce((pool, cat) => {
     const path = photoMap.get(cat._id);
     if (path) pool.push({
       catId: cat._id,
       name: catName(cat),
       photoPath: path,
+      campus: cat.campus || '',
       toStar: !!cat.to_star,
       missing: !!cat.missing,
     });
@@ -99,7 +128,7 @@ function getExcludedPuzzlePhotos() {
 async function loadPuzzlePool() {
   const named = await loadNamedCats();
   if (!named.length) return [];
-  const photoMap = await loadPhotos(named, true);
+  const photoMap = await loadPhotos(true);
   const excluded = getExcludedPuzzlePhotos();
   return named.reduce((pool, cat) => {
     const path = photoMap.get(cat._id);
@@ -111,10 +140,14 @@ async function loadPuzzlePool() {
   }, []);
 }
 
+// 开始页会预热题库，用户可能同时点开始：并发的请求共用同一次加载
 async function getPool(force) {
   if (!force && poolCache && poolCache.length >= 4) return poolCache;
-  poolCache = await loadPool();
-  return poolCache;
+  if (!force && poolLoading) return poolLoading;
+  poolLoading = loadPool()
+    .then(list => { poolCache = list; poolLoading = null; return list; })
+    .catch(err => { poolLoading = null; throw err; });
+  return poolLoading;
 }
 
 async function getPuzzlePool(force) {
@@ -160,29 +193,12 @@ function makeQuestion(pool, recentNames) {
   return { answer, options, photoPath: answer.photoPath };
 }
 
-// 揭晓答案后，对已去喵星 / 失踪的猫说一句温柔的话。每次随机换一句。
-const STAR_NOTES = [
-  '它先一步去了喵星。谢谢你还能认出它——被好好记得的猫，从来不曾真正离开。',
-  '它离开校园了。愿那边的阳光很暖，小鱼干管够，还有晒不完的纸箱。',
-  '它去喵星了。你认出它的这一刻，它就像又回来了一小会儿。',
-];
-const MISSING_NOTES = [
-  '它已经很久没出现了。如果你在校园的角落遇见它，请告诉猫友社区一声——也许它正等着有人接它回家。',
-  '它大概是去远方探险了吧。愿你下次路过操场时，还能看见那双熟悉的眼睛。',
-  '我们还在等它回家。如果看到它，麻烦在猫友社区留个消息，让这份惦记有个着落。',
-];
-
+// 揭晓答案后，在照片上浮一句短标签，不去挤答题区。
 function memoryNote(item) {
   if (!item) return null;
-  const star = !!item.toStar;
-  const lines = star ? STAR_NOTES : (item.missing ? MISSING_NOTES : null);
-  if (!lines) return null;
-  return {
-    kind: star ? 'star' : 'missing',
-    title: star ? '它已去往喵星 · 我们记得它' : '它还没回家 · 如果你见过它',
-    text: lines[Math.floor(Math.random() * lines.length)],
-    footer: star ? '愿它在喵星安好' : '期待它平安归来',
-  };
+  if (item.toStar) return { kind: 'star', label: '已经去喵星了，记住它' };
+  if (item.missing) return { kind: 'missing', label: '它还没回家，如果你见过它' };
+  return null;
 }
 
 // 签名是本地 SDK 计算，没有网络往返；按原始路径缓存，重开一局时按 force 重签

@@ -86,7 +86,7 @@ function sendVerifyNotice(notice_list) {
 
     const data = {
       [cfg.title]: {
-        value: '你上传的猫片审核完成！'
+        value: '你上传的照片审核完成！'
       },
       [cfg.content]: {
         value: content

@@ -131,9 +131,10 @@
 }
 
 .loading-animation {
-  width: 165.9rpx;
+  display: block;
+  width: 191rpx;
   height: 90.3rpx;
-  margin: 10rpx 0;
+  margin: 10rpx auto;
 }
 
 .bottom-hint {

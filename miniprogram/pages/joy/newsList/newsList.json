@@ -2,6 +2,6 @@
   "usingComponents": {
     "cat-chip": "/components/catChip/catChip"
   },
-  "navigationBarTitleText": "猫抓板",
+  "navigationBarTitleText": "公告",
   "enablePullDownRefresh": true
 }

@@ -380,9 +380,10 @@ image {
 
 /* 底部加载 */
 .loading image {
-  width: 165.9rpx;
+  display: block;
+  width: 191rpx;
   height: 90.3rpx;
-  margin: 10rpx 292rpx 200rpx 292rpx;
+  margin: 10rpx auto 200rpx;
 }
 .loadnomore image {
   width: 750rpx;

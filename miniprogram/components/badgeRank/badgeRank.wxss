@@ -168,7 +168,7 @@
 }
 
 .loading image {
-  width: 165.9rpx;
+  width: 191rpx;
   height: 90.3rpx;
   display: block;
   margin: 10rpx auto;

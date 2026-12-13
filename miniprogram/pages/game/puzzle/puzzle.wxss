@@ -1,4 +1,6 @@
 /* pages/game/puzzle/puzzle.wxss */
+@import "../rankBlock.wxss";
+@import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);
 }
@@ -7,74 +9,6 @@ page {
   min-height: 100vh;
   box-sizing: border-box;
   padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-}
-
-.state-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 70vh;
-}
-
-.state-loading {
-  width: 72rpx;
-  height: 72rpx;
-}
-
-.state-title {
-  font-size: 34rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-  margin-top: 24rpx;
-}
-
-.state-text {
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-  margin: 16rpx 0 40rpx;
-  text-align: center;
-}
-
-.head {
-  text-align: center;
-  margin-bottom: 24rpx;
-}
-
-.head-title {
-  font-size: 40rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.head-sub {
-  margin-top: 8rpx;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-.difficulty {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-sm);
-  margin-bottom: 24rpx;
-}
-
-.difficulty-item {
-  min-width: 120rpx;
-  padding: 12rpx 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  border: 2rpx solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-chip);
-  text-align: center;
-}
-
-.difficulty-item.active {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-primary-text);
 }
 
 .stats {
@@ -102,7 +36,7 @@ page {
   font-size: var(--font-size-page);
   font-weight: 500;
   line-height: 1.2;
-  color: var(--color-primary-ink);
+  color: var(--color-primary-text);
 }
 
 .stat-label {
@@ -121,6 +55,11 @@ page {
   box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
 }
 
+/* 拼好时棋盘外面套一圈框，中间留白，什么颜色的照片都看得见 */
+.board--done {
+  box-shadow: 0 0 0 4rpx var(--color-surface), 0 0 0 10rpx var(--color-primary);
+}
+
 .tile {
   box-sizing: border-box;
   border: 1rpx solid var(--color-border);
@@ -133,7 +72,7 @@ page {
 }
 
 .tile.hovered:not(.selected) {
-  box-shadow: inset 0 0 0 6rpx var(--color-yellow-deep);
+  box-shadow: inset 0 0 0 6rpx var(--color-primary-dark);
 }
 
 /* 拖拽时跟随手指的碎片，事件仍由棋盘接收 */
@@ -150,18 +89,40 @@ page {
   box-shadow: 0 8rpx 24rpx var(--color-ltblack-transparent);
 }
 
-/* 再看一眼：全屏大图，点一下收起 */
-
-.big-preview-img {
-  width: 100%;
-  max-height: 72vh;
-  border-radius: var(--radius-lg);
+/* 原图：一行缩略；点开后在同一处铺开整张照片，不盖住棋盘、也不会自己消失 */
+/* 看原图：点按钮后在按钮上方原地铺开，代价是本局用时 +10 秒 */
+.peek-full {
+  position: relative;
+  height: 440rpx;
+  margin: 4rpx 0 20rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  background-color: var(--color-gray-normal);
+  animation: peek-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.big-preview-tip {
-  margin-top: 24rpx;
-  font-size: var(--font-size-chip);
-  color: rgba(255, 255, 255, 0.9);
+.peek-penalty {
+  position: absolute;
+  right: 16rpx;
+  top: 16rpx;
+  padding: 6rpx 18rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  color: var(--color-primary);
+  font-size: var(--font-size-tag);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.peek-full-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes peek-in {
+  from { opacity: 0; transform: translateY(-10rpx) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .hint {
@@ -171,48 +132,16 @@ page {
   text-align: center;
 }
 
-.actions {
-  display: flex;
-  gap: var(--space-sm);
+/* 拼好时棋盘外面还有一圈外框，按钮要退开一点，别贴上去 */
+.actions--done {
+  margin-top: 44rpx;
 }
 
-.unsuitable {
-  margin-top: 20rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-  text-align: center;
-  text-decoration: underline;
-}
-
-.ghost-btn {
-  flex: 1;
-  height: 80rpx;
-  line-height: 80rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  border: 2rpx solid var(--color-border);
-  color: var(--color-text-main);
-  font-size: var(--font-size-body);
-}
-
-.ghost-btn::after {
-  border: none;
-}
-
-.primary-btn {
-  width: 100%;
-  height: 88rpx;
-  line-height: 88rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-primary-text);
-  font-size: var(--font-size-section);
-  font-weight: 500;
-  border: none;
-}
-
-.primary-btn::after {
-  border: none;
+/* 「看原图（+10s）」比其他两个按钮字多，压一点字号、让出内边距 */
+.peek-btn {
+  flex: 1.3;
+  padding: 0;
+  font-size: 24rpx;
 }
 
 .photo-probe {
@@ -223,289 +152,4 @@ page {
   height: 2rpx;
   opacity: 0.01;
   pointer-events: none;
-}
-
-
-.result-card {
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 56rpx 32rpx 32rpx;
-  border-radius: 28rpx;
-  background-color: var(--color-surface);
-  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
-  text-align: center;
-}
-
-.new-best {
-  position: absolute;
-  top: 24rpx;
-  right: 24rpx;
-  padding: 6rpx 16rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-yellow-light);
-  color: var(--color-yellow-deep);
-  font-size: var(--font-size-tag);
-}
-
-.result-title {
-  font-size: var(--font-size-page);
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.result-photo {
-  width: 240rpx;
-  height: 240rpx;
-  margin: 28rpx auto 16rpx;
-  border-radius: 20rpx;
-  display: block;
-}
-
-.result-cat {
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-}
-
-.result-cat-link {
-  margin-top: 10rpx;
-  font-size: var(--font-size-chip);
-  color: var(--color-primary-ink);
-  text-decoration: underline;
-}
-
-.result-stats {
-  display: flex;
-  margin: 32rpx 0;
-}
-
-.result-stat {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.result-stat-num {
-  font-size: 34rpx;
-  font-weight: 500;
-  color: var(--color-primary-ink);
-}
-
-.result-stat-label {
-  margin-top: 6rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-}
-
-.result-btn {
-  margin-bottom: 12rpx;
-}
-
-.link-btn {
-  padding: 16rpx;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-  text-decoration: underline;
-}
-
-/* 成绩榜入口与得分说明 */
-.rank-entry {
-  display: block;
-  margin: -4rpx 0 20rpx;
-  text-align: center;
-  font-size: var(--font-size-caption);
-  color: var(--color-primary-ink);
-  text-decoration: underline;
-}
-
-.score-note {
-  margin: -12rpx 0 24rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-/* 成绩榜弹层 */
-
-
-
-.rank-title {
-  font-size: 32rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.rank-close {
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-.rank-tabs,
-.rank-subtabs {
-  display: flex;
-  gap: 12rpx;
-  margin-top: 24rpx;
-}
-
-.rank-subtabs {
-  margin-top: 12rpx;
-}
-
-.rank-tab,
-.rank-subtab {
-  flex: 1;
-  padding: 12rpx 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-page);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-  text-align: center;
-}
-
-.rank-tab.active,
-.rank-subtab.active {
-  background-color: var(--color-primary);
-  color: var(--color-primary-text);
-}
-
-.rank-loading {
-  padding: 64rpx 0;
-  text-align: center;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-}
-
-.rank-list {
-  max-height: 52vh;
-  margin-top: 24rpx;
-}
-
-.rank-row {
-  display: flex;
-  align-items: center;
-  padding: 16rpx 8rpx;
-  border-bottom: 2rpx solid var(--color-border);
-}
-
-.rank-row.me {
-  background-color: var(--color-yellow-light);
-  border-radius: var(--radius-md);
-}
-
-.rank-no {
-  width: 56rpx;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-}
-
-.rank-no.top {
-  color: var(--color-yellow-deep);
-  font-weight: 500;
-}
-
-.rank-avatar {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  margin-right: 16rpx;
-  flex-shrink: 0;
-}
-
-.rank-avatar-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--color-gray-normal);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-}
-
-.rank-name {
-  flex: 1;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-main);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.rank-score {
-  font-size: var(--font-size-chip);
-  color: var(--color-primary-ink);
-  font-weight: 500;
-}
-
-.rank-mine {
-  margin-top: 16rpx;
-  text-align: center;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-/* 开始页：先选难度 */
-.ready-page {
-  padding-top: 80rpx;
-}
-
-.ready-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  margin: 40rpx 0 28rpx;
-}
-
-.ready-card {
-  padding: 28rpx 32rpx;
-  border-radius: var(--radius-xl);
-  background-color: var(--color-surface);
-  border: 2rpx solid var(--color-border);
-}
-
-.ready-card.active {
-  border-color: var(--color-primary);
-  background-color: var(--color-yellow-light);
-}
-
-.ready-card-title {
-  font-size: 34rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.ready-card-desc {
-  margin-top: 8rpx;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-.ready-best {
-  margin-bottom: 32rpx;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-  text-align: center;
-}
-
-.ready-start {
-  margin-bottom: 20rpx;
-}
-
-.ready-page .rank-entry {
-  margin-top: 8rpx;
-}
-
-/* 榜单同分参考：步数 / 场次 */
-.rank-meta {
-  min-width: 84rpx;
-  margin-right: 12rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-  text-align: right;
-}
-
-/* 榜单弹层借 popup 的 header slot，这里只管标题栏排布 */
-.rank-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-md) 0 var(--space-sm);
 }

@@ -1,4 +1,6 @@
 /* pages/game/guess/guess.wxss */
+@import "../rankBlock.wxss";
+@import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);
 }
@@ -7,33 +9,6 @@ page {
   min-height: 100vh;
   box-sizing: border-box;
   padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-}
-
-.state-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 70vh;
-}
-
-.state-loading {
-  width: 72rpx;
-  height: 72rpx;
-}
-
-.state-title {
-  font-size: 34rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-  margin-top: 24rpx;
-}
-
-.state-text {
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-  margin: 16rpx 0 40rpx;
-  text-align: center;
 }
 
 .topbar {
@@ -58,7 +33,7 @@ page {
   font-size: 44rpx;
   font-weight: 500;
   line-height: 1.1;
-  color: var(--color-primary-ink);
+  color: var(--color-primary-text);
 }
 
 .stat-label {
@@ -127,29 +102,126 @@ page {
   font-size: var(--font-size-caption);
 }
 
-.photo-tip {
+/* 照片底边压一层暗角，白字才立得住 */
+.photo-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 172rpx;
+  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.26) 56%, rgba(0, 0, 0, 0));
+  pointer-events: none;
+}
+
+/* 提示与倒计时同在一行，贴着照片底部 */
+.photo-foot {
   position: absolute;
   left: 24rpx;
-  bottom: 24rpx;
-  padding: 10rpx 22rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--glass-dark-bg);
-  color: var(--color-text-inverse);
-  font-size: var(--font-size-caption);
-}
-
-.streak-row {
+  right: 24rpx;
+  bottom: 22rpx;
   display: flex;
-  justify-content: center;
-  margin: 20rpx 0 4rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
 }
 
-.streak-badge {
-  padding: 6rpx 20rpx;
+.photo-tip {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: var(--color-text-inverse);
+  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.photo-timer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  padding: 7rpx 18rpx 8rpx;
   border-radius: var(--radius-pill);
-  background-color: var(--color-yellow-light);
-  color: var(--color-yellow-deep);
-  font-size: var(--font-size-tag);
+  background-color: var(--glass-dark-bg-active);
+  color: var(--color-text-inverse);
+  transition: color 200ms ease;
+}
+
+.photo-timer-num {
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-timer-unit {
+  margin-left: 2rpx;
+  font-size: 20rpx;
+  line-height: 1;
+  color: var(--color-text-inverse-secondary);
+}
+
+.photo-timer-state {
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.4rpx;
+  color: var(--color-text-inverse-secondary);
+}
+
+.photo-timer.is-low .photo-timer-num {
+  color: var(--color-red);
+}
+
+.photo-time-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8rpx;
+  background-color: rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.photo-time-fill {
+  height: 100%;
+  border-radius: 0 8rpx 8rpx 0;
+  background-color: var(--color-primary);
+  transition: width 0.1s linear;
+}
+
+/* 连对题数浮在照片右上 */
+.streak-chip {
+  position: absolute;
+  right: 24rpx;
+  top: 24rpx;
+  display: flex;
+  align-items: baseline;
+  padding: 8rpx 20rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  font-size: var(--font-size-caption);
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: streak-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.streak-chip-label {
+  color: var(--color-text-inverse-secondary);
+  font-weight: 500;
+}
+
+.streak-chip-num {
+  margin-left: 8rpx;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes streak-pop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .options {
@@ -245,69 +317,115 @@ page {
 
 .feedback.good {
   background-color: var(--color-green-light);
-  color: var(--color-green-deep);
+  color: var(--color-green-dark);
 }
 
 .feedback.bad {
   background-color: var(--color-red-light);
-  color: var(--color-red-deep);
+  color: var(--color-red-dark);
 }
 
 .gain {
   font-weight: 500;
 }
 
-/* 去喵星 / 失踪猫咪的纪念小卡片：轻轻浮出来，不打断游戏节奏 */
-.memory-note {
-  position: relative;
-  margin-top: 20rpx;
-  padding: 22rpx 26rpx 20rpx;
-  border-radius: 18rpx;
-  border-left: 6rpx solid var(--color-primary);
-  background-color: var(--color-surface);
-  box-shadow: 0 2rpx 12rpx var(--color-ltblack-transparent);
-  animation: memory-fade-in 0.45s ease both;
+/* 去喵星 / 走失猫咪：照片上方的浮动标签，只留一句话 */
+.photo-badge {
+  position: absolute;
+  left: 24rpx;
+  top: 24rpx;
+  padding: 10rpx 22rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: badge-fade-in 0.35s ease both;
 }
 
-.memory-note.star {
-  border-left-color: var(--color-yellow-deep);
-  background-color: var(--color-yellow-light);
+.photo-badge.star {
+  border: 2rpx solid rgba(223, 182, 0, 0.92);
 }
 
-.memory-title {
-  font-size: var(--font-size-chip);
-  font-weight: 600;
-  color: var(--color-primary-ink);
-}
-
-.memory-note.star .memory-title {
-  color: var(--color-yellow-deep);
-}
-
-.memory-text {
-  margin-top: 10rpx;
-  font-size: var(--font-size-chip);
-  line-height: 1.7;
-  color: var(--color-text-main);
-}
-
-.memory-footer {
-  margin-top: 12rpx;
-  font-size: var(--font-size-tag);
-  text-align: right;
-  color: var(--color-text-muted);
-}
-
-@keyframes memory-fade-in {
-  from { opacity: 0; transform: translateY(10rpx); }
+@keyframes badge-fade-in {
+  from { opacity: 0; transform: translateY(-8rpx); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.actions {
+/* 开始页：先挑校区，再挑玩法 */
+.pick-label {
+  margin: 0 4rpx 14rpx;
+  font-size: var(--font-size-tag);
+  letter-spacing: 0.4rpx;
+  color: var(--color-text-muted);
+}
+
+.campus-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.campus-chip {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
+  padding: 13rpx 26rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.campus-chip.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+/* 猫只数不够的校区先摆着但不可选，点一下会说明差多少 */
+.campus-chip.is-off {
+  border-style: dashed;
+  color: var(--color-text-muted);
+  opacity: 0.62;
+}
+
+/* 倍率写在选项下方一行，把主语补全成「得分」，选中全部校区时点亮 */
+.campus-note {
+  margin: 0 4rpx 32rpx;
+  font-size: var(--font-size-tag);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  transition: color 200ms ease;
+}
+
+.campus-note.on {
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+/* 校区挑完紧接着是玩法，卡片不再自带顶部间距 */
+.ready-page .ready-cards {
+  margin-top: 0;
+}
+
+/* 报错页除了重试，也给一条回开始页换校区的路 */
+.state-back {
+  margin-top: 28rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}
+
+/* 档案链接跟主按钮同一排，纵向对齐文字 */
+.actions {
+  align-items: center;
   margin-top: 28rpx;
 }
 
@@ -316,22 +434,6 @@ page {
   font-size: var(--font-size-chip);
   color: var(--color-text-secondary);
   text-decoration: underline;
-}
-
-.primary-btn {
-  flex: 1;
-  height: 88rpx;
-  line-height: 88rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-primary-text);
-  font-size: var(--font-size-section);
-  font-weight: 500;
-  border: none;
-}
-
-.primary-btn::after {
-  border: none;
 }
 
 .result-card {
@@ -355,13 +457,7 @@ page {
   font-size: 120rpx;
   font-weight: 500;
   line-height: 1.2;
-  color: var(--color-primary-ink);
-}
-
-.result-sub {
-  font-size: var(--font-size-caption);
-  color: var(--color-text-muted);
-  margin-top: -12rpx;
+  color: var(--color-primary-text);
 }
 
 .new-best {
@@ -370,8 +466,8 @@ page {
   right: 32rpx;
   padding: 8rpx 18rpx;
   border-radius: var(--radius-pill);
-  background-color: var(--color-yellow-light);
-  color: var(--color-yellow-deep);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-dark);
   font-size: var(--font-size-tag);
 }
 
@@ -403,293 +499,4 @@ page {
 .result-btn {
   width: 100%;
   margin-top: 48rpx;
-}
-
-.result-tip {
-  margin-top: 32rpx;
-  text-align: center;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-}
-
-/* 模式切换 */
-.mode-tabs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: 20rpx;
-}
-
-.mode-tab {
-  padding: 10rpx 28rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  border: 2rpx solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-}
-
-.mode-tab.active {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-primary-text);
-}
-
-.rank-entry {
-  margin-left: auto;
-  padding: 10rpx 20rpx;
-  font-size: var(--font-size-caption);
-  color: var(--color-primary-ink);
-  text-decoration: underline;
-}
-
-/* 倒计时 */
-.timer {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin: 0 8rpx 12rpx;
-}
-
-.timer-track {
-  flex: 1;
-  height: 10rpx;
-  border-radius: 10rpx;
-  background-color: var(--color-gray-normal);
-  overflow: hidden;
-}
-
-.timer-fill {
-  height: 100%;
-  border-radius: 10rpx;
-  background-color: var(--color-primary);
-  transition: width 0.1s linear;
-}
-
-.timer-text {
-  min-width: 60rpx;
-  text-align: right;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-.timer-done .timer-text {
-  color: var(--color-text-muted);
-}
-
-.result-link {
-  margin-top: 28rpx;
-  font-size: var(--font-size-chip);
-  color: var(--color-primary-ink);
-  text-decoration: underline;
-}
-
-/* 成绩榜弹层 */
-
-
-
-.rank-title {
-  font-size: 32rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.rank-close {
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-.rank-tabs,
-.rank-subtabs {
-  display: flex;
-  gap: 12rpx;
-  margin-top: 24rpx;
-}
-
-.rank-subtabs {
-  margin-top: 12rpx;
-}
-
-.rank-tab,
-.rank-subtab {
-  flex: 1;
-  padding: 12rpx 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-page);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-  text-align: center;
-}
-
-.rank-tab.active,
-.rank-subtab.active {
-  background-color: var(--color-primary);
-  color: var(--color-primary-text);
-}
-
-.rank-loading {
-  padding: 64rpx 0;
-  text-align: center;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-}
-
-.rank-list {
-  max-height: 52vh;
-  margin-top: 24rpx;
-}
-
-.rank-row {
-  display: flex;
-  align-items: center;
-  padding: 16rpx 8rpx;
-  border-bottom: 2rpx solid var(--color-border);
-}
-
-.rank-row.me {
-  background-color: var(--color-yellow-light);
-  border-radius: var(--radius-md);
-}
-
-.rank-no {
-  width: 56rpx;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-secondary);
-}
-
-.rank-no.top {
-  color: var(--color-yellow-deep);
-  font-weight: 500;
-}
-
-.rank-avatar {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  margin-right: 16rpx;
-  flex-shrink: 0;
-}
-
-.rank-avatar-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--color-gray-normal);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-}
-
-.rank-name {
-  flex: 1;
-  font-size: var(--font-size-chip);
-  color: var(--color-text-main);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.rank-score {
-  font-size: var(--font-size-chip);
-  color: var(--color-primary-ink);
-  font-weight: 500;
-}
-
-.rank-mine {
-  margin-top: 16rpx;
-  text-align: center;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-/* 开始页：先选模式 */
-.ready-page {
-  padding-top: var(--space-section);
-}
-
-.ready-page .head {
-  text-align: center;
-  margin-bottom: 8rpx;
-}
-
-.ready-page .head-title {
-  font-size: 40rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.ready-page .head-sub {
-  margin-top: 8rpx;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-}
-
-.ready-page .head-note {
-  margin-top: 12rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-}
-
-.ready-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  margin: 40rpx 0 28rpx;
-}
-
-.ready-card {
-  padding: 28rpx 32rpx;
-  border-radius: var(--radius-xl);
-  background-color: var(--color-surface);
-  border: 2rpx solid var(--color-border);
-}
-
-.ready-card.active {
-  border-color: var(--color-primary);
-  background-color: var(--color-yellow-light);
-}
-
-.ready-card-title {
-  font-size: 34rpx;
-  font-weight: 500;
-  color: var(--color-text-main);
-}
-
-.ready-card-desc {
-  margin-top: 10rpx;
-  font-size: var(--font-size-caption);
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-}
-
-.ready-card-best {
-  margin-top: 12rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-}
-
-.ready-start {
-  margin-bottom: 20rpx;
-}
-
-.ready-page .rank-entry {
-  margin-top: 8rpx;
-}
-
-/* 榜单同分参考：步数 / 场次 */
-.rank-meta {
-  min-width: 84rpx;
-  margin-right: 12rpx;
-  font-size: var(--font-size-tag);
-  color: var(--color-text-muted);
-  text-align: right;
-}
-
-/* 榜单弹层借 popup 的 header slot，这里只管标题栏排布 */
-
-/* 榜单弹层借 popup 的 header slot，这里只管标题栏排布 */
-.rank-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-md) 0 var(--space-sm);
 }

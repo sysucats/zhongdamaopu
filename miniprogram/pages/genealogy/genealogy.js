@@ -20,7 +20,7 @@ import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
 import config from "../../config";
 import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
-import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment } from "../../utils/user";
+import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment, checkCanUseMap } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 
 const tipInterval = 24; // 提示间隔时间 hours
@@ -49,13 +49,19 @@ Page({
     navVars: '',
     navM: {},
     filterTop: 0,
+    // 顶栏入口是否已收成只有图标的圆钮：点开搜索、或页面往上滑（搜索栏收进导航栏）都算收。
+    // searchOpen 是「用户点开了搜索」，searchFocus 只负责把键盘唤起来
+    actionsCompact: false,
+    searchOpen: false,
+    searchFocus: false,
+    // 搜索框的提示词：展开搜索时给完整提示，收进导航栏那行时只说「搜索」（见 setActionsCompact）
+    searchTip: config.text.genealogy.search_tip,
     // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
     // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
     filters_search: '',
     // 每次重新加载列表时加 1，交给 collapseNav.wxs：列表回到顶部，搜索栏随之展开
     navReset: 0,
-    filters_empty: true,
     filters_count: 0,
     // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
     sort_key: 'default',
@@ -87,8 +93,6 @@ Page({
     targetScrollTop: 0,
     // 是否管理员（控制展开卡片右上角"管理"按钮显示）
     isManager: false,
-    // 猫乐园小游戏入口（页面配置可关闭）
-    showGame: true,
     // 功能开关：是否可上传照片 / 是否可使用便利贴墙（由 pageSettings 决定）
     canUpload: true,
     canComment: true
@@ -288,7 +292,6 @@ Page({
   },
 
   onShow: function () {
-    this.loadGameEntry();
     showTab(this);
   },
 
@@ -296,21 +299,6 @@ Page({
     const settings = await getGlobalSettings('recognize');
     const showRecognize = settings && settings.showRecognizeBtn === true;
     this.setData({ showRecognize: !!showRecognize });
-  },
-
-  // 猫乐园入口开关：默认显示，管理员关掉后首页浮标与关于页卡片一起隐藏
-  loadGameEntry: async function () {
-    try {
-      const settings = await getGlobalSettings('game', { nocache: true });
-      this.setData({ showGame: !settings || settings.showEntry !== false });
-    } catch (e) {
-      console.warn('[genealogy] 读取猫乐园入口设置失败', e);
-      this.setData({ showGame: true });
-    }
-  },
-
-  clickGamePark: function () {
-    wx.navigateTo({ url: '/pages/game/index/index' });
   },
 
   loadFilters: async function (fcampus) {
@@ -481,7 +469,6 @@ Page({
       navReset: this.data.navReset + 1,
       catsMax: cat_count,
       loadnomore: false,
-      filters_empty: Object.keys(query).length === 0,
     });
     
     await Promise.all([
@@ -728,6 +715,31 @@ Page({
     wx.navigateTo({ url: '/pages/packageA/pages/recognize/recognize' });
   },
 
+  // 喵影墙：整屏漂流的照片墙，普通页，没有 tab
+  goGallery() {
+    wx.navigateTo({ url: '/pages/gallery/gallery' });
+  },
+
+  // 喵地图：先过权限，未授权直接给申请入口，不让用户白跳一次
+  async goMap() {
+    const canUse = await checkCanUseMap();
+    if (!canUse) {
+      wx.showModal({
+        title: '权限提示',
+        content: '请向管理员申请喵地图权限',
+        confirmText: '去申请',
+        cancelText: '取消',
+        success(res) {
+          if (res.confirm) {
+            wx.navigateTo({ url: '/pages/genealogy/applyMapAccess/applyMapAccess' });
+          }
+        }
+      });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/map/map' });
+  },
+
   clickCatCard(e, isCatId) {
     const cat_id = isCatId ? e : e.currentTarget.dataset.cat_id;
     const index = this.data.cats.findIndex(cat => cat._id == cat_id);
@@ -848,9 +860,20 @@ Page({
     this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
-  // collapseNav.wxs 回报搜索栏最终是否收起
+  // collapseNav.wxs 回报搜索栏最终是否收起。收起后入口只留图标（文字没地方放，也没必要）
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
+    this.setActionsCompact();
+  },
+
+  // 入口收成圆钮的两种来源（点开搜索 / 页面上滑）合成一处，免得两个状态互相覆盖。
+  // 搜索框的提示词跟着走：收进导航栏那行后只留「搜索」，跟左上角名字同排，不抢位置
+  setActionsCompact: function () {
+    const compact = !!this.jsData.navCollapsed || this.data.searchOpen;
+    const searchTip = this.jsData.navCollapsed ? '搜索' : this.data.text_cfg.genealogy.search_tip;
+    if (compact !== this.data.actionsCompact || searchTip !== this.data.searchTip) {
+      this.setData({ actionsCompact: compact, searchTip });
+    }
   },
 
   // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
@@ -1162,7 +1185,6 @@ Page({
     )).length;
     this.setData({ 
       filters_active: hasUserFilters,
-      filters_empty: !hasUserFilters,
       filters_count,
     });
     
@@ -1236,10 +1258,35 @@ Page({
   },
   
   // 搜索：输入框里的文字只有按键盘搜索键才生效。聚焦就在原地输入，没有单独的搜索模式
+  // 框平时只有一枚放大镜，点它先展开入口、把宽度让出来，隔一帧再唤键盘（同一帧给焦点时输入框还没有宽度）
+  onSearchTap: function() {
+    if (this.data.searchOpen) return;
+    if (this.data.filters_show) this.fCancel();
+    this.setData({ searchOpen: true, actionsCompact: true });
+    clearTimeout(this.jsData.searchTapTimer);
+    this.jsData.searchTapTimer = setTimeout(() => this.setData({ searchFocus: true }), 120);
+  },
+
+  // 搜索开着时开始滑列表：立刻缩回常态，输入框恢复成已生效的搜索词，键盘一起收掉
+  closeSearchOnScroll: function() {
+    if (!this.data.searchOpen) return;
+    clearTimeout(this.jsData.searchTapTimer);
+    this.jsData.searchEditing = false; // 失焦回调不必再处理一遍
+    if (wx.hideKeyboard) wx.hideKeyboard();
+    this.setData({
+      filters_input: this.data.filters_search,
+      searchOpen: false,
+      searchFocus: false,
+      actionsCompact: !!this.jsData.navCollapsed,
+    });
+  },
+
   fSearchFocus: function() {
     clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
+    clearTimeout(this.jsData.searchTapTimer);
     this.jsData.searchEditing = true;
     if (this.data.filters_show) this.fCancel(); // 筛选卡片开着时去搜索，放弃筛选修改
+    if (!this.data.searchOpen) this.setData({ searchOpen: true, actionsCompact: true });
   },
 
   // 收起键盘但没按搜索：输入框恢复成已生效的搜索词，避免「框里是一个词、列表是另一个结果」。
@@ -1249,7 +1296,13 @@ Page({
     this.jsData.searchBlurTimer = setTimeout(() => {
       if (!this.jsData.searchEditing) return;
       this.jsData.searchEditing = false;
-      this.setData({ filters_input: this.data.filters_search });
+      this.setData({
+        filters_input: this.data.filters_search,
+        searchOpen: false,
+        searchFocus: false,
+        // 页面上滑时（navCollapsed）入口本来就不带文字，不用展开回去
+        actionsCompact: !!this.jsData.navCollapsed,
+      });
     }, 150);
   },
 
@@ -1370,15 +1423,6 @@ Page({
     wx.setStorageSync(key, new Date());
   },
 
-  async clickBackFirstPageBtn() {
-    if (this.jsData.pageLoadingLock) return false;
-    this.lockBtn();
-    // 先清搜索词再重置筛选，只由 fReset 加载一次
-    this.setData({ filters_input: '', filters_search: '' });
-    await this.fReset();
-    this.unlockBtn();
-  },
-
   async loadNews() {
     if (!await checkCanShowNews()) return;
     
@@ -1448,7 +1492,7 @@ Page({
     this.newsModal.hideNewsModal();
     this.setNewsVisited();
     wx.navigateTo({
-      url: `/pages/news/detailNews/detailNews?news_id=${this.data.newsList[0]._id}`,
+      url: `/pages/joy/detailNews/detailNews?news_id=${this.data.newsList[0]._id}`,
     });
   },
   

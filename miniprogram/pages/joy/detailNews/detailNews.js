@@ -149,7 +149,7 @@ Page({
 
 
   modifyNews() {
-    const detail_url = '/pages/news/modifyNews/modifyNews';
+    const detail_url = '/pages/joy/modifyNews/modifyNews';
     wx.navigateTo({
       url: detail_url + '?news_id=' + this.data.news_id,
     });

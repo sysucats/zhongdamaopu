@@ -8,10 +8,10 @@
 <view id='bg-yellow' style='{{hideBgBlock? "background-color: transparent;": ""}}'></view>
 <!-- 整个页面容器 -->
 <scroll-view id='container' scroll-y="1" bindscrolltolower='loadMoreAlbum' enable-back-to-top="true" bindscroll="bindContainerScroll">
-  <!-- 半圆形下面的白底块 -->
-  <view id='bg-big-circle'></view>
-  <!-- 这是黄色的半圆形 -->
-  <view id='big-circle'></view>
+  <!-- 色带以下的灰底：盖住下拉时才用的黄块 -->
+  <view id='bg-plate'></view>
+  <!-- 顶部色带：直边矩形，压在灰底上 -->
+  <view id='band'></view>
 
   <swiper indicator-dots='{{false}}' bindchange='swiperLast' previous-margin='60rpx' next-margin='60rpx' circular="true">
     <!-- 无精选照片时，展示默认图 -->

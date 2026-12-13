@@ -1,4 +1,4 @@
-import { showTab, loadFilter } from "../../utils/page";
+import { loadFilter } from "../../utils/page";
 import config from "../../config";
 import { isDemoMode, getDemoMapData } from "../../utils/demo";
 import { checkCanUseMap } from "../../utils/user";
@@ -60,7 +60,12 @@ Page({
           if (res.confirm) {
             wx.navigateTo({ url: '/pages/genealogy/applyMapAccess/applyMapAccess' });
           } else {
-            wx.navigateBack({ delta: 1 });
+            // 从分享或深链直达时没有上一页，退回猫谱
+            if (getCurrentPages().length > 1) {
+              wx.navigateBack({ delta: 1 });
+            } else {
+              wx.switchTab({ url: '/pages/genealogy/genealogy' });
+            }
           }
         }
       });
@@ -97,7 +102,6 @@ Page({
   },
 
   onShow() {
-    showTab(this);
     // 首次加载由 locateUser 触发，之后每次 onShow 刷新数据
     // 轨迹模式下不刷新数据（预览照片等操作会触发 onShow）
     if (this.jsData.loaded && !this.data.showTrajectory) {

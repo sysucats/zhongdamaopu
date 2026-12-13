@@ -68,7 +68,7 @@ page,
 
 .loading image {
   display: block;
-  width: 165.9rpx;
+  width: 191rpx;
   height: 90.3rpx;
   margin: 40rpx auto var(--space-sm);
 }

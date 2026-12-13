@@ -1,36 +1,49 @@
 <!-- pages/game/guess/guess.wxml -->
+<import src="../rankBlock.wxml" />
 <view class="guess-page">
 
   <!-- 模式切换：答题中/结算时可切，会提示重开 -->
-  <view wx:if="{{status === 'playing' || status === 'result'}}" class="mode-tabs">
-    <view class="mode-tab {{mode === 'sprint' ? 'active' : ''}}" data-mode="sprint" bindtap="onModeChange">限时赛</view>
-    <view class="mode-tab {{mode === 'challenge' ? 'active' : ''}}" data-mode="challenge" bindtap="onModeChange">闯关模式</view>
-    <view class="rank-entry" bindtap="openRank">成绩榜</view>
+  <view wx:if="{{status === 'playing' || status === 'result'}}" class="difficulty">
+    <view class="difficulty-item {{mode === 'sprint' ? 'active' : ''}}" data-mode="sprint" bindtap="onModeChange">限时赛</view>
+    <view class="difficulty-item {{mode === 'challenge' ? 'active' : ''}}" data-mode="challenge" bindtap="onModeChange">闯关模式</view>
   </view>
 
-  <!-- 开始页：先选模式 -->
+  <!-- 开始页：先挑校区，再挑玩法 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">
     <view class="head">
       <view class="head-title">猜猜我是谁</view>
       <view class="head-sub">{{gameText.guess_sub}}</view>
-      <view class="head-note">偶尔会遇见去喵星或走失的猫猫，那时我们会留一句话。</view>
     </view>
 
+    <view class="pick-label">校区</view>
+    <view class="campus-pick">
+      <view class="campus-chip {{campus === '' ? 'active' : ''}}" data-campus="" bindtap="onCampusChange">全部校区</view>
+      <view
+        wx:for="{{campusList}}"
+        wx:key="name"
+        class="campus-chip {{campus === item.name ? 'active' : ''}} {{item.disabled ? 'is-off' : ''}}"
+        data-campus="{{item.name}}"
+        bindtap="onCampusChange"
+      >{{item.name}}</view>
+    </view>
+    <view class="campus-note {{campus === '' ? 'on' : ''}}">{{campusNote}}</view>
+
+    <view class="pick-label">玩法</view>
     <view class="ready-cards">
-      <view class="ready-card {{mode === 'sprint' ? 'active' : ''}}" data-mode="sprint" bindtap="onReadyMode">
+      <view class="ready-card {{mode === 'sprint' ? 'active' : ''}}" data-mode="sprint" bindtap="onReadyMode" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 40ms">
         <view class="ready-card-title">限时赛</view>
         <view class="ready-card-desc">{{rounds}} 题，每题 10 秒；答得越快分越高，超时算错不得分。</view>
-        <view class="ready-card-best">本机最高分：{{sprintBest}}</view>
       </view>
-      <view class="ready-card {{mode === 'challenge' ? 'active' : ''}}" data-mode="challenge" bindtap="onReadyMode">
+      <view class="ready-card {{mode === 'challenge' ? 'active' : ''}}" data-mode="challenge" bindtap="onReadyMode" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 100ms">
         <view class="ready-card-title">闯关模式</view>
         <view class="ready-card-desc">答对继续下一关，答错或超时即结束；看你能连对几只猫。</view>
-        <view class="ready-card-best">本机最高分：{{challengeBest}}</view>
       </view>
     </view>
 
+    <view class="ready-best">当前模式最佳：{{readyBest}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
-    <view class="rank-entry" bindtap="openRank">成绩榜 · 看看谁认猫最厉害 →</view>
+
+    <template is="rank-block" data="{{scope: modeLabel, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </view>
 
   <!-- 加载题库 -->
@@ -39,11 +52,12 @@
     <view class="state-text">正在挑选猫猫照片...</view>
   </view>
 
-  <!-- 加载失败 -->
+  <!-- 加载失败 / 该校区猫不够 -->
   <view wx:elif="{{status === 'error'}}" class="state-box">
     <view class="state-title">喵，题库没打开</view>
     <view class="state-text">{{errorText}}</view>
-    <button class="primary-btn" bindtap="retry">再试一次</button>
+    <button class="primary-btn state-btn" bindtap="retry">再试一次</button>
+    <view class="state-back" bindtap="backToReady">重新选校区</view>
   </view>
 
   <!-- 答题中 -->
@@ -60,15 +74,6 @@
       </view>
     </view>
 
-    <view wx:if="{{!answered}}" class="timer">
-      <view class="timer-track"><view class="timer-fill" style="width: {{timePercent}}%;"></view></view>
-      <text class="timer-text">{{timeLeft}}s</text>
-    </view>
-    <view wx:else class="timer timer-done">
-      <view class="timer-track"><view class="timer-fill" style="width: 0%;"></view></view>
-      <text class="timer-text">{{timeout ? '超时' : '已作答'}}</text>
-    </view>
-
     <view class="progress-track" wx:if="{{mode === 'sprint'}}">
       <view class="progress-fill" style="width: {{qIndex * 100 / rounds}}%;"></view>
     </view>
@@ -82,11 +87,29 @@
       <view wx:else class="photo-placeholder">
         <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
       </view>
-      <view class="photo-tip">{{gameText.guess_tip}}</view>
-    </view>
+      <!-- 去喵星 / 走失的猫：揭晓后在照片左上浮一句 -->
+      <view wx:if="{{answered && memoryNote}}" class="photo-badge {{memoryNote.kind}}">{{memoryNote.label}}</view>
+      <!-- 连对题数浮在照片右上 -->
+      <view wx:if="{{streak > 1}}" class="streak-chip">
+        <text class="streak-chip-label">连对</text>
+        <text class="streak-chip-num">{{streak}}</text>
+      </view>
 
-    <view class="streak-row" wx:if="{{streak > 1}}">
-      <text class="streak-badge">连对 {{streak}} 题</text>
+      <!-- 照片底边：提示在左，倒计时在右，最底一条时间进度 -->
+      <view class="photo-scrim"></view>
+      <view class="photo-foot">
+        <view class="photo-tip">{{gameText.guess_tip}}</view>
+        <view class="photo-timer {{answered ? '' : (timePercent > 30 ? '' : 'is-low')}}">
+          <text wx:if="{{answered}}" class="photo-timer-state">{{timeout ? '超时' : '已作答'}}</text>
+          <block wx:else>
+            <text class="photo-timer-num">{{timeLeft}}</text>
+            <text class="photo-timer-unit">s</text>
+          </block>
+        </view>
+      </view>
+      <view class="photo-time-line">
+        <view class="photo-time-fill" style="width: {{timePercent}}%;"></view>
+      </view>
     </view>
 
     <view class="options">
@@ -110,13 +133,6 @@
       <text wx:if="{{lastGain}}" class="gain">+{{lastGain}}</text>
     </view>
 
-    <!-- 遇到去喵星 / 失踪的猫，揭晓后留一句话 -->
-    <view wx:if="{{answered && memoryNote}}" class="memory-note {{memoryNote.kind}}">
-      <view class="memory-title">{{memoryNote.title}}</view>
-      <view class="memory-text">{{memoryNote.text}}</view>
-      <view class="memory-footer">{{memoryNote.footer}}</view>
-    </view>
-
     <view wx:if="{{answered}}" class="actions">
       <view class="link-btn" bindtap="viewCat">看看它的档案</view>
       <button wx:if="{{mode === 'sprint' || feedbackCorrect}}" class="primary-btn" bindtap="onNext">{{mode === 'challenge' ? '下一关' : (qIndex >= rounds ? '查看成绩' : '下一题')}}</button>
@@ -127,10 +143,9 @@
   <!-- 成绩 -->
   <block wx:elif="{{status === 'result'}}">
     <view class="result-card">
-      <view class="result-title">{{result.modeLabel}}{{result.failed ? ' · 挑战结束' : ' · 本局结束'}}</view>
+      <view class="result-title">{{result.modeLabel}} · {{result.campusLabel}}{{result.failed ? ' · 挑战结束' : ''}}</view>
       <view class="result-score">{{result.score}}</view>
-      <view class="result-sub">分</view>
-      <view wx:if="{{result.score >= bestScore && result.score > 0}}" class="new-best">新纪录！</view>
+      <view wx:if="{{result.isNew}}" class="new-best">新纪录！</view>
       <view class="result-stats">
         <view class="result-stat">
           <text class="result-stat-num">{{result.correct}}/{{result.total}}</text>
@@ -141,53 +156,14 @@
           <text class="result-stat-label">正确率</text>
         </view>
         <view class="result-stat">
-          <text class="result-stat-num">{{bestScore}}</text>
-          <text class="result-stat-label">本机最高</text>
+          <text class="result-stat-num">{{result.msText}}</text>
+          <text class="result-stat-label">用时</text>
         </view>
       </view>
-      <view class="result-link" bindtap="openRank">看看成绩榜</view>
     </view>
     <button class="primary-btn result-btn" bindtap="retry">再玩一局</button>
-    <view class="result-tip">{{gameText.park_tip}}</view>
+
+    <template is="rank-block" data="{{scope: modeLabel, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </block>
-
-  <!-- 成绩榜弹层 -->
-  <popup show="{{showRank}}" bind:close="closeRank" position="center" style="--popup-background: var(--color-surface);">
-    <view slot="header" class="rank-head">
-      <text class="rank-title">猜猫成绩榜</text>
-      <text class="rank-close" bindtap="closeRank">关闭</text>
-    </view>
-      <view class="rank-head">
-        <text class="rank-title">猜猫成绩榜</text>
-        <text class="rank-close" bindtap="closeRank">关闭</text>
-      </view>
-      <view class="rank-tabs">
-        <view class="rank-tab {{rankMode === 'sprint' ? 'active' : ''}}" data-mode="sprint" bindtap="onRankMode">限时赛</view>
-        <view class="rank-tab {{rankMode === 'challenge' ? 'active' : ''}}" data-mode="challenge" bindtap="onRankMode">闯关模式</view>
-      </view>
-      <view class="rank-subtabs">
-        <view class="rank-subtab {{rankType === 'best' ? 'active' : ''}}" data-type="best" bindtap="onRankType">单次最高</view>
-        <view class="rank-subtab {{rankType === 'total' ? 'active' : ''}}" data-type="total" bindtap="onRankType">总分榜</view>
-      </view>
-
-      <view wx:if="{{rankLoading}}" class="rank-loading">榜单加载中...</view>
-      <view wx:elif="{{rankList.length === 0}}" class="rank-loading">还没有人上榜，快来拿第一</view>
-      <scroll-view wx:else class="rank-list" scroll-y>
-        <view
-          wx:for="{{rankList}}"
-          wx:key="openid"
-          class="rank-row {{item.isMe ? 'me' : ''}}"
-        >
-          <text class="rank-no {{index < 3 ? 'top' : ''}}">{{index + 1}}</text>
-          <image wx:if="{{item.avatarUrl}}" class="rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-          <view wx:else class="rank-avatar rank-avatar-empty">猫</view>
-          <text class="rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
-          <text wx:if="{{rankType === 'total'}}" class="rank-meta">{{item.plays}} 场</text>
-          <text wx:elif="{{item.rounds}}" class="rank-meta">{{item.rounds}} 题</text>
-          <text class="rank-score">{{item.value}} 分</text>
-        </view>
-      </scroll-view>
-      <view wx:if="{{myRank && !rankLoading}}" class="rank-mine">我的排名：第 {{myRank.rank}} 名 · {{myRank.value}} 分</view>
-  </popup>
 
 </view>

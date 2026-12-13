@@ -2,12 +2,6 @@
   <image src='/pages/public/images/system/loading.gif'></image>
 </view>
 
-<swiper indicator-dots="1" indicator-active-color="var(--color-primary)" circular="1" autoplay="true" interval="4000" duration="1000">
-  <swiper-item wx:for="{{images}}" wx:key="unique" bindtap='gotoSciDetail' data-cate='{{index}}'>
-    <image src='{{item}}'></image>
-  </swiper-item>
-</swiper>
-
 <view class='button_container'>
   <block wx:for="{{buttons}}" wx:key="buttons">
     <view class='{{item.checked?"normal_button checked_button":"normal_button"}}' data-id='{{item.id}}' bindtap='radioButtonTap'>
@@ -33,6 +27,3 @@
   </view>
   <image mode='aspectFill' class='cover-image' wx:if='{{item.coverPath}}' src='{{item.coverPath}}'></image>
 </view>
-
-<!-- 底tab占位 -->
-<view class="tab-bar-spacer"></view>

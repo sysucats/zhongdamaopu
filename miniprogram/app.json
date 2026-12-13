@@ -2,16 +2,16 @@
   "pages": [
     "pages/genealogy/genealogy",
     "pages/info/info",
-    "pages/news/news",
+    "pages/joy/joy",
     "pages/leaderboard/leaderboard",
     "pages/followFeed/followFeed",
-    "pages/map/map"
+    "pages/map/map",
+    "pages/gallery/gallery"
   ],
   "subPackages": [
     {
       "root": "pages/game",
       "pages": [
-        "index/index",
         "guess/guess",
         "puzzle/puzzle",
         "memory/memory",
@@ -164,27 +164,33 @@
       ]
     },
     {
-      "root": "pages/news/detailNews",
+      "root": "pages/joy/detailNews",
       "pages": [
         "detailNews"
       ]
     },
     {
-      "root": "pages/news/modifyNews",
+      "root": "pages/joy/modifyNews",
       "pages": [
         "modifyNews"
       ]
     },
     {
-      "root": "pages/news/createNews",
+      "root": "pages/joy/createNews",
       "pages": [
         "createNews"
       ]
     },
     {
-      "root": "pages/news/sciDetail",
+      "root": "pages/joy/sciDetail",
       "pages": [
         "sciDetail"
+      ]
+    },
+    {
+      "root": "pages/joy/newsList",
+      "pages": [
+        "newsList"
       ]
     },
     {
@@ -205,19 +211,13 @@
         "pagePath": "pages/followFeed/followFeed"
       },
       {
-        "pagePath": "pages/news/news"
+        "pagePath": "pages/joy/joy"
       },
       {
         "pagePath": "pages/leaderboard/leaderboard"
       },
       {
         "pagePath": "pages/info/info"
-      },
-      {
-        "pagePath": "pages/map/map",
-        "text": "喵地图",
-        "iconPath": "images/map.png",
-        "selectedIconPath": "images/map-active.png"
       }
     ]
   },

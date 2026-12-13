@@ -3,8 +3,8 @@ import { text as text_cfg } from "../../../config";
 import { getPuzzlePool, signPhoto, resetSignCache } from "../../../utils/guess";
 import { shuffle, shareTo } from "../../../utils/utils";
 import { gameOp } from "../../../utils/cloudApi";
+import { scoreOf, formatDuration, formatClock } from "../../../utils/gameScore";
 
-const BEST_KEY_PREFIX = "catMemoryBest_";
 const BOARD_WIDTH = 660;
 const GAP = 12;
 const FLIP_BACK_MS = 750;
@@ -15,13 +15,6 @@ const LEVELS = {
   8: { pairs: 8, cols: 4, rows: 4, title: "进阶", desc: "8 对猫猫 · 16 张牌" },
   12: { pairs: 12, cols: 4, rows: 6, title: "高手", desc: "12 对猫猫 · 24 张牌" },
 };
-
-// 与拼图共用的统一积分思路：难度基准 − 多翻的次数 × 5，保底 10 分。
-// 全凭记忆每对只翻一次时，理论最少次数刚好等于对数；时间只展示不扣分。
-function calcScore(pairs, moves) {
-  const base = pairs === 6 ? 100 : pairs === 8 ? 200 : 300;
-  return Math.max(10, base - Math.max(0, moves - pairs) * 5);
-}
 
 function formatTime(seconds) {
   const s = Math.max(0, Math.floor(seconds));
@@ -53,9 +46,8 @@ Page({
     elapsedText: "0秒",
     best: null,
     result: null,
-    showRank: false,
-    rankMode: "memory6",
     rankType: "best",
+    rankError: false, // best 单次最高 / total 总分榜
     rankList: [],
     rankLoading: false,
     myRank: null,
@@ -70,10 +62,11 @@ Page({
     startedAt: 0,
     running: false,
     flipTimer: null,
+    rankSeq: 0, // 连点难度时丢弃过期榜单响应
   },
 
   onLoad() {
-    this.loadBest(6);
+    this.loadRank();
   },
 
   onShow() {
@@ -94,7 +87,7 @@ Page({
     const pairs = Number((e.currentTarget.dataset || {}).pairs);
     if (!LEVELS[pairs]) return;
     this.setData({ selectedPairs: pairs });
-    this.loadBest(pairs);
+    this.loadRank();
   },
 
   startFromReady() {
@@ -102,16 +95,6 @@ Page({
     const level = LEVELS[pairs];
     this.setData({ pairs, cols: level.cols, rows: level.rows, cell: cellSize(level.cols) });
     this.startGame();
-  },
-
-  loadBest(pairs) {
-    let best = null;
-    try {
-      best = wx.getStorageSync(BEST_KEY_PREFIX + pairs) || null;
-    } catch (e) {
-      best = null;
-    }
-    this.setData({ best });
   },
 
   // avoidIds：换一组猫猫时尽量避开上一组
@@ -185,11 +168,20 @@ Page({
 
   // ---------- 翻牌 ----------
   flipCard(e) {
-    if (this.data.status !== "playing" || this.jsData.locked) return;
     const index = Number((e.currentTarget.dataset || {}).index);
     const cards = this.data.cards;
     if (!Number.isInteger(index) || index < 0 || index >= cards.length) return;
-    if (cards[index].faceUp || cards[index].matched) return;
+
+    // 已经配成对的牌随时能翻出来看这只猫的档案，不消耗翻牌次数
+    if (cards[index].matched) {
+      if (cards[index].catId) {
+        wx.navigateTo({ url: `/pages/genealogy/detailCat/detailCat?cat_id=${cards[index].catId}` });
+      }
+      return;
+    }
+
+    if (this.data.status !== "playing" || this.jsData.locked) return;
+    if (cards[index].faceUp) return;
 
     cards[index].faceUp = true;
 
@@ -237,53 +229,51 @@ Page({
     this.pauseTimer();
     const pairs = this.data.pairs;
     const moves = this.data.moves;
-    const seconds = Math.max(1, Math.ceil(this.jsData.accum / 1000));
-    let isNew = false;
-    try {
-      const old = wx.getStorageSync(BEST_KEY_PREFIX + pairs) || null;
-      isNew = !old || moves < old.moves || (moves === old.moves && seconds < old.seconds);
-      if (isNew) wx.setStorageSync(BEST_KEY_PREFIX + pairs, { moves, seconds });
-    } catch (e) {
-      console.warn("[memory] 保存最佳纪录失败", e);
-    }
-    this.loadBest(pairs);
-
-    const score = calcScore(pairs, moves);
-    const cats = this.jsData.cats.map((cat) => {
-      const card = this.data.cards.find((item) => item.catId === cat.catId);
-      return {
-        catId: cat.catId,
-        name: cat.name || text_cfg.game.share_cat_default,
-        url: card ? card.url : "",
-      };
-    });
+    const ms = Math.max(1, Math.round(this.jsData.accum));
+    const score = scoreOf(`memory${pairs}`, { ms, opDone: moves });
+    // 基准是开始页从云端取回的最佳；提交后服务端会回一份权威结果再校正
+    const prev = this.data.best;
+    const isNew = !prev || score > prev.score
+      || (score === prev.score && ms < (Number(prev.ms) || Infinity));
 
     this.setData({
       status: "result",
       result: {
         moves,
-        seconds,
-        secondsText: formatTime(seconds),
+        ms,
+        msText: formatDuration(ms),
         score,
         isNew,
-        cats,
-        catNames: cats.map((cat) => cat.name).join("、"),
       },
     });
-    this.submitScore(pairs, score, moves);
+    this.submitScore(pairs, score, moves, ms);
   },
 
   // rounds 传本局实际翻牌次数，榜单同分时次数少者排前面
-  async submitScore(pairs, score, moves) {
+  async submitScore(pairs, score, moves, ms) {
     try {
       const res = await gameOp({
         op: "submit",
         mode: "memory" + pairs,
         score,
         rounds: moves,
+        seconds: Math.round(ms) / 1000,
         correct: pairs,
       });
-      if (!res || !res.ok) console.warn("[memory] 成绩提交失败", res && res.errMsg);
+      if (!res || !res.ok) {
+        console.warn("[memory] 成绩提交失败", res && res.errMsg);
+        return;
+      }
+      const patch = {
+        best: {
+          score: res.best.score,
+          ms: Math.round((Number(res.best.seconds) || 0) * 1000),
+          moves: res.best.rounds,
+        },
+      };
+      const result = this.data.result;
+      if (result && result.ms === ms) patch["result.isNew"] = !!res.isNew;
+      this.setData(patch);
     } catch (e) {
       console.warn("[memory] 成绩提交异常", e);
     }
@@ -305,7 +295,6 @@ Page({
     const apply = () => {
       const level = LEVELS[pairs];
       this.setData({ pairs, cols: level.cols, rows: level.rows, cell: cellSize(level.cols) });
-      this.loadBest(pairs);
       this.startGame();
     };
     if (this.data.status === "playing" && this.data.moves > 0) {
@@ -322,69 +311,44 @@ Page({
     apply();
   },
 
-  viewCat(e) {
-    const catId = (e.currentTarget.dataset || {}).catid;
-    if (!catId) return;
-    wx.navigateTo({
-      url: `/pages/genealogy/detailCat/detailCat?cat_id=${catId}`,
-    });
-  },
-
-  backToPark() {
-    const pages = getCurrentPages();
-    if (pages && pages.length > 1) {
-      wx.navigateBack();
-    } else {
-      wx.redirectTo({ url: "/pages/game/index/index" });
-    }
-  },
-
   // ---------- 成绩榜 ----------
-  async openRank() {
-    this.setData({
-      showRank: true,
-      rankMode: "memory" + this.data.pairs,
-      rankType: "best",
-      rankList: [],
-      myRank: null,
-    });
-    await this.loadRank();
-  },
-
-  closeRank() {
-    this.setData({ showRank: false });
-  },
-
-  stopPropagation() {},
-
-  onRankMode(e) {
-    const mode = (e.currentTarget.dataset || {}).mode;
-    if (["memory6", "memory8", "memory12"].indexOf(mode) < 0) return;
-    this.setData({ rankMode: mode }, () => this.loadRank());
+  // 开始页直接把榜单铺在开始按钮下面，不再用弹层
+  async loadRank() {
+    const seq = (this.jsData.rankSeq = (this.jsData.rankSeq || 0) + 1);
+    this.setData({ rankLoading: true, rankError: false });
+    try {
+      const res = await gameOp({ op: "ranks", mode: 'memory' + this.data.selectedPairs });
+      if (seq !== this.jsData.rankSeq) return;
+      if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
+      const all = res[this.data.rankType] || [];
+      // 页面上只铺前十，自己不在前十时单独补一行
+      const list = all.slice(0, 10).map((item) => Object.assign({}, item, {
+        roundsText: item.rounds
+          ? `${item.rounds} 次` + (item.seconds > 0 ? `·${formatClock(item.seconds * 1000)}` : "")
+          : "",
+      }));
+      this.setData({
+        rankList: list,
+        myRank: all.find((item) => item.isMe) || null,
+        // 自己的最佳直接取云端，本地不再留副本
+        best: res.mine ? {
+          score: res.mine.value,
+          moves: res.mine.rounds,
+          ms: Math.round((Number(res.mine.seconds) || 0) * 1000),
+        } : null,
+        rankLoading: false,
+      });
+    } catch (e) {
+      if (seq !== this.jsData.rankSeq) return;
+      console.warn("[memory] 榜单加载失败", e);
+      this.setData({ rankList: [], myRank: null, rankLoading: false, rankError: true });
+    }
   },
 
   onRankType(e) {
     const type = (e.currentTarget.dataset || {}).type;
     if (type !== "best" && type !== "total") return;
     this.setData({ rankType: type }, () => this.loadRank());
-  },
-
-  async loadRank() {
-    this.setData({ rankLoading: true });
-    try {
-      const res = await gameOp({ op: "ranks", mode: this.data.rankMode });
-      if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
-      const list = res[this.data.rankType] || [];
-      this.setData({
-        rankList: list,
-        myRank: list.find((item) => item.isMe) || null,
-        rankLoading: false,
-      });
-    } catch (e) {
-      console.warn("[memory] 榜单加载失败", e);
-      this.setData({ rankList: [], myRank: null, rankLoading: false });
-      wx.showToast({ title: "榜单暂时打不开", icon: "none" });
-    }
   },
 
   // ---------- 计时 ----------

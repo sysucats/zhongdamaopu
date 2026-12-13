@@ -1,8 +1,3 @@
 {
-  "navigationBarTitleText": "合成咪",
-  "usingComponents": {
-    "popup": "/components/popup/popup",
-    "popupHeader": "/components/popupHeader/popupHeader",
-    "mask": "/components/mask/mask"
-  }
+  "navigationBarTitleText": "合成咪"
 }

@@ -171,7 +171,7 @@ async function checkCanShowNews() {
   if (!tabBarOrder) {
     return false;
   }
-  return tabBarOrder.includes("news");
+  return tabBarOrder.includes("joy") || tabBarOrder.includes("news"); // news 是旧 key，兼容未刷新的缓存
 }
 
 // 能否使用喵地图（按用户权限，默认关闭）

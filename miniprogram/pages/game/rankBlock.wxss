@@ -1,0 +1,170 @@
+/* pages/game/rankBlock.wxss —— 四个小游戏共用的成绩榜 */
+.rank-block {
+  margin-top: 44rpx;
+}
+
+.rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin: 0 4rpx 20rpx;
+}
+
+.rank-head-text {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.rank-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  color: var(--color-text-main);
+}
+
+.rank-scope {
+  min-width: 0;
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 最高 / 总分：一枚分段控件，比两排胶囊省地方 */
+.rank-switch {
+  display: flex;
+  flex-shrink: 0;
+  padding: 4rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-gray-normal);
+}
+
+.rank-switch-item {
+  padding: 8rpx 22rpx;
+  border-radius: var(--radius-pill);
+  font-size: 22rpx;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+  transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
+}
+
+.rank-switch-item.active {
+  background-color: var(--color-surface);
+  color: var(--color-text-main);
+  font-weight: 600;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
+}
+
+.rank-state {
+  padding: 56rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-text-muted);
+}
+
+.rank-rows {
+  border-radius: 24rpx;
+  background-color: var(--color-surface);
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 20rpx;
+}
+
+.rank-row + .rank-row {
+  border-top: 2rpx solid var(--color-border);
+}
+
+.rank-row.me {
+  background-color: var(--color-primary-light);
+}
+
+.rank-no {
+  flex-shrink: 0;
+  width: 36rpx;
+  font-size: 24rpx;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.rank-no.top {
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.rank-avatar {
+  flex-shrink: 0;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background-color: var(--color-gray-normal);
+}
+
+.rank-avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+}
+
+.rank-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--color-text-main);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rank-meta {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+}
+
+.rank-score {
+  flex-shrink: 0;
+  width: 108rpx;
+  text-align: right;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.rank-mine {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 24rpx;
+  background-color: var(--color-primary-light);
+}
+
+.rank-mine-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: var(--color-primary-text);
+}
+
+.rank-mine .rank-no {
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.rank-mine .rank-score {
+  font-size: 24rpx;
+  color: var(--color-primary-text);
+}

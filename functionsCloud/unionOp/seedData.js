@@ -84,7 +84,7 @@ module.exports = {
       },
       "tabBarCtrl": {
         "ctrlTab": "news",
-        "fullTab": "genealogy,recognize,news,leaderboard,info"
+        "fullTab": "genealogy,followFeed,news,leaderboard,info"
       },
       "subscribe": {
         "feedback#ID": "",

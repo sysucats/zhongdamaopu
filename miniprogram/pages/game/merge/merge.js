@@ -3,6 +3,7 @@ import { text as text_cfg } from "../../../config";
 import { shareTo, shuffle } from "../../../utils/utils";
 import { gameOp } from "../../../utils/cloudApi";
 import { getPuzzlePool, signPhoto } from "../../../utils/guess";
+import { scoreOf, formatDuration, formatClock } from "../../../utils/gameScore";
 
 const SIZE = 4;
 const CELLS = SIZE * SIZE;
@@ -10,13 +11,12 @@ const GAP = 14;
 const BOARD_WIDTH = 660;
 const CELL = Math.floor((BOARD_WIDTH - (SIZE + 1) * GAP) / SIZE); // 147
 const SWIPE_MIN = 24;
-const BEST_KEY_PREFIX = "catMergeBest_";
 
-// 目标等级决定难度；不同目标分开存最佳与榜单
+// 目标等级决定难度；不同目标分开记分与排榜
 const LEVELS = {
-  5: { title: "轻松", desc: "合成 Lv.5 猫猫就能过关", bonus: 32 },
-  8: { title: "进阶", desc: "合成 Lv.8 猫猫，考验规划", bonus: 256 },
-  10: { title: "挑战", desc: "合成 Lv.10 猫猫，高手向", bonus: 1024 },
+  5: { title: "轻松", desc: "合成 Lv.5 猫猫就能过关" },
+  8: { title: "进阶", desc: "合成 Lv.8 猫猫，考验规划" },
+  10: { title: "挑战", desc: "合成 Lv.10 猫猫，高手向" },
 };
 
 // Lv.1 – Lv.10 各用一只精选猫的照片；数字提示留在图片左下角
@@ -52,10 +52,11 @@ function lineIndices(dir, line) {
   return indices;
 }
 
-// 返回新棋盘、本次合并得分、是否发生变化；tile id 用全局计数器保证 wx:key 唯一
+// 返回新棋盘、变化标记、以及每处合并的落点（用来飘一个等级提示）；
+// tile id 用全局计数器保证 wx:key 唯一
 function slide(board, dir, nextId) {
   const result = new Array(CELLS).fill(null);
-  let gained = 0;
+  const merges = [];
   let changed = false;
 
   for (let line = 0; line < SIZE; line++) {
@@ -67,9 +68,7 @@ function slide(board, dir, nextId) {
       const current = tiles[i];
       const next = tiles[i + 1];
       if (next && next.level === current.level) {
-        const level = current.level + 1;
-        merged.push({ id: nextId(), level });
-        gained += Math.pow(2, level);
+        merged.push({ id: nextId(), level: current.level + 1, isMerge: true });
         i++;
       } else {
         merged.push({ id: current.id, level: current.level });
@@ -77,7 +76,9 @@ function slide(board, dir, nextId) {
     }
 
     merged.forEach((tile, position) => {
-      result[indices[position]] = tile;
+      const index = indices[position];
+      result[index] = tile;
+      if (tile.isMerge) merges.push({ index, level: tile.level });
     });
   }
 
@@ -86,7 +87,7 @@ function slide(board, dir, nextId) {
     const after = result[i] ? result[i].level : 0;
     if (before !== after) changed = true;
   }
-  return { board: result, gained, changed };
+  return { board: result, changed, merges };
 }
 
 function canMove(board) {
@@ -119,15 +120,15 @@ Page({
     gap: GAP,
     cell: CELL,
     tiles: [],
-    score: 0,
+    gains: [],
+    topLevel: 0,
     moves: 0,
     best: null,
     elapsed: 0,
     elapsedText: "0秒",
     result: null,
-    showRank: false,
-    rankMode: "merge5",
     rankType: "best",
+    rankError: false, // best 单次最高 / total 总分榜
     rankList: [],
     rankLoading: false,
     myRank: null,
@@ -142,6 +143,9 @@ Page({
     touchStart: null,
     finished: false,
     levelUrls: {}, // level -> 签名后的照片地址
+    popIds: new Set(), // 本次要播「弹一下」动画的块
+    gainTimers: [],
+    rankSeq: 0, // 连点难度时丢弃过期榜单响应
   },
 
   onLoad() {
@@ -153,8 +157,8 @@ Page({
       return { id: i, style: `left:${left}rpx;top:${top}rpx;width:${CELL}rpx;height:${CELL}rpx;` };
     });
     this.setData({ slots });
-    this.loadBest(5);
     this.loadCats();
+    this.loadRank();
   },
 
   noop() {},
@@ -204,6 +208,8 @@ Page({
 
   onUnload() {
     this.pauseTimer();
+    this.jsData.gainTimers.forEach((timer) => clearTimeout(timer));
+    this.jsData.gainTimers = [];
   },
 
   // ---------- 开始页 ----------
@@ -211,23 +217,13 @@ Page({
     const target = Number((e.currentTarget.dataset || {}).target);
     if (!LEVELS[target]) return;
     this.setData({ selectedTarget: target });
-    this.loadBest(target);
+    this.loadRank();
   },
 
   startFromReady() {
     if (this.data.status !== "ready") return;
     this.setData({ target: this.data.selectedTarget });
     this.startGame();
-  },
-
-  loadBest(target) {
-    let best = null;
-    try {
-      best = wx.getStorageSync(BEST_KEY_PREFIX + target) || null;
-    } catch (e) {
-      best = null;
-    }
-    this.setData({ best });
   },
 
   startGame() {
@@ -237,13 +233,14 @@ Page({
     this.jsData.touchStart = null;
     this.jsData.accum = 0;
     this.jsData.board = new Array(CELLS).fill(null);
+    this.clearGains();
 
     this.spawnTile();
     this.spawnTile();
 
     this.setData({
       status: "playing",
-      score: 0,
+      topLevel: 0,
       moves: 0,
       elapsed: 0,
       elapsedText: "0秒",
@@ -266,13 +263,17 @@ Page({
     if (!empty.length) return;
     const pos = empty[Math.floor(Math.random() * empty.length)];
     const level = Math.random() < 0.9 ? 1 : 2;
-    this.jsData.board[pos] = { id: this.nextId(), level };
+    const tile = { id: this.nextId(), level };
+    this.jsData.board[pos] = tile;
+    this.jsData.popIds.add(tile.id);
   },
 
   renderTiles() {
     const tiles = [];
+    let topLevel = 0;
     this.jsData.board.forEach((tile, index) => {
       if (!tile) return;
+      if (tile.level > topLevel) topLevel = tile.level;
       const row = Math.floor(index / SIZE);
       const col = index % SIZE;
       const left = GAP + col * (CELL + GAP);
@@ -282,11 +283,39 @@ Page({
       tiles.push({
         id: tile.id,
         level: tile.level,
+        pop: this.jsData.popIds.has(tile.id),
         url,
-        style: `left:${left}rpx;top:${top}rpx;width:${CELL}rpx;height:${CELL}rpx;background:${color.bg};color:${color.fg};`,
+        style: `left:${left}rpx;top:${top}rpx;width:${CELL}rpx;height:${CELL}rpx;background:${color.bg};color:${color.fg};z-index:${tile.level};`,
       });
     });
-    this.setData({ tiles });
+    this.jsData.popIds.clear();
+    this.setData({ tiles, topLevel });
+  },
+
+  // 合成提示：在合并处往上飘一个 Lv.N，760ms 后自己清掉
+  floatGains(merges) {
+    const list = this.data.gains.slice();
+    merges.forEach((merge) => {
+      const row = Math.floor(merge.index / SIZE);
+      const col = merge.index % SIZE;
+      list.push({
+        id: `${merge.index}_${this.nextId()}`,
+        left: GAP + col * (CELL + GAP),
+        top: GAP + row * (CELL + GAP),
+        text: `Lv.${merge.level}`,
+      });
+    });
+    this.setData({ gains: list });
+    const ids = list.map((item) => item.id);
+    this.jsData.gainTimers.push(setTimeout(() => {
+      this.setData({ gains: this.data.gains.filter((item) => ids.indexOf(item.id) < 0) });
+    }, 760));
+  },
+
+  clearGains() {
+    this.jsData.gainTimers.forEach((timer) => clearTimeout(timer));
+    this.jsData.gainTimers = [];
+    if (this.data.gains.length) this.setData({ gains: [] });
   },
 
   // ---------- 操作 ----------
@@ -319,19 +348,23 @@ Page({
     if (!outcome.changed) return;
 
     this.jsData.board = outcome.board;
-    const score = this.data.score + outcome.gained;
+    outcome.merges.forEach((merge) => {
+      const tile = this.jsData.board[merge.index];
+      if (tile) this.jsData.popIds.add(tile.id);
+    });
     const moves = this.data.moves + 1;
     this.spawnTile();
-    this.setData({ score, moves });
+    this.setData({ moves });
     this.renderTiles();
+    if (outcome.merges.length) this.floatGains(outcome.merges);
 
     const target = this.data.target;
     const won = this.jsData.board.some((tile) => tile && tile.level >= target);
     if (won) {
-      this.finish(true, score + LEVELS[target].bonus);
+      this.finish(true);
       return;
     }
-    if (!canMove(this.jsData.board)) this.finish(false, score);
+    if (!canMove(this.jsData.board)) this.finish(false);
   },
 
   onDifficulty(e) {
@@ -339,7 +372,6 @@ Page({
     if (!LEVELS[target] || target === this.data.target) return;
     const apply = () => {
       this.setData({ target });
-      this.loadBest(target);
       this.startGame();
     };
     if (this.data.status === "playing" && this.data.moves > 0) {
@@ -365,26 +397,26 @@ Page({
     if (pages && pages.length > 1) {
       wx.navigateBack();
     } else {
-      wx.redirectTo({ url: "/pages/game/index/index" });
+      wx.switchTab({ url: "/pages/joy/joy" });
     }
   },
 
   // ---------- 结算 ----------
-  finish(won, score) {
+  finish(won) {
     this.pauseTimer();
     this.jsData.finished = true;
     const target = this.data.target;
     const moves = this.data.moves;
-    const seconds = Math.max(1, Math.ceil(this.jsData.accum / 1000));
-    let isNew = false;
-    try {
-      const old = wx.getStorageSync(BEST_KEY_PREFIX + target) || null;
-      isNew = !old || score > old.score || (score === old.score && moves < old.moves);
-      if (isNew) wx.setStorageSync(BEST_KEY_PREFIX + target, { score, moves, seconds });
-    } catch (e) {
-      console.warn("[merge] 保存最佳纪录失败", e);
-    }
-    this.loadBest(target);
+    const ms = Math.max(1, Math.round(this.jsData.accum));
+    const topLevel = this.data.topLevel;
+    // 没合到目标等级时按到达的等级折算，避免半途结束也算满分
+    const progress = won ? 1 : Math.min(1, topLevel / target);
+    const score = scoreOf(`merge${target}`, { ms, opDone: moves, progress });
+    // 基准是开始页从云端取回的最佳；提交后服务端会回一份权威结果再校正
+    const prev = this.data.best;
+    const isNew = !prev || score > prev.score
+      || (score === prev.score && ms < (Number(prev.ms) || Infinity));
+
     this.setData({
       status: "result",
       result: {
@@ -392,76 +424,82 @@ Page({
         target,
         score,
         moves,
-        seconds,
-        secondsText: formatTime(seconds),
-        bonus: LEVELS[target].bonus,
+        ms,
+        msText: formatDuration(ms),
+        topLevel,
         isNew,
       },
     });
-    this.submitScore(target, score);
+    this.submitScore(target, score, moves, ms);
   },
 
-  async submitScore(target, score) {
+  async submitScore(target, score, moves, ms) {
     try {
       const res = await gameOp({
         op: "submit",
         mode: "merge" + target,
         score,
-        rounds: this.data.moves,
+        rounds: moves,
+        seconds: Math.round(ms) / 1000,
         correct: 0,
       });
-      if (!res || !res.ok) console.warn("[merge] 成绩提交失败", res && res.errMsg);
+      if (!res || !res.ok) {
+        console.warn("[merge] 成绩提交失败", res && res.errMsg);
+        return;
+      }
+      const patch = {
+        best: {
+          score: res.best.score,
+          ms: Math.round((Number(res.best.seconds) || 0) * 1000),
+          moves: res.best.rounds,
+        },
+      };
+      const result = this.data.result;
+      if (result && result.ms === ms) patch["result.isNew"] = !!res.isNew;
+      this.setData(patch);
     } catch (e) {
       console.warn("[merge] 成绩提交异常", e);
     }
   },
 
   // ---------- 成绩榜 ----------
-  async openRank() {
-    this.setData({
-      showRank: true,
-      rankMode: "merge" + this.data.target,
-      rankType: "best",
-      rankList: [],
-      myRank: null,
-    });
-    await this.loadRank();
-  },
-
-  closeRank() {
-    this.setData({ showRank: false });
-  },
-
-  stopPropagation() {},
-
-  onRankMode(e) {
-    const mode = (e.currentTarget.dataset || {}).mode;
-    if (["merge5", "merge8", "merge10"].indexOf(mode) < 0) return;
-    this.setData({ rankMode: mode }, () => this.loadRank());
+  // 开始页直接把榜单铺在开始按钮下面，不再用弹层
+  async loadRank() {
+    const seq = (this.jsData.rankSeq = (this.jsData.rankSeq || 0) + 1);
+    this.setData({ rankLoading: true, rankError: false });
+    try {
+      const res = await gameOp({ op: "ranks", mode: 'merge' + this.data.selectedTarget });
+      if (seq !== this.jsData.rankSeq) return;
+      if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
+      const all = res[this.data.rankType] || [];
+      // 页面上只铺前十，自己不在前十时单独补一行
+      const list = all.slice(0, 10).map((item) => Object.assign({}, item, {
+        roundsText: item.rounds
+          ? `${item.rounds} 步` + (item.seconds > 0 ? `·${formatClock(item.seconds * 1000)}` : "")
+          : "",
+      }));
+      this.setData({
+        rankList: list,
+        myRank: all.find((item) => item.isMe) || null,
+        // 自己的最佳直接取云端，本地不再留副本
+        best: res.mine ? {
+          score: res.mine.value,
+          moves: res.mine.rounds,
+          ms: Math.round((Number(res.mine.seconds) || 0) * 1000),
+        } : null,
+        rankLoading: false,
+      });
+    } catch (e) {
+      if (seq !== this.jsData.rankSeq) return;
+      console.warn("[merge] 榜单加载失败", e);
+      this.setData({ rankList: [], myRank: null, rankLoading: false, rankError: true });
+    }
   },
 
   onRankType(e) {
     const type = (e.currentTarget.dataset || {}).type;
     if (type !== "best" && type !== "total") return;
     this.setData({ rankType: type }, () => this.loadRank());
-  },
-
-  async loadRank() {
-    this.setData({ rankLoading: true });
-    try {
-      const res = await gameOp({ op: "ranks", mode: this.data.rankMode });
-      if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
-      const list = res[this.data.rankType] || [];
-      this.setData({
-        rankList: list,
-        myRank: list.find((item) => item.isMe) || null,
-        rankLoading: false,
-      });
-    } catch (e) {
-      console.warn("[merge] 榜单加载失败", e);
-      this.setData({ rankList: [], myRank: null, rankLoading: false });
-      wx.showToast({ title: "榜单暂时打不开", icon: "none" });
-    }
   },
 
   pauseTimer() {

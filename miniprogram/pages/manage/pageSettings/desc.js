@@ -76,13 +76,13 @@ module.exports = {
     ctrlTab: {
       type: "multi-select",
       tip: "受限TabBar（对受限人群隐藏哪些tab）",
-      default: "news",
+      default: "joy",
       choices: tabBarTypes
     },
     fullTab: {
       type: "multi-select",
       tip: "完整的底部TabBar，勾选顺序将影响展示顺序。",
-      default: "genealogy,recognize,news,leaderboard,info",
+      default: "genealogy,followFeed,joy,leaderboard,info",
       choices: tabBarTypes,
       order: true,
     },
@@ -238,14 +238,9 @@ module.exports = {
   },
   game: {
     tip: "猫乐园小游戏",
-    showEntry: {
-      type: "bool",
-      tip: "显示猫乐园入口（首页浮标 + 关于页卡片）",
-      default: true
-    },
     roundCount: {
       type: "number",
-      tip: "每局题目数（3-30）",
+      tip: "猜猫每局题目数（3-30）",
       default: 10
     },
   },
