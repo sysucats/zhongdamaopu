@@ -517,12 +517,13 @@ scroll-view {
   color: var(--color-primary-text);
 }
 
-/* 图标：block 子项交给父级 flex 居中；行高留空，由 .top-action-text 的 line-height 统一两个盒子的高度 */
+/* 图标：一个普通 flex 子项，行高压成字号本身（盒子 = 1em 见方），盒子中心和按钮中心就重合了。
+   这样收起变矮、宽度收缩时图标都跟着容器走，不需要绝对定位和任何负边距补偿 */
 .top-action-icon {
   display: block;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   font-size: 36rpx;
-  /* line-height: 1; */
+  line-height: 1;
 }
 
 /* 双向箭头转 90° 成上下箭头，表示「排序与筛选」 */
@@ -536,10 +537,12 @@ scroll-view {
 }
 
 /* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步。
-   line-height 取图标字号：文字盒子也是 36rpx 高，外层 flex 的 align-items: center 才把两个盒子
-   对到同一条中线上；交给默认行高时文字盒是 26rpx × 默认系数，和图标盒不同高，居中后会差 4rpx 左右 */
+   line-height 取图标字号：文字盒子也是 36rpx，两个盒子同高，外层 align-items: center 才落到同一条中线。
+   收起时 max-width 归 0，min-width 也要显式归 0（否则 flex item 默认 min-width: auto 会按文字最小内容宽度
+   顶住不缩），宽度真到 0 后图标就是唯一的在流子项，父级 flex 直接把它居中 */
 .top-action-text {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  min-width: 0;
   max-width: 64rpx;
   margin-left: 16rpx;
   overflow: hidden;
@@ -563,20 +566,8 @@ scroll-view {
   opacity: 0;
 }
 
-/* 只剩图标时按圆钮中心绝对对中：不依赖那段已收成 0 宽的名字。
-   用四边 0 + margin: auto 居中，不写 -18rpx 负边距：rpx 换算成 px 会取整，负边距和图标宽度取整不一致会差 1px */
-.search-row.compact .top-action-icon {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 1em;
-  height: 1em;
-  margin: auto;
-}
-
-/* 地图图标放大到 40rpx，居中交给上面那条 margin: auto，别再补负边距——四边定位下负边距会把图标拽到角上 */
+/* 圆钮态不用给图标单独定位：名字宽度、外边距归 0 后它就是唯一的在流子项，
+   父级的 align-items / justify-content: center 直接把它放在正中，跟按钮多高、多宽无关 */
 
 .filter-count {
   position: absolute;
