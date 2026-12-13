@@ -1,0 +1,186 @@
+/* pages/game/memory/memory.wxss */
+@import "../rankBlock.wxss";
+@import "../gameKit.wxss";
+page {
+  background-color: var(--color-bg-page);
+}
+
+.memory-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+/* ---------- 统计 ---------- */
+.stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8rpx 24rpx;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 160rpx;
+}
+
+.stat-center {
+  align-items: center;
+}
+
+.stat-right {
+  align-items: flex-end;
+}
+
+.stat-num {
+  font-size: 34rpx;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-primary-text);
+}
+
+.stat-label {
+  margin-top: 4rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+/* ---------- 牌阵 ---------- */
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.card {
+  position: relative;
+  border-radius: 18rpx;
+  perspective: 1000rpx;
+  box-shadow: 0 2rpx 8rpx rgba(120, 96, 72, 0.1);
+  animation: card-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(16rpx) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 配对成功：牌浮一下再落回，落定后带一点抬起的投影 */
+.card.is-matched {
+  animation: match-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 0 8rpx 20rpx rgba(146, 64, 14, 0.18);
+}
+
+@keyframes match-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card.is-open .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 18rpx;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* 卡背：米色纸面 + 棕色细点阵，对比压到最低，翻开的猫照片最跳 */
+.card-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ece1cd;
+  background-image:
+    radial-gradient(circle, rgba(133, 104, 74, 0.36) 2.4rpx, transparent 3.6rpx),
+    repeating-linear-gradient(45deg, rgba(133, 104, 74, 0.12) 0, rgba(133, 104, 74, 0.12) 2rpx, transparent 2rpx, transparent 18rpx);
+  background-size: 20rpx 20rpx, auto;
+  box-shadow:
+    inset 0 0 0 6rpx rgba(133, 104, 74, 0.34),
+    inset 0 0 0 12rpx rgba(255, 255, 255, 0.55),
+    inset 0 -16rpx 32rpx rgba(133, 104, 74, 0.1);
+}
+
+/* 中央一枚旋转的菱形徽标，呼应牌背的斜纹方向 */
+.card-back-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52%;
+  height: 52%;
+  border: 2rpx solid rgba(120, 96, 72, 0.34);
+  border-radius: 4rpx;
+  background-color: rgba(120, 96, 72, 0.05);
+  transform: rotate(45deg);
+}
+
+.card-back-mark {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  color: rgba(120, 96, 72, 0.6);
+  transform: rotate(-45deg);
+}
+
+.card-front {
+  transform: rotateY(180deg);
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 2rpx rgba(0, 0, 0, 0.06);
+}
+
+.card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.card.is-open .card-img {
+  opacity: 1;
+  transition-delay: 140ms;
+}
+
+.card.is-matched .card-front {
+  box-shadow: inset 0 0 0 4rpx var(--color-surface), inset 0 0 0 11rpx var(--color-primary);
+}
+
+/* ---------- 提示 ---------- */
+.hint {
+  margin: 24rpx 0 8rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* 结算态牌面就是成绩单，按钮要跟牌面拉开，别贴着最后一行牌 */
+.actions--done {
+  margin-top: 44rpx;
+}
+
+/* 减弱动效：只保留淡入 */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+
+  .card-inner,
+  .card-img {
+    transition-duration: 1ms;
+  }
+}

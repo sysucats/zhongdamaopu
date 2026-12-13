@@ -1,6 +1,6 @@
 // pages/manage/pageSettings/pageSettings.js
 import { checkAuth } from "../../../utils/user";
-import { getGlobalSettings } from "../../../utils/page";
+import { getGlobalSettings, normalizeTabOrder } from "../../../utils/page";
 import api from "../../../utils/cloudApi";
 import desc from "./desc";
 
@@ -88,6 +88,12 @@ Page({
     delete settings._id;
     delete settings.openid;
     delete settings.mdate;
+    // tab 的 key 改过名，旧配置里还是旧 key，这里翻成新 key 再渲染，
+    // 管理员一保存就会把新 key 写回云端。
+    if (settings.tabBarCtrl) {
+      settings.tabBarCtrl.fullTab = normalizeTabOrder(settings.tabBarCtrl.fullTab);
+      settings.tabBarCtrl.ctrlTab = normalizeTabOrder(settings.tabBarCtrl.ctrlTab);
+    }
     this.setDefaultValues(settings);
     settings = this.sortMap(settings, desc);
     for (const i in settings) {

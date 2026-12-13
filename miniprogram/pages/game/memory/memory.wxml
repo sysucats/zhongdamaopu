@@ -1,0 +1,104 @@
+<!-- pages/game/memory/memory.wxml -->
+<import src="../rankBlock.wxml" />
+<view class="memory-page">
+
+  <!-- 开始页：先选难度 -->
+  <view wx:if="{{status === 'ready'}}" class="ready-page">
+    <view class="head">
+      <view class="head-title">记忆翻牌</view>
+      <view class="head-sub">翻开两张牌，找出同一只{{gameText.share_cat_default}}</view>
+    </view>
+
+    <view class="ready-cards">
+      <view class="ready-card {{selectedPairs === 6 ? 'active' : ''}}" data-pairs="6" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 40ms">
+        <view class="ready-card-title">轻松 · 6 对</view>
+        <view class="ready-card-desc">12 张牌，先熟悉一下</view>
+      </view>
+      <view class="ready-card {{selectedPairs === 8 ? 'active' : ''}}" data-pairs="8" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 100ms">
+        <view class="ready-card-title">进阶 · 8 对</view>
+        <view class="ready-card-desc">16 张牌，需要一点记忆力</view>
+      </view>
+      <view class="ready-card {{selectedPairs === 12 ? 'active' : ''}}" data-pairs="12" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 160ms">
+        <view class="ready-card-title">高手 · 12 对</view>
+        <view class="ready-card-desc">24 张牌，挑战过目不忘</view>
+      </view>
+    </view>
+
+    <view class="ready-best">当前难度最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
+    <template is="rank-block" data="{{scope: selectedPairs + ' 对', type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+  </view>
+
+  <view wx:elif="{{status === 'loading'}}" class="state-box">
+    <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
+    <view class="state-text">正在挑一组猫猫照片...</view>
+  </view>
+
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view class="state-title">喵，翻牌没打开</view>
+    <view class="state-text">{{errorText}}</view>
+    <button class="primary-btn state-btn" bindtap="restart">再试一次</button>
+  </view>
+
+  <block wx:else>
+    <view class="head">
+      <view class="head-title">
+        {{status === 'result' ? '全部配对成功' : '记忆翻牌'}}
+        <text wx:if="{{status === 'result' && result.isNew}}" class="head-new">新纪录</text>
+      </view>
+      <view class="head-sub">{{status === 'result' ? '这一局记住了 ' + pairs + ' 只猫猫' : '记住位置，配出全部猫猫'}}</view>
+    </view>
+
+    <view wx:if="{{status === 'playing'}}" class="difficulty">
+      <view class="difficulty-item {{pairs === 6 ? 'active' : ''}}" data-pairs="6" bindtap="onDifficulty">6 对</view>
+      <view class="difficulty-item {{pairs === 8 ? 'active' : ''}}" data-pairs="8" bindtap="onDifficulty">8 对</view>
+      <view class="difficulty-item {{pairs === 12 ? 'active' : ''}}" data-pairs="12" bindtap="onDifficulty">12 对</view>
+    </view>
+
+    <view class="stats">
+      <view class="stat">
+        <text class="stat-num">{{status === 'result' ? result.score : matchedPairs + '/' + pairs}}</text>
+        <text class="stat-label">{{status === 'result' ? '得分' : '已配对'}}</text>
+      </view>
+      <view class="stat stat-center">
+        <text class="stat-num">{{moves}}</text>
+        <text class="stat-label">翻牌次数</text>
+      </view>
+      <view class="stat stat-right">
+        <text class="stat-num">{{status === 'result' ? result.msText : elapsedText}}</text>
+        <text class="stat-label">用时</text>
+      </view>
+    </view>
+
+    <view class="board" style="width: {{boardWidth}}rpx; gap: {{gap}}rpx;">
+      <view
+        wx:for="{{cards}}"
+        wx:key="uid"
+        class="card {{item.faceUp || item.matched ? 'is-open' : ''}} {{item.matched ? 'is-matched' : ''}}"
+        style="width: {{cell}}rpx; height: {{cell}}rpx; animation-delay: {{index * 16}}ms;"
+        data-index="{{index}}"
+        bindtap="flipCard"
+        aria-role="button"
+        aria-label="第{{index + 1}}张牌"
+      >
+        <view class="card-inner">
+          <view class="card-face card-back">
+            <view class="card-back-badge"><text class="card-back-mark">咪</text></view>
+          </view>
+          <view class="card-face card-front">
+            <image wx:if="{{item.url}}" class="card-img" src="{{item.url}}" mode="aspectFill"></image>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="hint">{{status === 'result' ? '点击照片可以进入猫猫详情页' : '翻开两张，同一只猫就配对成功；配对后可点开看档案'}}</view>
+
+    <view class="actions {{status === 'result' ? 'actions--done' : ''}}">
+      <button wx:if="{{status === 'result'}}" class="primary-btn" bindtap="restart">再玩一次</button>
+      <button wx:else class="ghost-btn" bindtap="restart">重新开始</button>
+      <button class="ghost-btn" bindtap="changeCats">换一组猫猫</button>
+    </view>
+  </block>
+
+</view>

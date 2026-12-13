@@ -1492,7 +1492,7 @@ Page({
     this.newsModal.hideNewsModal();
     this.setNewsVisited();
     wx.navigateTo({
-      url: `/pages/news/detailNews/detailNews?news_id=${this.data.newsList[0]._id}`,
+      url: `/pages/joy/detailNews/detailNews?news_id=${this.data.newsList[0]._id}`,
     });
   },
   

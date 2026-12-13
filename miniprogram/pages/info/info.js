@@ -251,8 +251,8 @@ Page({
             dot: "true"
           },
           {
-            name: "猫抓板公告",
-            path: "/pages/news/createNews/createNews",
+            name: "猫乐园公告",
+            path: "/pages/joy/createNews/createNews",
             icon: "icon-license"
           },
           {

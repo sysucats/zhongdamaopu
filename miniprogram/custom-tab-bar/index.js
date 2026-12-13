@@ -1,4 +1,4 @@
-import { getGlobalSettings, getCurrentPath } from "../utils/page";
+import { getGlobalSettings, getCurrentPath, normalizeTabOrder } from "../utils/page";
 import { sleep } from "../utils/utils";
 import { checkCanFullTabBar } from "../utils/user";
 import tab from "./tab";
@@ -42,8 +42,8 @@ Component({
       wx.setStorageSync('tabBarOrder', Object.keys(tab));
       return;
     }
-    const fullTab = settings.fullTab.split(',');
-    const ctrlTab = new Map(settings.ctrlTab.split(',').map(i => [i, true]));
+    const fullTab = normalizeTabOrder(settings.fullTab).split(',');
+    const ctrlTab = new Map(normalizeTabOrder(settings.ctrlTab).split(',').map(i => [i, true]));
     var minTab = fullTab.filter(x => ctrlTab.get(x) === undefined);
     // console.log("tabBar", ctrlTab, minTab, fullTab);
     // 根据用户类型来确定底Tab

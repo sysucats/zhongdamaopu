@@ -1,0 +1,115 @@
+<!-- pages/game/puzzle/puzzle.wxml -->
+<import src="../rankBlock.wxml" />
+<view class="puzzle-page">
+
+  <!-- 开始页：先选难度 -->
+  <view wx:if="{{status === 'ready'}}" class="ready-page">
+    <view class="head">
+      <view class="head-title">猫咪拼图</view>
+      <view class="head-sub">挑个难度，把{{gameText.share_cat_default}}拼回原样</view>
+    </view>
+
+    <view class="ready-cards">
+      <view class="ready-card {{selectedN === 3 ? 'active' : ''}}" data-n="3" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 40ms">
+        <view class="ready-card-title">3×3</view>
+        <view class="ready-card-desc">轻松入门 · 9 块碎片</view>
+      </view>
+      <view class="ready-card {{selectedN === 4 ? 'active' : ''}}" data-n="4" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 100ms">
+        <view class="ready-card-title">4×4</view>
+        <view class="ready-card-desc">有点挑战 · 16 块碎片</view>
+      </view>
+      <view class="ready-card {{selectedN === 5 ? 'active' : ''}}" data-n="5" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 160ms">
+        <view class="ready-card-title">5×5</view>
+        <view class="ready-card-desc">高手难度 · 25 块碎片</view>
+      </view>
+    </view>
+
+    <view class="ready-best">当前难度最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <button class="primary-btn ready-start" bindtap="startFromReady">开始拼图</button>
+    <template is="rank-block" data="{{scope: selectedN + '×' + selectedN, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+  </view>
+
+  <view wx:elif="{{status === 'loading'}}" class="state-box">
+    <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
+    <view class="state-text">正在挑一张猫猫照片...</view>
+  </view>
+
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view class="state-title">喵，拼图没打开</view>
+    <view class="state-text">{{errorText}}</view>
+    <button class="primary-btn" bindtap="restart">再试一次</button>
+  </view>
+
+  <block wx:elif="{{status === 'playing' || status === 'result'}}">
+    <view class="head">
+      <view wx:if="{{status === 'result'}}" class="head-title">拼好啦<text wx:if="{{result.isNew}}" class="head-new">新纪录</text></view>
+      <view wx:else class="head-title">猫咪拼图</view>
+      <view class="head-sub">{{status === 'result' ? '这是「' + result.catName + '」' : '把' + gameText.share_cat_default + '拼回原样'}}</view>
+    </view>
+
+    <view wx:if="{{status === 'playing'}}" class="difficulty">
+      <view class="difficulty-item {{n === 3 ? 'active' : ''}}" data-n="3" bindtap="onDifficulty">3×3</view>
+      <view class="difficulty-item {{n === 4 ? 'active' : ''}}" data-n="4" bindtap="onDifficulty">4×4</view>
+      <view class="difficulty-item {{n === 5 ? 'active' : ''}}" data-n="5" bindtap="onDifficulty">5×5</view>
+    </view>
+
+    <view class="stats">
+      <view class="stat">
+        <text class="stat-num">{{moves}}</text>
+        <text class="stat-label">步数</text>
+      </view>
+      <view class="stat stat-center">
+        <text class="stat-num">{{status === 'result' ? result.msText : elapsedText}}</text>
+        <text class="stat-label">用时</text>
+      </view>
+      <view class="stat stat-right">
+        <text class="stat-num">{{status === 'result' ? result.score : (best ? best.score + '分' : '暂无')}}</text>
+        <text class="stat-label">{{status === 'result' ? '得分' : '最佳'}}</text>
+      </view>
+    </view>
+
+    <view
+      id="puzzle-board"
+      class="board {{status === 'result' ? 'board--done' : ''}}"
+      style="width: {{boardSize}}rpx; height: {{boardSize}}rpx;"
+      bindtouchstart="onBoardTouchStart"
+      catchtouchmove="onBoardTouchMove"
+      bindtouchend="onBoardTouchEnd"
+      bindtouchcancel="onBoardTouchEnd"
+    >
+      <view
+        wx:for="{{tiles}}"
+        wx:key="pos"
+        class="tile {{item.selected ? 'selected' : ''}} {{item.hovered ? 'hovered' : ''}}"
+        style="{{item.style}}"
+        data-index="{{index}}"
+        aria-role="button"
+        aria-label="第{{index + 1}}块"
+      ></view>
+    </view>
+
+    <view
+      wx:if="{{dragGhost}}"
+      class="drag-ghost"
+      style="left: {{dragGhost.left}}px; top: {{dragGhost.top}}px; width: {{dragGhost.size}}px; height: {{dragGhost.size}}px; {{dragGhost.bg}}"
+    ></view>
+
+    <view wx:if="{{status === 'playing'}}" class="hint">按住一块拖到另一块上交换，也可以点两块互换</view>
+
+    <view wx:if="{{showBigPreview}}" class="peek-full" catchtap="toggleBigPreview">
+      <image class="peek-full-img" src="{{photoUrl}}" mode="aspectFit"></image>
+      <text wx:if="{{status === 'playing'}}" class="peek-penalty">+10s</text>
+    </view>
+
+    <view class="actions {{status === 'result' ? 'actions--done' : ''}}">
+      <button wx:if="{{status === 'result'}}" class="primary-btn" bindtap="restart">再拼一次</button>
+      <button wx:else class="ghost-btn peek-btn" bindtap="toggleBigPreview">{{showBigPreview ? '收起原图' : '看原图（+10s）'}}</button>
+      <button wx:if="{{status === 'playing'}}" class="ghost-btn" bindtap="restart">重新开始</button>
+      <button class="ghost-btn" bindtap="changePhoto">换一张</button>
+    </view>
+
+    <image wx:if="{{photoUrl}}" class="photo-probe" src="{{photoUrl}}" binderror="onPhotoError"></image>
+  </block>
+
+
+</view>

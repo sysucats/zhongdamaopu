@@ -13,9 +13,10 @@
 }
 
 .loading image {
-  width: 165.9rpx;
+  display: block;
+  width: 191rpx;
   height: 90.3rpx;
-  margin: 10rpx 292rpx 200rpx 292rpx;
+  margin: 10rpx auto 200rpx;
 }
 
 /* 更新时间提示 */

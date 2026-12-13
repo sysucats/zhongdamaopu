@@ -1,0 +1,252 @@
+/* pages/game/gameKit.wxss —— 四个小游戏共用的骨架：状态页、标题、选项、按钮、开始页 */
+
+/* ---------- 状态页 ---------- */
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+}
+
+.state-loading {
+  width: 152rpx;
+  height: 72rpx;
+}
+
+.state-title {
+  margin-top: 24rpx;
+  font-size: 34rpx;
+  font-weight: 500;
+  color: var(--color-text-main);
+}
+
+.state-text {
+  margin: 16rpx 0 40rpx;
+  font-size: var(--font-size-chip);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.state-btn {
+  width: 280rpx;
+}
+
+/* ---------- 标题 ---------- */
+.head {
+  text-align: center;
+  margin-bottom: 24rpx;
+}
+
+.head-title {
+  font-size: 42rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--color-text-main);
+}
+
+.head-sub {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.head-new {
+  display: inline-block;
+  margin-left: 16rpx;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 0.4rpx;
+  vertical-align: 6rpx;
+  animation: new-best-pop 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes new-best-pop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 开始页：大标题左对齐，副标题只留一行说明 */
+.ready-page .head {
+  text-align: left;
+  margin-bottom: 28rpx;
+}
+
+.ready-page .head-title {
+  font-size: 52rpx;
+  line-height: 1.16;
+}
+
+.ready-page .head-sub {
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+/* ---------- 局内选项：难度 / 模式 ---------- */
+.difficulty {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-bottom: 24rpx;
+}
+
+.difficulty-item {
+  min-width: 130rpx;
+  padding: 12rpx 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-chip);
+  text-align: center;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.difficulty-item.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+/* ---------- 按钮 ---------- */
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.ghost-btn {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  color: var(--color-text-main);
+  font-size: var(--font-size-body);
+}
+
+.ghost-btn::after {
+  border: none;
+}
+
+.primary-btn {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: var(--font-size-section);
+  font-weight: 500;
+  border: none;
+}
+
+.primary-btn::after {
+  border: none;
+}
+
+.actions .primary-btn {
+  flex: 1;
+  width: auto;
+}
+
+/* ---------- 开始页选项卡 ---------- */
+.ready-page {
+  padding-top: 40rpx;
+}
+
+.ready-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin: 32rpx 0 24rpx;
+}
+
+.ready-card {
+  position: relative;
+  overflow: hidden;
+  padding: 26rpx 28rpx;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, background-color 200ms ease;
+  animation: card-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(18rpx); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 选中：左侧一条主色竖条，边框稍收紧 */
+.ready-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 6rpx;
+  height: 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background-color: var(--color-primary);
+  transform: translateY(-50%);
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ready-card.active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-light);
+}
+
+.ready-card.active::before {
+  height: 48rpx;
+}
+
+/* 按下就在原地收一下，再松手开始 */
+.ready-card--press {
+  transform: scale(0.98);
+}
+
+.ready-card-title {
+  font-size: 33rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--color-text-main);
+}
+
+.ready-card-desc {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.ready-best {
+  margin: 0 4rpx 24rpx;
+  font-size: 22rpx;
+  letter-spacing: 0.2rpx;
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.ready-start {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ready-card,
+  .head-new {
+    animation: none;
+  }
+
+  .ready-card::before {
+    transition-duration: 1ms;
+  }
+}

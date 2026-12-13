@@ -1,0 +1,155 @@
+/* pages/game/puzzle/puzzle.wxss */
+@import "../rankBlock.wxss";
+@import "../gameKit.wxss";
+page {
+  background-color: var(--color-bg-page);
+}
+
+.puzzle-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8rpx 24rpx;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 140rpx;
+}
+
+.stat-center {
+  align-items: center;
+}
+
+.stat-right {
+  align-items: flex-end;
+}
+
+.stat-num {
+  font-size: var(--font-size-page);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-primary-text);
+}
+
+.stat-label {
+  margin-top: 4rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 auto;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background-color: var(--color-gray-normal);
+  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
+}
+
+/* 拼好时棋盘外面套一圈框，中间留白，什么颜色的照片都看得见 */
+.board--done {
+  box-shadow: 0 0 0 4rpx var(--color-surface), 0 0 0 10rpx var(--color-primary);
+}
+
+.tile {
+  box-sizing: border-box;
+  border: 1rpx solid var(--color-border);
+  background-repeat: no-repeat;
+  background-color: var(--color-gray-normal);
+}
+
+.tile.selected {
+  box-shadow: inset 0 0 0 6rpx var(--color-primary);
+}
+
+.tile.hovered:not(.selected) {
+  box-shadow: inset 0 0 0 6rpx var(--color-primary-dark);
+}
+
+/* 拖拽时跟随手指的碎片，事件仍由棋盘接收 */
+.drag-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1rpx solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-repeat: no-repeat;
+  background-color: var(--color-gray-normal);
+  opacity: 0.92;
+  box-shadow: 0 8rpx 24rpx var(--color-ltblack-transparent);
+}
+
+/* 原图：一行缩略；点开后在同一处铺开整张照片，不盖住棋盘、也不会自己消失 */
+/* 看原图：点按钮后在按钮上方原地铺开，代价是本局用时 +10 秒 */
+.peek-full {
+  position: relative;
+  height: 440rpx;
+  margin: 4rpx 0 20rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  background-color: var(--color-gray-normal);
+  animation: peek-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.peek-penalty {
+  position: absolute;
+  right: 16rpx;
+  top: 16rpx;
+  padding: 6rpx 18rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-dark-bg-active);
+  color: var(--color-primary);
+  font-size: var(--font-size-tag);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.peek-full-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes peek-in {
+  from { opacity: 0; transform: translateY(-10rpx) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.hint {
+  margin: 24rpx 0 20rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+/* 拼好时棋盘外面还有一圈外框，按钮要退开一点，别贴上去 */
+.actions--done {
+  margin-top: 44rpx;
+}
+
+/* 「看原图（+10s）」比其他两个按钮字多，压一点字号、让出内边距 */
+.peek-btn {
+  flex: 1.3;
+  padding: 0;
+  font-size: 24rpx;
+}
+
+.photo-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2rpx;
+  height: 2rpx;
+  opacity: 0.01;
+  pointer-events: none;
+}

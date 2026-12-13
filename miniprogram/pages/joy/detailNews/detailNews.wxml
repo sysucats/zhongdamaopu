@@ -1,4 +1,4 @@
-<!--pages/news/detailNews/detailNews.wxml-->
+<!--pages/joy/detailNews/detailNews.wxml-->
 
 <view class='loading' wx:if='{{updateRequest}}'>
     <image src='/pages/public/images/system/loading.gif'></image>

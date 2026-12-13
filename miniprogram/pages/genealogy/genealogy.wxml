@@ -30,7 +30,7 @@
   </view>
 
   <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
-    <view class='iconfont icon-map-pin top-action-icon'></view>
+    <view class='iconfont icon-map top-action-icon top-action-icon-map'></view>
     <text class='top-action-text'>地图</text>
   </view>
 

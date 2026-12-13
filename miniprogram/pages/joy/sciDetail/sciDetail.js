@@ -7,25 +7,27 @@ import { signCosUrl } from "../../../utils/common";
 const cates = ['猫咪救助', '撸猫指南', '猫咪领养', '猫咪喂养', '猫咪健康'];
 const share_text = text_cfg.app_name + ' - ' + text_cfg.science.share_tip;
 
-const app = getApp();
 Page({
-
   /**
    * 页面的初始数据
    */
   data: {
-    cate_current: -1,
+    cate_current: 0,
+    cate_active: cates[0],
+    list: [],
+    count: 0,
   },
 
   /**
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
-    // 切换到该分类
-    const cate_current = options.cate;
+    this.jsData = { qnas: [] };
+
+    const cate_current = Number(options.cate) || 0;
     this.setData({
       cate_current: cate_current,
-      cate_active: cates[cate_current]
+      cate_active: cates[cate_current] || cates[0]
     });
 
     let images = await Promise.all(science_imgs.map(val => signCosUrl(val)));
@@ -51,29 +53,41 @@ Page({
     })
 
     const res = await api.getAllSci({});
-
-    console.log("getAllSci:", res);
-    const data = res;
-    this.setData({
-      qnas: data
-    });
     wx.hideLoading();
+
+    this.jsData.qnas = Array.isArray(res) ? res : [];
+    this.buildList();
+  },
+
+  // 只把当前分类的问答铺到界面上，切分类时整体换一批
+  buildList() {
+    const cate = this.data.cate_active;
+    const list = this.jsData.qnas
+      .filter(item => item.cate === cate)
+      .map((item, i) => ({
+        key: item._id || `q${i}`,
+        question: item.question,
+        answer: item.answer,
+        open: false,
+      }));
+    this.setData({ list, count: list.length });
   },
 
   changeCate(e) {
     // 这个cate是0~n范围内的
     const cate = e.detail.current;
-    console.log("ChangeCate", cate);
     this.setData({
-      cate_active: cates[cate]
+      cate_current: cate,
+      cate_active: cates[cate] || cates[0]
     });
+    this.buildList();
   },
 
-  activateQna(e) {
+  toggleQna(e) {
     const index = e.currentTarget.dataset.index;
-    const setAct = !this.data.qnas[index].active;
+    const open = this.data.list[index].open;
     this.setData({
-      ["qnas[" + index + "].active"]: setAct
+      [`list[${index}].open`]: !open
     })
   }
 })

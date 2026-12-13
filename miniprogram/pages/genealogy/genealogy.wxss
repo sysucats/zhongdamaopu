@@ -322,9 +322,10 @@ scroll-view {
 }
 
 .loading image {
-  width: 165.9rpx;
+  display: block;
+  width: 191rpx;
   height: 90.3rpx;
-  margin: 10rpx 292rpx 200rpx 292rpx;
+  margin: 10rpx auto 200rpx;
 }
 .loadnomore image {
   width: 750rpx;
@@ -537,6 +538,11 @@ scroll-view {
   transform: rotate(90deg);
 }
 
+/* 折页地图比定位针扁：墨迹高 751/1024，pin 是 871/1024，同字号会小一圈，放大到 40 才齐 */
+.top-action-icon-map {
+  font-size: 40rpx;
+}
+
 /* 名字：收起时宽度、外边距、透明度一起收，和胶囊变窄同步 */
 .top-action-text {
   flex-shrink: 0;
@@ -576,6 +582,11 @@ scroll-view {
 /* 筛选图标转了 90°，横向占用的是它原本的纵向——那个方向墨迹正好在 em 中心，不用补 */
 .search-row.compact .top-action-icon-sort {
   transform: rotate(90deg);
+}
+
+/* 地图图标放大到 40rpx，居中的负边距跟着按 40 的一半重算 */
+.search-row.compact .top-action-icon-map {
+  margin: -20rpx 0 0 -20rpx;
 }
 
 .filter-count {

@@ -176,6 +176,17 @@ module.exports = {
     leaderboard: {
       share_tip: "榜单",
     },
+    // 猫乐园小游戏，pages/game/*
+    game: {
+      guess_sub: "看照片，认出这是哪只校园猫",
+      guess_tip: "这是哪只校园猫咪？",
+      share_cat_default: "校园猫猫",
+      // 猫乐园首页的小游戏卡片说明
+      desc_guess: "看照片认出校园猫",
+      desc_puzzle: "交换碎片拼回原样",
+      desc_memory: "翻牌找出同一只猫",
+      desc_merge: "同级相遇合成更高",
+    },
     // 特邀用户，pages/inviteUser/inviteUser
     inviteUser: {
       share_tip: "该分享无法激活特邀哦",

@@ -1,0 +1,40 @@
+<!-- pages/game/rankBlock.wxml —— 四个小游戏共用的成绩榜，页面里 import 后 include -->
+<template name="rank-block">
+  <view class="rank-block">
+    <view class="rank-head">
+      <view class="rank-head-text">
+        <text class="rank-title">成绩榜</text>
+        <text class="rank-scope">{{type === 'total' ? '全部玩法' : scope}}</text>
+      </view>
+      <view class="rank-switch">
+        <view class="rank-switch-item {{type === 'best' ? 'active' : ''}}" data-type="best" bindtap="onRankType">最高</view>
+        <view class="rank-switch-item {{type === 'total' ? 'active' : ''}}" data-type="total" bindtap="onRankType">总分</view>
+      </view>
+    </view>
+
+    <view wx:if="{{loading}}" class="rank-state">正在读榜单…</view>
+    <view wx:elif="{{error}}" class="rank-state">榜单暂时打不开，稍后再看</view>
+    <view wx:elif="{{!list.length}}" class="rank-state">还没有人上榜，来拿第一</view>
+    <view wx:else class="rank-rows">
+      <view
+        wx:for="{{list}}"
+        wx:key="openid"
+        class="rank-row {{item.isMe ? 'me' : ''}}"
+      >
+        <text class="rank-no {{index < 3 ? 'top' : ''}}">{{index + 1}}</text>
+        <image wx:if="{{item.avatarUrl}}" class="rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="rank-avatar rank-avatar-empty">猫</view>
+        <text class="rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
+        <text wx:if="{{type === 'total'}}" class="rank-meta">{{item.plays}} 个玩法</text>
+        <text wx:elif="{{item.roundsText}}" class="rank-meta">{{item.roundsText}}</text>
+        <text class="rank-score">{{item.value}} 分</text>
+      </view>
+    </view>
+
+    <view wx:if="{{mine && mine.rank > 10}}" class="rank-mine">
+      <text class="rank-no">{{mine.rank}}</text>
+      <text class="rank-mine-name">我的排名</text>
+      <text class="rank-score">{{mine.value}} 分</text>
+    </view>
+  </view>
+</template>
