@@ -1,6 +1,6 @@
 // miniprogram/pages/info/reward/reward.js
 import { text as text_cfg, reward_img } from "../../../config";
-import { checkCanReward } from "../../../utils/user";
+import { checkCanReward, checkCanAds } from "../../../utils/user";
 import { getGlobalSettings } from "../../../utils/page";
 import { signCosUrl } from "../../../utils/common";
 const share_text = text_cfg.app_name + ' - ' + text_cfg.reward.share_tip;
@@ -29,6 +29,7 @@ Page({
     rewardLoading: true,
     rewardLoadError: '',
     canReward: false,
+    canAds: false,
   },
 
   jsData: {
@@ -39,9 +40,8 @@ Page({
   onLoad: async function (option) {
     this.loadReward();
     // 是否开启
-    this.setData({
-      canReward: await checkCanReward()
-    });
+    const [canReward, canAds] = await Promise.all([checkCanReward(), checkCanAds()]);
+    this.setData({ canReward, canAds });
 
     // 设置广告ID
     const ads = await getGlobalSettings('ads') || {};

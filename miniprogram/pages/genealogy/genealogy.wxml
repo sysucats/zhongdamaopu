@@ -199,7 +199,7 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{adStep && (index+1)%adStep===0}}" class="card-ad {{ad_show['ad-'+(index+1)]? '': 'hidden'}}">
+    <view wx:if="{{adStep && canAds && (index+1)%adStep===0}}" class="card-ad {{ad_show['ad-'+(index+1)]? '': 'hidden'}}">
       <ad-custom class="card-ad-inner" unit-id="{{ad.banner}}" ad-intervals="120"
       bind:load="adLoad" bind:error="adError" data-ad_id='ad-{{(index+1)}}'></ad-custom>
     </view>

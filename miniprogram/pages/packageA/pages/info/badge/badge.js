@@ -1,5 +1,6 @@
 import {
-  getUser
+  getUser,
+  checkCanAds
 } from "../../../../../utils/user";
 import {
   deepcopy,
@@ -28,6 +29,7 @@ Page({
     nextFreeBadgesMins: 0,
     todayPicLimit: 3,
     todayVideoLimit: 6,
+    canAds: false,
   },
 
   jsData: {
@@ -52,6 +54,9 @@ Page({
    * 生命周期函数--监听页面加载
    */
   async onLoad() {
+    checkCanAds()
+      .then(can => this.setData({ canAds: !!can }))
+      .catch(error => console.warn('读取广告位权限失败', error));
     this.loadBadgeProbs()
     await this.loadUser()
     await this.loadAD()

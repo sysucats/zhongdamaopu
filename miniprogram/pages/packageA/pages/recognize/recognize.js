@@ -13,6 +13,7 @@ import {
 
 import drawUtils from "../../../../utils/draw";
 import { signPhotoUrls } from  "../../../../utils/cat";
+import { checkCanAds } from "../../../../utils/user";
 import api from "../../../../utils/cloudApi";
 
 const share_text = text_cfg.app_name + ' - ' + text_cfg.recognize.share_tip;
@@ -39,6 +40,7 @@ Page({
     catIdx: null, // 在有多只猫猫的图片中，识别的猫猫的编号
     showResultBox: false, // 用来配合动画延时展示resultBox
     showAdBox: true, // 展示banner广告
+    canAds: false, // 广告位权限，判断完再显示
     ad: {},
     text_cfg: text_cfg,
 
@@ -57,6 +59,9 @@ Page({
   },
 
   async onLoad() {
+    checkCanAds()
+      .then(can => this.setData({ canAds: !!can }))
+      .catch(error => console.warn('读取广告位权限失败', error));
     var res = await loadFilter();
     console.log('filterRes:', res);
     this.setData({

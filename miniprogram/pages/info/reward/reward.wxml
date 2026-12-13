@@ -5,7 +5,7 @@
 喵(^･ｪ･^)</text></view>
     <view class="card-actions reward-actions" wx:if="{{canReward}}">
       <button class="form-button with-icon" bindtap="openImg"><text class="iconfont icon-qrcode"></text><text>投喂码</text></button>
-      <button class="form-button primary with-icon" wx:if="{{showAdBlock}}" bindtap="openAd"><text class="iconfont icon-chevrons-right"></text><text>观看广告</text></button>
+      <button class="form-button primary with-icon" wx:if="{{showAdBlock && canAds}}" bindtap="openAd"><text class="iconfont icon-chevrons-right"></text><text>观看广告</text></button>
     </view>
   </view>
 

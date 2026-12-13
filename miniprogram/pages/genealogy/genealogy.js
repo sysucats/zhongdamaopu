@@ -20,7 +20,7 @@ import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
 import config from "../../config";
 import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
-import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment, checkCanUseMap } from "../../utils/user";
+import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment, checkCanUseMap, checkCanAds } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 
 const tipInterval = 24; // 提示间隔时间 hours
@@ -60,6 +60,8 @@ Page({
     // 拍照识别入口的设置是否读回来了：读回来且关掉时，搜索框才把「搜索」两个字露出来
     // （没读完之前先不露，免得先冒出来再被相机顶掉）
     recognizeLoaded: false,
+    // 广告位是否展示：审核模式下对游客隐藏，和上传/便利贴一样判定完再出现
+    canAds: false,
     // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
     // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
@@ -298,6 +300,9 @@ Page({
 
   onShow: function () {
     showTab(this);
+    checkCanAds()
+      .then(can => this.setData({ canAds: !!can }))
+      .catch(error => console.warn('读取广告位权限失败', error));
   },
 
   loadRecognize: async function () {

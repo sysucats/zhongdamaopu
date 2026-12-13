@@ -66,7 +66,7 @@
     </view>
 
     <!-- 领养入口：寻找领养中时展示 -->
-    <button class="form-button with-icon adopt-banner" wx:if="{{cat.adopt === 2}}" bindtap="toApplyAdoption" aria-label="申请领养">
+    <button class="form-button with-icon adopt-banner" wx:if="{{cat.adopt === 2 && canAdopt}}" bindtap="toApplyAdoption" aria-label="申请领养">
       <text class="iconfont icon-home"></text>
       <text>我在等一个家，点我申请领养</text>
     </button>

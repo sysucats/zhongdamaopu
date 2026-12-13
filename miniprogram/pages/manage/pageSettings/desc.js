@@ -31,6 +31,12 @@ const funcTypes = [{
   val: FuncTypes.feedback,
   name: "反馈"
 }, {
+  val: FuncTypes.adopt,
+  name: "领养申请"
+}, {
+  val: FuncTypes.ads,
+  name: "广告位"
+}, {
   val: FuncTypes.joy,
   name: "猫乐园"
 }, {

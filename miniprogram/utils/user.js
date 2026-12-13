@@ -20,6 +20,8 @@ const FuncTypes = {
   rating: "rating",
   reward: "reward",
   feedback: "feedback",
+  adopt: "adopt",
+  ads: "ads",
   joy: "joy",
   fullTab: "fullTab",
 }
@@ -188,6 +190,16 @@ async function checkCanRating() {
   return await _checkFuncEnable(FuncTypes.rating);
 }
 
+// 能否提交领养申请
+async function checkCanAdopt() {
+  return await _checkFuncEnable(FuncTypes.adopt);
+}
+
+// 能否展示广告位
+async function checkCanAds() {
+  return await _checkFuncEnable(FuncTypes.ads);
+}
+
 // 能否进入猫乐园（小游戏）
 async function checkCanJoy() {
   return await _checkFuncEnable(FuncTypes.joy);
@@ -322,6 +334,8 @@ module.exports = {
   checkCanRating,
   checkCanReward,
   checkCanFeedback,
+  checkCanAdopt,
+  checkCanAds,
   checkCanJoy,
   checkCanFullTabBar,
   checkCanShowNews,

@@ -114,7 +114,7 @@
     <view class="content-note footnote">{{text_cfg.recognize.bottom_tip}}</view>
   </view>
 
-  <view id="adBox" wx:if="{{catList.length && showResultBox && showAdBox}}">
+  <view id="adBox" wx:if="{{catList.length && showResultBox && showAdBox && canAds}}">
     <view class="ad-tip content-note">{{text_cfg.recognize.ad_tip}}</view>
     <ad unit-id="{{ad.banner}}" ad-intervals="30" bindload="adLoad" binderror="adError" bindclose="adClose"></ad>
   </view>
