@@ -22,11 +22,17 @@ const funcTypes = [{
   val: FuncTypes.comment,
   name: "便利贴墙"
 }, {
+  val: FuncTypes.rating,
+  name: "评分"
+}, {
   val: FuncTypes.reward,
   name: "打赏投喂"
 }, {
   val: FuncTypes.feedback,
   name: "反馈"
+}, {
+  val: FuncTypes.joy,
+  name: "猫乐园"
 }, {
   val: FuncTypes.fullTab,
   name: "完整TabBar"

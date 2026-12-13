@@ -299,7 +299,7 @@
         <image class="icon" src='/pages/public/images/button/addPhoto.svg'></image>
         <view class="button-text">上传喵照</view>
       </view>
-      <view class="button" bindtap='bindRating'>
+      <view class="button" bindtap='bindRating' wx:if="{{canRating}}">
         <image class="icon" src='/pages/public/images/button/score.svg'></image>
         <view class="button-text">我要评分</view>
       </view>

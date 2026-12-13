@@ -1,5 +1,5 @@
 import { confirmDiscard } from "../../../utils/popup";
-import { getUser } from "../../../utils/user";
+import { getUser, checkCanFeedback } from "../../../utils/user";
 import { deepcopy, formatDate } from "../../../utils/utils";
 import { getUnlockedList, getShowcase, highestUnlockedByCategory, resolveShowcase, setShowcase } from "../../../utils/achievement";
 import config from "../../../config";
@@ -25,6 +25,7 @@ Page({
     selectedAchievement: null,
     unlockedAchv: [],
     pickerSelected: [],
+    canFeedback: false,
 
     // 一些菜单选项
     menu: [
@@ -245,6 +246,10 @@ Page({
   },
 
   onShow() {
+    // 反馈入口跟着权限走：受限人群不显示入口，而不是点进去才拦
+    checkCanFeedback()
+      .then(can => this.setData({ canFeedback: !!can }))
+      .catch(error => console.warn('读取反馈权限失败', error));
     // 从成就页返回时刷新展示位
     if (this.data.user) {
       this.loadShowcase();

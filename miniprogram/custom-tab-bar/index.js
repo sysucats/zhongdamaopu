@@ -1,6 +1,6 @@
 import { getGlobalSettings, getCurrentPath, normalizeTabOrder } from "../utils/page";
 import { sleep } from "../utils/utils";
-import { checkCanFullTabBar } from "../utils/user";
+import { checkCanFullTabBar, checkCanJoy } from "../utils/user";
 import tab from "./tab";
 
 function getTabBarList() {
@@ -48,8 +48,13 @@ Component({
     // console.log("tabBar", ctrlTab, minTab, fullTab);
     // 根据用户类型来确定底Tab
     var order = minTab;
-    if (await checkCanFullTabBar() || !order) {
+    const [canFullTab, canJoy] = await Promise.all([checkCanFullTabBar(), checkCanJoy()]);
+    if (canFullTab || !order) {
       order = fullTab;
+    }
+    // 猫乐园单独判一次：审核模式下游客看不到，不依赖 ctrlTab 有没有配 joy
+    if (!canJoy) {
+      order = order.filter(k => k !== "joy");
     }
 
     if (!order && isTabPath(currentPath)) {

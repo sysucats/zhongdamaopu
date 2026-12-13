@@ -1,6 +1,7 @@
 // miniprogram/pages/joy/joy.js —— 猫乐园：公告 / 科普入口 + 小游戏
 import { text as text_cfg } from "../../config";
 import { showTab } from "../../utils/page";
+import { checkCanJoy } from "../../utils/user";
 import { gameOp } from "../../utils/cloudApi";
 
 // 四个小游戏都在 pages/game 分包里，成绩存在云端 game_record。
@@ -65,8 +66,13 @@ Page({
     this.setData({ games: GAMES.map(game => ({ ...game, statValue: "还没玩过" })) });
   },
 
-  onShow: function () {
+  async onShow() {
     showTab(this);
+    // 分享链接可以绕过底栏直接进本页，这里再判一次
+    if (!await checkCanJoy()) {
+      wx.switchTab({ url: "/pages/genealogy/genealogy" });
+      return;
+    }
     this.refreshBestScores();
   },
 

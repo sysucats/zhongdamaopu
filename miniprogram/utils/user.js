@@ -17,8 +17,10 @@ const UserTypes = {
 const FuncTypes = {
   uploadPhoto: "uploadPhoto",
   comment: "comment",
+  rating: "rating",
   reward: "reward",
   feedback: "feedback",
+  joy: "joy",
   fullTab: "fullTab",
 }
 
@@ -181,6 +183,16 @@ async function checkCanReward() {
   return await _checkFuncEnable(FuncTypes.reward);
 }
 
+// 能否评分
+async function checkCanRating() {
+  return await _checkFuncEnable(FuncTypes.rating);
+}
+
+// 能否进入猫乐园（小游戏）
+async function checkCanJoy() {
+  return await _checkFuncEnable(FuncTypes.joy);
+}
+
 // 能否反馈
 async function checkCanFeedback() {
   return await _checkFuncEnable(FuncTypes.feedback);
@@ -307,8 +319,10 @@ module.exports = {
   getPageUserInfo,
   checkCanUpload,
   checkCanComment,
+  checkCanRating,
   checkCanReward,
   checkCanFeedback,
+  checkCanJoy,
   checkCanFullTabBar,
   checkCanShowNews,
   checkCanUseMap,
