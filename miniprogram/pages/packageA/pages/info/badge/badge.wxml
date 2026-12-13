@@ -42,7 +42,7 @@
   <view class="code-btn" hover-class="hover" bindtap="useBadgeCode">兑换</view>
 </view>
 
-<view class="tip">抽取概率：S级 1%，A级 9%，B级 30%，C级 60%</view>
+<view class="tip" wx:if="{{badgeProbsText}}">抽取概率：{{badgeProbsText}}</view>
 
 <view class="badge-list">
   <view class="badge-list-title">徽章口袋

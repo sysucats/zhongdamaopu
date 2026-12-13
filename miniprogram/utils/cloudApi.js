@@ -148,6 +148,21 @@ async function getBadge(options) {
     unionAction: "getBadge",
   })).result
 }
+// 获取徽章抽取概率（按实际存在的等级折算）
+async function getBadgeProbs() {
+  const app = getApp();
+  return (await app.cloud.function.invoke('unionOp', {
+    unionAction: "getBadgeProbs",
+  })).result
+}
+// 保存各等级抽取权重（管理员）
+async function setBadgeWeights(weights) {
+  const app = getApp();
+  return (await app.cloud.function.invoke('unionOp', {
+    weights,
+    unionAction: "setBadgeWeights",
+  })).result
+}
 // 添加app实例获取
 async function giveBadge(options) {
   const app = getApp();
@@ -386,6 +401,8 @@ module.exports = {
   updateCat,
   getDate,
   getBadge,
+  getBadgeProbs,
+  setBadgeWeights,
   giveBadge,
   genBadgeCode,
   loadBadgeCode,

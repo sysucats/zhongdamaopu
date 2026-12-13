@@ -1,3 +1,5 @@
+const { LEVELS, loadLevelWeights, loadBadgeLevelDict, getLevelWeights } = require('./badgeProbs.js');
+
 module.exports = async (ctx) => {
   // 抽取的个数
   let count = ctx.args.count;
@@ -6,7 +8,7 @@ module.exports = async (ctx) => {
   // 使用的兑换码
   const badgeCode = ctx.args.badgeCode;
   // 兑换的范围
-  let badgeLevel = ['S', 'A', 'B', 'C'];
+  let badgeLevel = LEVELS;
   // 当前用户
   const openid = ctx.args.openid;
 
@@ -33,31 +35,14 @@ module.exports = async (ctx) => {
     badgeLevel = codeItem.badgeLevel.split("");
     reason = `code-${badgeCode}`;
   }
-  // 获取徽章配置
-  const {
-    result: badgeDefCount
-  } = await ctx.cloud.db.collection('badge_def').count({});
-  let badgeDef = [];
-  while (badgeDef.length < badgeDefCount) {
-    const {
-      result: tmp
-    } = await ctx.cloud.db.collection('badge_def').find({}, {
-      skip: badgeDef.length
-    });
-    badgeDef = badgeDef.concat(tmp);
-  }
-
-  // 按照等级来映射一下
-  let badgeLevelDict = {};
-  for (const b of badgeDef) {
-    if (badgeLevelDict[b.level] === undefined) {
-      badgeLevelDict[b.level] = [];
-    }
-    badgeLevelDict[b.level].push(b);
-  }
+  // 获取徽章配置（按照等级来映射一下）和各等级权重
+  const [badgeLevelDict, weights] = await Promise.all([
+    loadBadgeLevelDict(ctx),
+    loadLevelWeights(ctx),
+  ]);
 
   // 等级随机选取的概率
-  const levelProbs = _getProbs(badgeLevel, badgeLevelDict);
+  const levelProbs = getLevelWeights(badgeLevel, badgeLevelDict, weights);
 
   if (!Object.keys(levelProbs).length) {
     return {
@@ -124,22 +109,4 @@ function randomPickWithWeight(weightedDict) {
 function randomPick(arr) {
   const randomIndex = Math.floor(Math.random() * arr.length); // 生成一个0到数组长度之间的随机整数
   return arr[randomIndex]; // 返回随机选中的元素
-}
-
-
-function _getProbs(levels, badgeLevelDict) {
-  const probs = {
-    S: 1,
-    A: 9,
-    B: 30,
-    C: 60
-  };
-  let res = {};
-  for (const key of levels) {
-    if (badgeLevelDict[key] === undefined) {
-      continue;
-    }
-    res[key] = probs[key];
-  }
-  return res;
 }

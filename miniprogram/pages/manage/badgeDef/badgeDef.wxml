@@ -32,6 +32,24 @@
           </view>
         </view>
       </view>
+      <view class="catalog-section weight-setting" wx:if="{{weightRows.length}}">
+        <view class="catalog-heading catalog-main-heading"><view class="section-title">抽取概率</view></view>
+        <view class="quantity-row" wx:for="{{weightRows}}" wx:key="level">
+          <view class="quantity-label">{{item.level}} 级<text class="catalog-count" wx:if="{{!item.hasBadge}}">暂无徽章</text><text class="catalog-count" wx:elif="{{item.auto}}">自动补齐</text></view>
+          <view class="count-field {{item.hasBadge && !item.auto ? '' : 'locked'}}">
+            <input class="count-input" type="digit" value="{{item.value}}" data-level="{{item.level}}" bindinput="onWeightInput" disabled="{{savingWeights || !item.hasBadge || item.auto}}" aria-label="{{item.level}} 级抽取概率，百分比" />
+            <text class="count-unit">%</text>
+          </view>
+        </view>
+        <view class="progress-line weight-bar" aria-hidden="true">
+          <view class="progress-line-fill level-{{item.level}}" wx:for="{{weightRows}}" wx:key="level" style="width: {{item.width}}%"></view>
+        </view>
+        <view class="field-hint" wx:if="{{!weightError}}">{{weightHint}}</view>
+        <view class="form-error" wx:if="{{weightError}}">{{weightError}}</view>
+        <view class="setting-actions">
+          <button class="form-button primary compact with-icon setting-save {{savingWeights || !weightsDirty || weightError ? 'is-disabled' : ''}}" bindtap="saveWeights" loading="{{savingWeights}}" disabled="{{savingWeights || !weightsDirty || !!weightError}}"><text class="iconfont icon-check"></text><text>保存</text></button>
+        </view>
+      </view>
     </block>
     <block wx:else>
       <view class="catalog-error" wx:if="{{catalogError}}">{{catalogError}}</view>
@@ -100,10 +118,10 @@
           </view>
           <slider-control class="thickness-control" min="0" max="20" step="1" value="{{thicknessMm * 10}}" ticks="{{thicknessTicks}}" disabled="{{savingDisplaySettings}}" bind:changing="onThicknessChange" bind:change="onThicknessChange" aria-label="立体厚度，当前 {{thicknessMm}} 毫米，范围 0 到 2 毫米，每步 0.1 毫米" />
           <view class="thickness-limits" aria-hidden="true"><text>0 mm</text><text>2 mm</text></view>
-          <view class="thickness-actions">
+          <view class="setting-actions">
             <button class="form-button compact with-icon {{savingDisplaySettings || thicknessMm <= 0 ? 'is-disabled' : ''}}" data-delta="-0.1" bindtap="stepThickness" disabled="{{savingDisplaySettings || thicknessMm <= 0}}" aria-label="厚度减少 0.1 毫米"><text aria-hidden="true">−</text><text>0.1</text></button>
             <button class="form-button compact with-icon {{savingDisplaySettings || thicknessMm >= 2 ? 'is-disabled' : ''}}" data-delta="0.1" bindtap="stepThickness" disabled="{{savingDisplaySettings || thicknessMm >= 2}}" aria-label="厚度增加 0.1 毫米"><text aria-hidden="true">+</text><text>0.1</text></button>
-            <button class="form-button primary compact with-icon thickness-save {{savingDisplaySettings || thicknessMm === savedThicknessMm ? 'is-disabled' : ''}}" bindtap="saveDisplaySettings" loading="{{savingDisplaySettings}}" disabled="{{savingDisplaySettings || thicknessMm === savedThicknessMm}}"><text class="iconfont icon-check"></text><text>保存</text></button>
+            <button class="form-button primary compact with-icon setting-save {{savingDisplaySettings || thicknessMm === savedThicknessMm ? 'is-disabled' : ''}}" bindtap="saveDisplaySettings" loading="{{savingDisplaySettings}}" disabled="{{savingDisplaySettings || thicknessMm === savedThicknessMm}}"><text class="iconfont icon-check"></text><text>保存</text></button>
           </view>
           <view class="thickness-preview" wx:if="{{previewBadge}}">
             <achievement-badge id="thickness-preview" rotation-mode="auto" badge="{{previewBadge}}" thickness-mm="{{thicknessMm}}" preview="{{true}}" size="320" />

@@ -100,8 +100,14 @@ async function sortBadgeDef(badgeDefs) {
   return badgeDefs;
 }
 
+// 概率取到一位小数：9.09 → 9.1，60 → 60（整数照写）
+function roundRate(rate) {
+  return Math.round(rate * 10) / 10;
+}
+
 export {
   levelOrderMap,
+  roundRate,
   loadBadgeDefMap,
   loadUserBadge,
   loadCatBadge,

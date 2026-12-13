@@ -164,11 +164,6 @@
   font-size: var(--font-size-section);
   line-height: 48rpx;
 }
-.field-picker.locked,
-.count-field.locked .count-input,
-.count-field.locked .count-unit {
-  color: var(--color-gray-max);
-}
 
 /* 规则条件：时间限定、指定猫猫 */
 .condition-block {

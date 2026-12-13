@@ -96,6 +96,12 @@
   flex: 0 0 240rpx;
   width: 240rpx;
 }
+/* 锁定（不可编辑）的输入框与选择器：文字变灰 */
+.field-picker.locked,
+.count-field.locked .count-input,
+.count-field.locked .count-unit {
+  color: var(--color-gray-max);
+}
 .field-hint {
   margin-top: 12rpx;
   color: var(--color-gray-max);
