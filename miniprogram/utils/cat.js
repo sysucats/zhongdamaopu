@@ -62,78 +62,55 @@ async function getAvatar(ids, options) {
   }
 }
 
-// 辅助函数：获取精选照片（支持多猫）
-async function getBestPhoto(ids) {
-  const isMulti = Array.isArray(ids);
-  const cat_ids = isMulti ? ids : [ids];
+// 头像只用到这几个字段，其余字段不必查回来
+const AVATAR_PHOTO_PROJECTION = { _id: 1, cat_id: 1, photo_id: 1, photo_compressed: 1 };
+// 一只猫最多从这么多张精选里随机挑
+const BEST_PHOTO_POOL = 100;
+
+// 逐只猫各查一次，再按猫汇总成 Map（没查到的猫不放进 Map）。
+// 不能把多只猫用 $in 合成一个查询：不写 limit 时只回 100 条，
+// 照片多的猫会把名额占满，排在后面的猫一张都拿不到。
+// 同一轮发出的查询会被 utils/cloud/db.js 合并成一次云函数调用，不会多打网络。
+async function photoPerCat(ids, pick) {
+  const cat_ids = Array.isArray(ids) ? ids : [ids];
   const photoMap = new Map();
-
-  if (cat_ids.length === 0) {
-    return isMulti ? photoMap : null;
-  }
-
-  const query = {
-    cat_id: { $in: cat_ids },
-    verified: true,
-    best: true
-  };
-
-  const { result: photos } = await app.cloud.db.collection('photo').find(query);
-
-  if (Array.isArray(photos)) {
-    // 按 cat_id 对照片进行分组
-    const photosByCat = new Map();
-    for (const p of photos) {
-      if (!photosByCat.has(p.cat_id)) {
-        photosByCat.set(p.cat_id, []);
-      }
-      photosByCat.get(p.cat_id).push(p);
+  // 单只猫查失败只影响它自己（拿不到不写缓存，下次再查），不连累同批其他猫
+  const photos = await Promise.all(cat_ids.map(cat_id => pick(cat_id).catch(err => {
+    console.warn('[getAvatar] 读取照片失败', cat_id, err);
+    return null;
+  })));
+  cat_ids.forEach((cat_id, i) => {
+    if (photos[i]) {
+      photoMap.set(cat_id, photos[i]);
     }
-    // 为每个 cat_id 随机选择一张照片
-    for (const [cat_id, catPhotos] of photosByCat.entries()) {
-      const randomIndex = randomInt(0, catPhotos.length - 1);
-      photoMap.set(cat_id, catPhotos[randomIndex]);
-    }
-  }
-
-  if (isMulti) {
-    return photoMap;
-  } else {
-    return photoMap.get(ids) || null;
-  }
+  });
+  return Array.isArray(ids) ? photoMap : (photoMap.get(ids) || null);
 }
 
-// 辅助函数：获取最新照片（支持多猫）
-async function getLatestPhoto(ids) {
-  const isMulti = Array.isArray(ids);
-  const cat_ids = isMulti ? ids : [ids];
-  const photoMap = new Map();
-
-  if (cat_ids.length === 0) {
-    return isMulti ? photoMap : null;
-  }
-  
-  const query = {
-    cat_id: { $in: cat_ids },
-    verified: true
-  };
-
-  const { result: photos } = await app.cloud.db.collection('photo').find(query, { sort: { mdate: -1 } });
-
-  if (Array.isArray(photos)) {
-    for (const p of photos) {
-      // 有序遍历，首次出现即为该猫最新照片
-      if (!photoMap.has(p.cat_id)) {
-        photoMap.set(p.cat_id, p);
-      }
+// 辅助函数：获取精选照片（支持多猫），每只猫从自己的精选里随机挑一张
+async function getBestPhoto(ids) {
+  return photoPerCat(ids, async (cat_id) => {
+    const { result: photos } = await app.cloud.db.collection('photo').find(
+      { cat_id, verified: true, best: true },
+      { projection: AVATAR_PHOTO_PROJECTION, limit: BEST_PHOTO_POOL }
+    );
+    if (!Array.isArray(photos) || photos.length === 0) {
+      return null;
     }
-  }
-  
-  if (isMulti) {
-    return photoMap;
-  } else {
-    return photoMap.get(ids) || null;
-  }
+    // randomInt 不含上界，传 length 才能选到最后一张
+    return photos[randomInt(0, photos.length)];
+  });
+}
+
+// 辅助函数：获取最新照片（支持多猫），每只猫取 mdate 最新的一张
+async function getLatestPhoto(ids) {
+  return photoPerCat(ids, async (cat_id) => {
+    const { result: photos } = await app.cloud.db.collection('photo').find(
+      { cat_id, verified: true },
+      { projection: AVATAR_PHOTO_PROJECTION, sort: { mdate: -1 }, limit: 1 }
+    );
+    return (Array.isArray(photos) && photos[0]) || null;
+  });
 }
 
 // 仅签名头像必要字段
