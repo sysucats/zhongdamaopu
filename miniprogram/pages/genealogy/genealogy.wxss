@@ -410,6 +410,7 @@ scroll-view {
 
 /* 搜索行：展开时在导航栏下方，滚过阈值后由 collapseNav.wxs 先收窄变矮、再升进胶囊左侧 */
 #search {
+  --nav-gap: var(--space-sm);
   position: fixed;
   top: var(--search-top, 0);
   left: 0;
@@ -419,13 +420,21 @@ scroll-view {
   padding: 0 var(--space-lg);
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--nav-gap);
   will-change: transform;
 }
 
-/* 搜索框本体见 components/searchBar。常态收成一枚放大镜，点开后（.compact 时）占满剩下的宽度 */
+/* 这一排四个胶囊取同一个宽度：行内容宽减去三个间隔再四等分。
+   不用 flex: 1 1 0 均分 —— 那样 flex-basis 会被元素自己的 padding / border 顶到 26rpx 以上，
+   带 12rpx 内边距的入口会比搜索框宽出一截，四个就不齐了 */
+.search-field,
+.top-action {
+  flex: 0 0 auto;
+  width: calc(25% - var(--nav-gap) * 0.75);
+}
+
+/* 搜索框本体见 components/searchBar。常态和三个入口同宽，点开后（.compact 时）占满三个圆钮之外的宽度 */
 .search-field {
-  flex: 1 1 auto;
   min-width: 80rpx;
 }
 
@@ -443,9 +452,9 @@ scroll-view {
   color: var(--color-black-min);
 }
 
-/* 没有输入框时：放大镜和相机各占一半。两边都用 flex:1 严格均分，
-   竖线画在相机格的 left:0，也就是两格交界处 —— 内容盒 81 + 左边框 1 = 82，
-   正好是 164rpx 胶囊的几何中心。写死宽度会让两格差 2rpx，肉眼就看得出来 */
+/* 没有输入框时：放大镜和相机各占一半。两边都用 flex: 1 1 0 严格均分，
+   竖线画在相机格的 left:0，也就是两格交界处，正好落在胶囊的几何中心。
+   如果给其中一格写死宽度，两格会差 2rpx，肉眼就看得出来 */
 .recognize-btn.solo {
   flex: 1 1 0;
   width: auto;
@@ -475,15 +484,14 @@ scroll-view {
   line-height: 1;
 }
 
-/* 顶栏入口：常态是「图标 + 名字」的胶囊，三个等宽（686 = 搜索 164 + 3×158 + 3×16）；
-   收起来时宽度收到与高一致，只剩图标。宽度跟 --search-h 走，所以上滑收进胶囊那一行时跟着一起变矮变圆 */
+/* 顶栏入口：常态是「图标 + 名字」的胶囊，宽度与搜索框同宽（见上面的四等分规则）；
+   收起来时宽度收到与高一致，只剩图标。高度跟 --search-h 走，
+   所以上滑收进胶囊那一行时跟着一起变矮变圆 */
 .top-action {
   position: relative;
-  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 158rpx;
   height: var(--search-h, 80rpx);
   padding: 0 12rpx;
   border-radius: var(--radius-pill);
@@ -555,7 +563,14 @@ scroll-view {
     opacity 0.12s linear;
 }
 
+/* 收起：三个入口不再等分，改回定宽圆钮（宽度跟高度一致），剩下的宽度全给搜索框 */
+.search-row.compact .search-field {
+  flex: 1 1 auto;
+  width: auto;
+}
+
 .search-row.compact .top-action {
+  flex: 0 0 auto;
   width: var(--search-h, 80rpx);
   padding: 0;
 }
