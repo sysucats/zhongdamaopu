@@ -170,7 +170,7 @@ function reasonOf(cat, scored, ctx) {
     case "notes":
       return { icon: "icon-checklist", text: `${cat.notes || 0}` };
     case "pop":
-      return { icon: "icon-fire", text: `${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}` };
+      return { icon: "icon-flame", text: `${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}` };
     default:
       return campusReason(cat);
   }

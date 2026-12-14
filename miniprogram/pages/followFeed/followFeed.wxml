@@ -48,7 +48,7 @@
 
   <view class="selected-cat" wx:if="{{currentCatId}}">
     <view class="cat-name">{{currentCatName}}的动态：</view>
-    <view class="iconfont icon-close" bind:tap="closeThisCatFeed"></view>
+    <view class="iconfont icon-x" bind:tap="closeThisCatFeed"></view>
   </view>
   
   <block wx:for="{{feed}}" wx:for-item="feedItem" wx:key="_id" wx:for-index="outerIndex" data-feed-index="{{outerIndex}}">

@@ -254,7 +254,7 @@ Page({
           {
             name: "操作手册",
             path: "guide",
-            icon: "icon-description",
+            icon: "icon-receipt",
             dot: "true"
           },
           {
@@ -280,17 +280,17 @@ Page({
           {
             name: "页面配置",
             path: "/pages/manage/pageSettings/pageSettings",
-            icon: "icon-adjust-horizontal"
+            icon: "icon-adjustments-horizontal"
           },
           {
             name: "友链管理",
             path: "/pages/manage/friendLinks/friendLinks",
-            icon: "icon-relation"
+            icon: "icon-chart-dots-3"
           },
           {
             name: "投喂记录",
             path: "/pages/manage/rewards/rewards",
-            icon: "icon-redpacket"
+            icon: "icon-receipt-yuan"
           },
           {
             name: "照片处理",

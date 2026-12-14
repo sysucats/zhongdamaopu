@@ -201,7 +201,7 @@
           </view>
           
           <view class="card-actions photo-actions">
-            <button class="form-button compact with-icon danger" bindtap="deletePhoto" data-photo="{{item}}"><text class="iconfont icon-clean"></text><text>删除</text></button>
+            <button class="form-button compact with-icon danger" bindtap="deletePhoto" data-photo="{{item}}"><text class="iconfont icon-trash"></text><text>删除</text></button>
             <button class="form-button compact with-icon" bindtap="transferPhoto" data-photo="{{item}}"><text class="iconfont icon-switch-horizontal"></text><text>转移</text></button>
             <button class="form-button compact with-icon review-option {{item.best ? 'marked' : ''}}" bindtap="reverseBest" data-photo="{{item}}" data-index="{{index}}" aria-label="{{item.best ? '取消精选' : '设为精选'}}"><text class="iconfont icon-star"></text><text>精选</text></button>
           </view>

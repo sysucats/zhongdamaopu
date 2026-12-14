@@ -142,11 +142,11 @@
             </block>
             <view class='overlay-counts'>
               <view class='count'>
-                <view class='iconfont icon-fire'></view>
+                <view class='iconfont icon-flame'></view>
                 <text>{{item.popularity + (item.photo_count_total? item.photo_count_total * photoPopWeight: 0) }}</text>
               </view>
               <view class='count' wx:if="{{item.comment_count}}">
-                <view class='iconfont icon-chat'></view>
+                <view class='iconfont icon-message-dots'></view>
                 <text>{{item.comment_count}}</text>
               </view>
             </view>
@@ -173,7 +173,7 @@
           <text>{{item.birthday}}</text>
         </view>
         <view class='line' wx:if="{{item.traits_string}}">
-          <view class='iconfont icon-relation'></view>
+          <view class='iconfont icon-chart-dots-3'></view>
           <text>{{item.traits_string}}</text>
         </view>
         <view class='line' wx:if="{{item.habit}}">

@@ -42,7 +42,7 @@
 
     <!-- 管理员操作固定在底部，长公告不用滑到底才能编辑 -->
     <view class="fixed-action-bar" wx:if="{{showManager && news != 0}}">
-        <button class="form-button danger with-icon action-delete" bindtap='removeNews'><text class="iconfont icon-clean"></text><text>删除</text></button>
+        <button class="form-button danger with-icon action-delete" bindtap='removeNews'><text class="iconfont icon-trash"></text><text>删除</text></button>
         <button class="form-button primary with-icon" bindtap='modifyNews'><text class="iconfont icon-edit"></text><text>编辑公告</text></button>
     </view>
     <view class='verify-box' wx:if='{{err}}'>

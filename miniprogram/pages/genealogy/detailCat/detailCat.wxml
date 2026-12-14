@@ -39,11 +39,11 @@
         <image mode='aspectFill' class='gender' wx:if='{{cat.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
       </block>
       <view class='count first' bindtap="showPopTip" wx:if="{{cat.popularity != undefined}}" data-tip="{{text_cfg.detail_cat.popularity_tip}}">
-        <view class='iconfont icon-fire'></view>
+        <view class='iconfont icon-flame'></view>
         <text> {{cat.popularity + (cat.photo_count_total? cat.photo_count_total * photoPopWeight: 0)}}</text>
       </view>
       <view class='count comment' bindtap="showPopTip"  data-tip="便利贴数">
-        <view class='iconfont icon-chat'></view>
+        <view class='iconfont icon-message-dots'></view>
         <text> {{cat.comment_count || 0}}</text>
       </view>
       <view class='count comment' bindtap="showPopTip" data-tip="粉丝量">
@@ -216,7 +216,7 @@
       <view class="content-card card" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">
         <view class="card-header">
           <view class="card-title">
-            <view class="iconfont icon-relation"></view>
+            <view class="iconfont icon-chart-dots-3"></view>
             猫际关系
           </view>
           <view class="badge-all" bindtap="toRelationGraph">查看图谱</view>
@@ -254,7 +254,7 @@
         <picker bindchange="bindphotoOrderChange" value="{{photoOrderSelected}}" range="{{photoOrderSelectorRange}}" range-key="{{photoOrderSelectorKey}}">
           <view class="picker">
             <text class='type'>{{photoOrderSelectorRange[photoOrderSelected][photoOrderSelectorKey]}}</text>
-            <view class="iconfont icon-adjust-horizontal"></view>
+            <view class="iconfont icon-adjustments-horizontal"></view>
           </view>
         </picker>
       </view>

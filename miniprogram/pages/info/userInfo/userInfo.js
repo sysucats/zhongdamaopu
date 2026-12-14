@@ -56,7 +56,7 @@ Page({
         items: [
           {
             label:"清除缓存",
-            icon:"icon-delete",
+            icon:"icon-eraser",
             action:"clearCache",
             btnAble: false,
           }

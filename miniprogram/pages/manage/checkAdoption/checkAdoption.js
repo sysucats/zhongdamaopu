@@ -30,7 +30,7 @@ Page({
     loadError: '',
     submitting: false,
     canConfirm: true,
-    statusIcon: { pending: 'icon-clock', reviewing: 'icon-edit', approved: 'icon-check', rejected: 'icon-close', cancelled: 'icon-clean' },
+    statusIcon: { pending: 'icon-clock', reviewing: 'icon-edit', approved: 'icon-check', rejected: 'icon-x', cancelled: 'icon-trash' },
     statusDesc: STATUS_DESC,
     // 审核说明编辑弹层
     showReviewPanel: false,
