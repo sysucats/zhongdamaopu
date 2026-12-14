@@ -283,6 +283,11 @@ Page({
             icon: "icon-adjust-horizontal"
           },
           {
+            name: "分享封面",
+            path: "/pages/manage/shareCovers/shareCovers",
+            icon: "icon-photo"
+          },
+          {
             name: "友链管理",
             path: "/pages/manage/friendLinks/friendLinks",
             icon: "icon-relation"

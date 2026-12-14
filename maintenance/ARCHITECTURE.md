@@ -60,6 +60,7 @@ maintenance/scripts/
 ├── deploy.mjs              # npm run deploy：部署 unionOp / timeTrigger + 灌初始数据
 ├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
 ├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
+├── scanSharePages.mjs      # npm run share:scan：扫描主包和分包，生成分享封面清单
 ├── typecheck.mjs           # 字段类型体检：查 date 与 string 混写（退出码 1 = 有问题）
 ├── preview.mjs             # npm run preview：出预览二维码
 └── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
@@ -67,6 +68,17 @@ maintenance/scripts/
 maintenance/migrate/        # 数据导入：dump → ndjson → 云端（用法见该目录 README）
 maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见该目录 README）
 ```
+
+### 分享封面
+
+新增页面在 `app.json` 注册后，把 `onShareAppMessage` / `onShareTimeline` 直接写在 `Page({...})` 里（或同文件的对象变量里再传给 `Page`）。`app.js` 在页面注册时统一给已有的分享回调套上封面，页面不用导入封面工具。
+
+管理页的页面清单 `miniprogram/pages/manage/shareCovers/sharePages.generated.js` 由 `npm run share:scan` 生成，开发者工具编译时不会自动跑，靠下面几道保证不过期：
+- **提交钩子（主力）**：`npm install` 时 `prepare` 脚本把 git 钩子目录指到 `.githooks/`（已自己配过 `core.hooksPath` 的不改，需要的话手动把扫描接进自己的钩子）。提交里动到 `app.json`、页面 js/json、底栏配置或扫描脚本时，`pre-commit` 自动重新扫描，清单有变化就加进同一次提交。扫描失败只提示、不拦提交；
+- `npm run preview` / `npm run upload` 会先扫描；本地调试想实时看到新页面，开着 `npm run share:watch`；
+- 兜底：页面有增删而清单没更新时，分享封面页顶部会提示重新扫描。
+
+归组规则：按目录挂到对应底栏分组，其余归「其他」；父页是上级目录里的同名页或 index 页。packageA 这类分包内部又套一层 `pages/` 的，按去掉分包前缀后的路径归组（`pages/packageA/pages/info/badge` 挂在「关于」下）。页面名称优先取 `navigationBarTitleText`，只有需要备用名称或特殊图源说明时才编辑扫描脚本里的 `details`。
 
 ## 3. 集合清单
 

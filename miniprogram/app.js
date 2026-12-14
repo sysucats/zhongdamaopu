@@ -4,6 +4,14 @@ import { ensureCos } from './utils/common';
 import eventBus from './utils/eventBus';
 import { createMockCloud } from './utils/demo';
 import { createCloud } from './utils/cloud/index';
+import { applyShareCovers } from './utils/shareCovers';
+
+// 在页面注册时统一处理已有分享回调，保持未开通分享的页面不变。
+const nativePage = Page;
+Page = function (options) {
+  applyShareCovers(options);
+  return nativePage(options);
+};
 
 let cloud;
 let demoMode = false;
