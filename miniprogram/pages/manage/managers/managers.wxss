@@ -2,6 +2,7 @@
 @import "../adminPage.wxss";
 @import "/pages/public/wxss/review.wxss";
 @import "/pages/public/wxss/hFilter.wxss";
+@import "/pages/public/wxss/pressRow.wxss";
 
 page {
   background: var(--color-gray-light);
@@ -96,10 +97,9 @@ page {
   gap: var(--space-sm);
   min-width: 0;
   min-height: 88rpx;
-}
-
-.user-edit-hover {
-  opacity: 0.7;
+  /* 按下效果见公共 .press-row，上下不加内边距、保持原行高 */
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .user-name {
