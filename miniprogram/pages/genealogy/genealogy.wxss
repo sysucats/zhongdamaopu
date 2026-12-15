@@ -529,11 +529,6 @@ scroll-view {
   line-height: 1;
 }
 
-/* 双向箭头转 90° 成上下箭头，表示「排序与筛选」 */
-.top-action-icon-sort {
-  transform: rotate(90deg);
-}
-
 /* 折页地图比定位针扁：墨迹高 751/1024，pin 是 871/1024，同字号会小一圈，放大到 40 才齐 */
 .top-action-icon-map {
   font-size: 40rpx;

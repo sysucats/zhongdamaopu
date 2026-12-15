@@ -186,7 +186,7 @@
       <view class="content-card card" wx:if="{{showBadge}}">
         <view class="card-header">
           <view class="card-title">
-            <view class="iconfont icon-diamond"></view>
+            <view class="iconfont icon-award"></view>
             徽章口袋
           </view>
           <view class="badge-btn">
@@ -264,7 +264,7 @@
     <view class='album'>
       <view wx:for="{{album}}" class='album-block' wx:key='date' wx:for-item="albumBlock">
         <view class='header'>
-          <view class='iconfont icon-clock'></view>
+          <view class='iconfont icon-calendar'></view>
           <view class='time'>{{albumBlock.date[0]}}年{{albumBlock.date[1]}}月</view>
           <view wx:if='{{albumBlock.age[0] >= 0 && albumBlock.age[1] >= 0}}' class='age'>{{albumBlock.age[0]}}岁{{albumBlock.age[1]}}个月</view>
         </view>

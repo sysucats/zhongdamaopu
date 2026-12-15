@@ -119,13 +119,12 @@ page {
   font-size: 26rpx;
   line-height: 1;
   color: var(--color-text-muted);
-  transform: rotate(90deg);
   transition: transform 260ms var(--sci-ease), color 200ms ease;
 }
 
 .qna--open .qna-chevron {
   color: var(--color-primary-dark);
-  transform: rotate(-90deg);
+  transform: rotate(180deg);
 }
 
 .qna-answer {

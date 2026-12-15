@@ -79,7 +79,7 @@ Page({
     sorts: [
       { key: 'default', name: '推荐', icon: 'icon-star' },
       { key: 'popularity', name: '热力值', icon: 'icon-flame' },
-      { key: 'notes', name: '留言数', icon: 'icon-message' },
+      { key: 'notes', name: '留言数', icon: 'icon-note' },
       { key: 'photos', name: '照片数', icon: 'icon-photo' },
       { key: 'create_time', name: '入驻时间', icon: 'icon-clock' },
     ],

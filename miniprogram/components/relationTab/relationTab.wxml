@@ -75,7 +75,7 @@
           </view>
         </view>
         <view class="relaCard-right">
-          <text class="iconfont icon-dots"></text>
+          <text class="iconfont icon-dots-vertical"></text>
         </view>
       </view>
     </view>
@@ -88,7 +88,7 @@
           </view>
         </view>
         <view class="relaCard-right" bindtap='openCardMenu' data-index='{{index}}'>
-          <text class="iconfont icon-dots"></text>
+          <text class="iconfont icon-dots-vertical"></text>
         </view>
       </view>
     </view>

@@ -38,7 +38,7 @@
   </view>
 
   <view class='top-action {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{camp.short(filters) ? '，校区：' + camp.short(filters) : ''}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
-    <view class='iconfont icon-switch-horizontal top-action-icon top-action-icon-sort'></view>
+    <view class='iconfont icon-arrows-sort top-action-icon'></view>
     <text class='top-action-text'>筛选</text>
     <view class='filter-count' wx:if="{{camp.short(filters)}}">{{camp.short(filters)}}</view>
     <!-- 「点此进行筛选」提示挂在按钮里，跟着按钮定位（按钮位置随胶囊和搜索栏收起变化） -->
@@ -169,11 +169,11 @@
 
       <view class='info' hover-class="hoverInfo">
         <view class='line' wx:if="{{item.birthday}}">
-          <view class='iconfont icon-clock'></view>
+          <view class='iconfont icon-cake'></view>
           <text>{{item.birthday}}</text>
         </view>
         <view class='line' wx:if="{{item.traits_string}}">
-          <view class='iconfont icon-chart-dots-3'></view>
+          <view class='iconfont icon-mood-smile'></view>
           <text>{{item.traits_string}}</text>
         </view>
         <view class='line' wx:if="{{item.habit}}">

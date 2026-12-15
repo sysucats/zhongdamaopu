@@ -41,7 +41,7 @@
     >
       <view class="qna-head">
         <text class="qna-question">{{item.question}}</text>
-        <view class="qna-chevron iconfont icon-chevron-right"></view>
+        <view class="qna-chevron iconfont icon-chevron-down"></view>
       </view>
       <view wx:if="{{item.open}}" class="qna-answer">{{item.answer}}</view>
     </view>

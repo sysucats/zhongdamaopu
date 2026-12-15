@@ -101,7 +101,7 @@
         <text class="iconfont icon-map-pin"></text><text>移到同一聚集点</text><text class="sheet-row-extra">约 {{sheet.snapText}}</text>
       </view>
       <view class="sheet-row danger" hover-class="sheet-row-hover" wx:if="{{!sheet.missing}}" data-action="clear" bindtap="onSheetAction">
-        <text class="iconfont icon-eraser"></text><text>清除定位</text>
+        <text class="iconfont icon-map-pin-off"></text><text>清除定位</text>
       </view>
     </view>
   </popup>
