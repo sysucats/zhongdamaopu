@@ -64,7 +64,7 @@
     </view>
     <view class="notes">
       <view wx:if="{{!draft && !covers[selected.route]}}" class="content-note">{{description}}</view>
-      <view class="content-note">PNG 或 JPG，建议 1000 × 800 像素，最大 {{maxSizeText}}</view>
+      <view class="content-note">PNG 或 JPG，横版 5∶4，建议 1000 × 800 像素，最大 {{maxSizeText}}</view>
       <view class="form-error" wx:if="{{error}}">{{error}}</view>
     </view>
     <view slot="footer" class="form-actions" wx:if="{{draft || current}}">
