@@ -198,10 +198,12 @@ function buildWxss(used) {
 }
 
 // 解出 wxss 里 woff 各表的原始字节。zlib 的压缩结果可能随 Node 版本不同，
-// 所以 --check 比较解压后的表和其余文本，不比较 base64 字节
+// 所以 --check 比较解压后的表和其余文本，不比较 base64 字节。
+// 换行先归一，避免 Windows 检出成 CRLF 时误判过期
 function normalize(wxss) {
-  const m = wxss.match(/base64,([A-Za-z0-9+/=]+)/);
-  if (!m) return { text: wxss, tables: '' };
+  const text = wxss.replace(/\r\n?/g, '\n');
+  const m = text.match(/base64,([A-Za-z0-9+/=]+)/);
+  if (!m) return { text, tables: '' };
   const woff = Buffer.from(m[1], 'base64');
   const tables = [];
   for (let i = 0, n = woff.readUInt16BE(12); i < n; i++) {
@@ -213,7 +215,7 @@ function normalize(wxss) {
     const data = compLength < origLength ? zlib.inflateSync(raw) : raw;
     tables.push(woff.toString('latin1', e, e + 4) + ':' + data.toString('base64'));
   }
-  return { text: wxss.replace(m[1], ''), tables: tables.join('\n') };
+  return { text: text.replace(m[1], ''), tables: tables.join('\n') };
 }
 
 // ---------- 目录页 ----------
