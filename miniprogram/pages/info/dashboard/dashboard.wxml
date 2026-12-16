@@ -192,7 +192,7 @@
             </view>
           </scroll-view>
           <button class="form-button compact sort-button" bindtap="showSortPicker" aria-label="调整区域排序">
-            <view class="iconfont icon-adjust-horizontal"></view>
+            <view class="iconfont icon-adjustments-horizontal"></view>
           </button>
         </view>
         

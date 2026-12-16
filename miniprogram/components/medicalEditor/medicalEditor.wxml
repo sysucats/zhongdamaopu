@@ -41,7 +41,7 @@
         <view class="image-cell" wx:for="{{form.photos}}" wx:key="index">
           <image class="image-thumb" src="{{photoViews[index]}}" mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
           <view class="image-remove" data-index="{{index}}" catchtap="removePhoto" aria-role="button" aria-label="删除这张照片">
-            <text class="iconfont icon-close"></text>
+            <text class="iconfont icon-x"></text>
           </view>
         </view>
         <view class="image-upload image-upload-tile" wx:if="{{form.photos.length < maxPhotos}}" bindtap="chooseRecordPhotos" aria-role="button" aria-label="添加照片">
@@ -62,7 +62,7 @@
         <view class="owner-input-wrap">
           <input class="field-input owner-input" value="{{form.owner}}" bindinput="onOwnerInput" maxlength="30" placeholder="直接输入用户名" />
           <view class="owner-clear" wx:if="{{form.owner}}" catchtap="clearOwner" aria-role="button" aria-label="清空主导人">
-            <view class="iconfont icon-close"></view>
+            <view class="iconfont icon-x"></view>
           </view>
         </view>
         <view class="owner-pick {{showUserPicker ? 'active' : ''}}" bindtap="toggleUserPicker">选择用户</view>

@@ -33,7 +33,7 @@
       
         <!-- 删除按钮 -->
         <view class="relation-delete-btn" hover-class="button-hover" bindtap='bindRelationTap' data-index='{{index}}' data-type="delete" aria-role="button" aria-label="删除关系">
-          <text class="iconfont icon-clean"></text>
+          <text class="iconfont icon-trash"></text>
         </view>
       </view>
       
@@ -75,7 +75,7 @@
           </view>
         </view>
         <view class="relaCard-right">
-          <text class="iconfont icon-ellipsis"></text>
+          <text class="iconfont icon-dots-vertical"></text>
         </view>
       </view>
     </view>
@@ -88,7 +88,7 @@
           </view>
         </view>
         <view class="relaCard-right" bindtap='openCardMenu' data-index='{{index}}'>
-          <text class="iconfont icon-ellipsis"></text>
+          <text class="iconfont icon-dots-vertical"></text>
         </view>
       </view>
     </view>

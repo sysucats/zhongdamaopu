@@ -7,9 +7,9 @@
     </block>
   </view>
   <text class="cat-chip-name">{{label}}</text>
-  <text wx:if="{{arrow && !removable}}" class="iconfont icon-chevron-right cat-chip-arrow {{multi ? 'down' : ''}}"></text>
+  <text wx:if="{{arrow && !removable}}" class="iconfont {{multi ? 'icon-chevron-down' : 'icon-chevron-right'}} cat-chip-arrow"></text>
   <view wx:if="{{removable}}" class="cat-chip-remove" catchtap="remove" aria-role="button" aria-label="取消关联{{label}}">
-    <text class="iconfont icon-close"></text>
+    <text class="iconfont icon-x"></text>
   </view>
 </template>
 

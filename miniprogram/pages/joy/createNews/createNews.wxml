@@ -34,7 +34,7 @@
       <view class="field-hint news-media-hint">封面图会在公告栏界面显示</view>
       <view wx:if="{{cover != 0}}" class="image-cell">
         <image class="image-preview" src="{{cover.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{cover.path}}" />
-        <view class="image-remove" catchtap="deleteCover" aria-role="button" aria-label="删除封面"><text class="iconfont icon-close"></text></view>
+        <view class="image-remove" catchtap="deleteCover" aria-role="button" aria-label="删除封面"><text class="iconfont icon-x"></text></view>
       </view>
       <view class="image-upload" wx:else bindtap="chooseCover" aria-role="button" aria-label="添加封面">
         <text class="iconfont icon-photo-up upload-icon"></text>
@@ -44,7 +44,7 @@
       <view class="image-grid">
         <view class="image-cell" wx:for="{{photos}}" wx:key="_id">
           <image class="image-thumb" src="{{item.file.path}}" mode="aspectFill" bindtap="previewImg" data-url="{{item.file.path}}" />
-          <view class="image-remove" catchtap="deleteImg" data-index="{{index}}" aria-role="button" aria-label="删除这张图片"><text class="iconfont icon-close"></text></view>
+          <view class="image-remove" catchtap="deleteImg" data-index="{{index}}" aria-role="button" aria-label="删除这张图片"><text class="iconfont icon-x"></text></view>
         </view>
         <view class="image-upload image-upload-tile" wx:if="{{photos.length < 9}}" bindtap="chooseImg" aria-role="button" aria-label="添加图片">
           <text class="iconfont icon-photo-up upload-icon"></text>

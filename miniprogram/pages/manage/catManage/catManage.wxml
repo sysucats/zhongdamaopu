@@ -12,7 +12,7 @@
       <text class="tab-text">信息</text>
     </view>
     <view class="tab {{activeTab === 'relation' ? 'active' : ''}}" bindtap="switchTab" data-tab="relation">
-      <text class="iconfont icon-relation"></text>
+      <text class="iconfont icon-chart-dots-3"></text>
       <text class="tab-text">关系</text>
     </view>
     <view class="tab {{activeTab === 'medical' ? 'active' : ''}}" bindtap="switchTab" data-tab="medical">

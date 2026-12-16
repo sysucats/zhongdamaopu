@@ -61,12 +61,40 @@ maintenance/scripts/
 ├── login.mjs               # npm run login：把 APPID/私钥交给 cpt
 ├── buildNpm.mjs            # npm run build:npm：命令行构建 npm
 ├── typecheck.mjs           # 字段类型体检：查 date 与 string 混写（退出码 1 = 有问题）
+├── icons.mjs               # npm run icons：按代码里用到的图标生成 iconfont.wxss
 ├── preview.mjs             # npm run preview：出预览二维码
 └── upload.mjs              # npm run upload：传开发版（等价开发者工具「上传」）
 
 maintenance/migrate/        # 数据导入：dump → ndjson → 云端（用法见该目录 README）
 maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见该目录 README）
 ```
+
+### 图标
+
+图标来自 [Tabler Icons](https://tabler.io/icons)（版本见根目录 `package.json`）。`pages/public/wxss/iconfont.wxss` 由脚本生成，只含代码里用到的图标，**不要手改**。
+
+**新增或更换一个图标**
+
+1. 先在根目录 `npm install`（只需一次）。
+2. 找到图标的官方名，两种方式任选：
+   - **本地目录页**：运行 `npm run icons`，用浏览器打开生成的 `maintenance/icons/index.html`（不入库）。顶部搜索框按英文名或关键词搜（如 `close`、`fire`、`heart`），「已用」只看项目里用到的，「实心」只看实心款；点一下图标即复制类名，如 `icon-x`。
+   - **让 AI 编程助手找**：直接描述用途，如「给『清除定位』找个 Tabler 图标」。可以让它在 `node_modules/@tabler/icons/icons.json` 里按 `tags` 查，再用 `npm run icons` 校验名字。
+3. 写进代码：
+   ```html
+   <text class="iconfont icon-message-dots"></text>
+   <text class="iconfont {{liked ? 'icon-heart-filled' : 'icon-heart'}}"></text>
+   ```
+   - 元素必须带 `iconfont` 类，脚本只扫带这个类的 `class`。
+   - 实心款在名字后加 `-filled`；不是每个图标都有实心款，目录页「实心」里能看到的才有。
+   - JS 里给图标名要写完整字符串 `'icon-xxx'`，不要写 `'icon-' + name` 这样的拼接，否则脚本扫不到，图标会显示为空白。
+   - 要别的方向就换对应方向的图标（如 `chevron-down`、`dots-vertical`、`arrows-sort`），不要用 `transform: rotate()` 凑。
+4. 运行 `npm run icons`，把重新生成的 `iconfont.wxss` 和代码一起提交。不再用到的图标会自动去掉，不需要单独删。
+
+**出错时**
+
+- `✗ 未知图标 icon-xxx（文件:行号）。相近：…`：名字在当前 Tabler 版本里不存在，照提示换成相近名。
+- `✗ iconfont.wxss 已过期`（`npm run icons:check` 报出）：改了图标引用但没重新生成，运行 `npm run icons` 后再提交。
+- 页面上图标显示为空白：检查元素是否带了 `iconfont` 类、JS 里的名字是否是拼接出来的。
 
 ## 3. 集合清单
 

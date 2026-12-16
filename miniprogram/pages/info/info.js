@@ -214,7 +214,7 @@ Page({
             name: "照片审核",
             path: "/pages/manage/checkPhotos/checkPhotos",
             num: "numChkPhotos",
-            icon: "icon-photo-search"
+            icon: "icon-photo-check"
           },
           {
             name: "定位体检",
@@ -225,13 +225,13 @@ Page({
             name: "领养审核",
             path: "/pages/manage/checkAdoption/checkAdoption",
             num: "numChkAdoptions",
-            icon: "icon-user-share"
+            icon: "icon-home-heart"
           },
           {
             name: "便利贴审核",
             path: "/pages/manage/checkComment/checkComment",
             num: "numChkComments",
-            icon: "icon-checklist"
+            icon: "icon-note"
           },
           {
             name: "反馈处理",
@@ -243,7 +243,7 @@ Page({
             name: "人员管理",
             path: "/pages/manage/managers/managers",
             num: "numMapAccessApps",
-            icon: "icon-user-check"
+            icon: "icon-user-cog"
           },
         ]
       }, {
@@ -254,49 +254,49 @@ Page({
           {
             name: "操作手册",
             path: "guide",
-            icon: "icon-description",
+            icon: "icon-book",
             dot: "true"
           },
           {
             name: "猫乐园公告",
             path: "/pages/joy/createNews/createNews",
-            icon: "icon-license"
+            icon: "icon-bell"
           },
           {
             name: "校区/区域/花色",
             path: "/pages/manage/filters/filters",
-            icon: "icon-current-location"
+            icon: "icon-category"
           },
           {
             name: "猫猫管理",
             path: "/pages/manage/catManage/catManage",
-            icon: "icon-sitemap"
+            icon: "icon-cat"
           },
           {
             name: "徽章管理",
             path: "/pages/manage/badgeDef/badgeDef",
-            icon: "icon-diamond"
+            icon: "icon-award"
           },
           {
             name: "页面配置",
             path: "/pages/manage/pageSettings/pageSettings",
-            icon: "icon-adjust-horizontal"
+            icon: "icon-adjustments-horizontal"
           },
           {
             name: "友链管理",
             path: "/pages/manage/friendLinks/friendLinks",
-            icon: "icon-relation"
+            icon: "icon-link"
           },
           {
             name: "投喂记录",
             path: "/pages/manage/rewards/rewards",
-            icon: "icon-redpacket"
+            icon: "icon-receipt-yuan"
           },
           {
             name: "照片处理",
             path: "/pages/manage/imProcess/imProcess",
             num: "numImProcess",
-            icon: "icon-file-zip"
+            icon: "icon-photo-cog"
           }
         ]
       }

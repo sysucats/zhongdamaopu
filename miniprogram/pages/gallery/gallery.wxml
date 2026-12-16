@@ -82,7 +82,7 @@
         <image class="pc-img" src="{{viewer.url}}" mode="aspectFill"></image>
         <!-- 右上角磨砂胶囊，同首页照片上的「新照片 / 管理」 -->
         <view class="pc-close" hover-class="pc-hover" hover-stay-time="80" bindtap="closeViewer" aria-role="button" aria-label="关闭">
-          <text class="iconfont icon-close"></text>
+          <text class="iconfont icon-x"></text>
         </view>
 
         <!-- 照片底部渐隐层：名字、状态、花色与位置、署名，和首页卡片同一套排布 -->

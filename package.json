@@ -10,9 +10,14 @@
     "test:cloud": "node maintenance/test-cloud/run.mjs",
     "login": "node maintenance/scripts/login.mjs",
     "release": "node wb_code/release.mjs",
-    "release:check": "node wb_code/release.mjs --check"
+    "release:check": "node wb_code/release.mjs --check",
+    "icons": "node maintenance/scripts/icons.mjs",
+    "icons:check": "node maintenance/scripts/icons.mjs --check"
   },
   "devDependencies": {
+    "@tabler/icons": "3.59.0",
+    "@tabler/icons-webfont": "3.59.0",
+    "fonteditor-core": "2.6.3",
     "miniprogram-ci": "^2.1.48"
   }
 }

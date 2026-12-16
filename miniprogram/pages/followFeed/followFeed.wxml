@@ -48,7 +48,7 @@
 
   <view class="selected-cat" wx:if="{{currentCatId}}">
     <view class="cat-name">{{currentCatName}}的动态：</view>
-    <view class="iconfont icon-close" bind:tap="closeThisCatFeed"></view>
+    <view class="iconfont icon-x" bind:tap="closeThisCatFeed"></view>
   </view>
   
   <block wx:for="{{feed}}" wx:for-item="feedItem" wx:key="_id" wx:for-index="outerIndex" data-feed-index="{{outerIndex}}">
@@ -120,7 +120,7 @@
     <!-- 去留言按钮 -->
     <view class="interact-bar">
       <view class="interact-btn" catchtap="toCommentBoard" data-cat_id="{{feedItem.cat._id}}">
-        <text class="iconfont icon-checklist"></text>
+        <text class="iconfont icon-note"></text>
         <text class="interact-num">去{{feedItem.cat.name || '猫猫'}}的便利贴墙</text>
       </view>
     </view>

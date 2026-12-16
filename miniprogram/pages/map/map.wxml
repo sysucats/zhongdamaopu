@@ -64,7 +64,7 @@ module.exports = {
       </view>
     </view>
     <view class="campus-toggle" bindtap="toggleCampusBtns">
-      <text class="iconfont {{campusBtnExpanded ? 'icon-close' : 'icon-map-pin'}}"></text>
+      <text class="iconfont {{campusBtnExpanded ? 'icon-x' : 'icon-map-pin'}}"></text>
     </view>
   </view>
 
