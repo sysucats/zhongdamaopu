@@ -7,7 +7,7 @@ import {
 } from '../../../utils/shareCovers';
 import { groupRows, scannedRoutes } from './sharePages.generated';
 
-const defaultPage = { name: '全站默认封面', route: DEFAULT_SHARE_COVER, timeline: true };
+const defaultPage = { name: '全站默认封面', route: DEFAULT_SHARE_COVER };
 const maxSizeText = MAX_SHARE_COVER_BYTES / 1024 + ' KB';
 const pages = [defaultPage].concat(...groupRows.map(group => group.rows));
 

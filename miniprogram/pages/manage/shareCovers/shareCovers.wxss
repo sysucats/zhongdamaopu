@@ -82,11 +82,6 @@
   text-align: center;
 }
 
-.preview-pair.single {
-  grid-template-columns: min(100%, 40vh);
-  justify-content: center;
-}
-
 .preview-pair .image-thumb {
   width: 100%;
   margin-bottom: var(--space-xs);

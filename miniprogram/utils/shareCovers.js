@@ -58,22 +58,41 @@ export function getShareCover(route, fallback) {
     covers[DEFAULT_SHARE_COVER] || fallback;
 }
 
+// 好友分享的 path 带着页面参数，朋友圈回调不认 path，要转成 query。
+function queryFromPath(path) {
+  const index = typeof path === 'string' ? path.indexOf('?') : -1;
+  return index < 0 ? '' : path.slice(index + 1);
+}
+
+// 所有页面在注册时统一补上好友分享和朋友圈分享，不要求页面自己写回调；
+// 页面写了就沿用它的结果，只补上封面和朋友圈需要的 query。
 export function applyShareCovers(options) {
-  const events = ['onShareAppMessage', 'onShareTimeline'].filter(key => typeof options[key] === 'function');
-  if (!events.length) return;
+  const appMessage = typeof options.onShareAppMessage === 'function' ? options.onShareAppMessage : null;
+  const timeline = typeof options.onShareTimeline === 'function' ? options.onShareTimeline : null;
+
+  options.onShareAppMessage = function (...args) {
+    const share = appMessage?.apply(this, args) || {};
+    const imageUrl = getShareCover(this.route, share.imageUrl);
+    return imageUrl ? { ...share, imageUrl } : share;
+  };
+
+  options.onShareTimeline = function (...args) {
+    // 没单独写朋友圈回调的页面，沿用好友分享的标题和页面参数。
+    const shared = timeline?.apply(this, args) ??
+      (appMessage ? appMessage.call(this, { from: 'menu' }) : null);
+    const share = shared || {};
+    const query = share.query || queryFromPath(share.path);
+    const imageUrl = getShareCover(this.route, share.imageUrl);
+    return {
+      ...(share.title ? { title: share.title } : {}),
+      ...(query ? { query } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+    };
+  };
 
   const originalOnShow = options.onShow;
   options.onShow = function (...args) {
     loadShareCovers().catch(() => {});
     return originalOnShow?.apply(this, args);
   };
-
-  for (const event of events) {
-    const original = options[event];
-    options[event] = function (...args) {
-      const share = original.apply(this, args);
-      const imageUrl = getShareCover(this.route, share?.imageUrl);
-      return imageUrl ? { ...share, imageUrl } : share;
-    };
-  }
 }

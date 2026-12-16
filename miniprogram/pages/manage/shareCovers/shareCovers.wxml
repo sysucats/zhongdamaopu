@@ -48,12 +48,12 @@
 
   <popup show="{{editing}}" footer="{{true}}" close-on-mask="{{!busy}}" bind:close="close" style="--popup-background: var(--color-surface);">
     <popup-header slot="header" title="{{selected.name}}" busy="{{busy}}" bind:close="close" />
-    <view class="preview-pair {{selected.timeline ? '' : 'single'}}" wx:if="{{draft || current}}">
+    <view class="preview-pair" wx:if="{{draft || current}}">
       <view>
         <image class="image-thumb chat-cover" mode="aspectFill" src="{{draft || current}}" bindtap="preview" aria-label="预览原图" />
         <view class="content-note">聊天 · 5∶4</view>
       </view>
-      <view wx:if="{{selected.timeline}}">
+      <view>
         <image class="image-thumb" mode="aspectFill" src="{{draft || current}}" bindtap="preview" aria-label="预览原图" />
         <view class="content-note">朋友圈 · 1∶1</view>
       </view>

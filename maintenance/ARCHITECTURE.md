@@ -72,9 +72,9 @@ maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见�
 
 ### 分享封面
 
-新增页面在 `app.json` 注册后，把 `onShareAppMessage` / `onShareTimeline` 直接写在 `Page({...})` 里（或同文件的对象变量里再传给 `Page`）。`app.js` 在页面注册时统一给已有的分享回调套上封面，页面不用导入封面工具。
+所有页面在 `app.js` 注册时由 `applyShareCovers` 统一补上 `onShareAppMessage` 和 `onShareTimeline`：新增页面只要在 `app.json` 注册就能分享给好友和朋友圈，不用写分享回调。需要自定义标题或参数时照常在 `Page({...})` 里写这两个回调，`app.js` 会沿用页面返回值、套上封面，并把好友分享 `path` 里的参数转成朋友圈的 `query`。
 
-管理页的页面清单 `miniprogram/pages/manage/shareCovers/sharePages.generated.js` 由 `npm run share:scan` 生成，开发者工具编译时不会自动跑，靠下面几道保证不过期：
+管理页的页面清单 `miniprogram/pages/manage/shareCovers/sharePages.generated.js` 按 `app.json` 里的全部页面生成，由 `npm run share:scan` 输出；开发者工具编译时不会自动跑，靠下面几道保证不过期：
 - **提交钩子（主力）**：`npm install` 时 `prepare` 脚本把 git 钩子目录指到 `.githooks/`（已自己配过 `core.hooksPath` 的不改，需要的话手动把扫描接进自己的钩子）。提交里动到 `app.json`、页面 js/json、底栏配置或扫描脚本时，`pre-commit` 自动重新扫描，清单有变化就加进同一次提交。扫描失败只提示、不拦提交；
 - `npm run preview` / `npm run upload` 会先扫描；本地调试想实时看到新页面，开着 `npm run share:watch`；
 - 兜底：页面有增删而清单没更新时，分享封面页顶部会提示重新扫描。
