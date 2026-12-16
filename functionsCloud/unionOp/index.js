@@ -21,6 +21,7 @@ const vaccineOpHandler = require('./vaccineOp.js')
 const manageRelationRulesHandler = require('./manageRelationRules.js')
 const initVaccineTypesHandler = require('./initVaccineTypes.js')
 const getURLHandler = require('./getURL.js')
+const shareCoverHandler = require('./shareCover.js')
 const getTempCOSHandler = require('./getTempCOS.js')
 const getAccessTokenHandler = require('./getAccessToken.js')
 const deleteFilesHandler = require('./deleteFiles.js')
@@ -97,6 +98,7 @@ const actionMap = {
     manageRelationRules: manageRelationRulesHandler,
     initVaccineTypes: initVaccineTypesHandler,
     getURL: getURLHandler,
+    shareCover: shareCoverHandler,
     getTempCOS: getTempCOSHandler,
     getAccessToken: getAccessTokenHandler,
     deleteFiles: deleteFilesHandler,
@@ -217,7 +219,8 @@ exports.main = async (event, context) => {
     // 它们只读中心、不写库。
     const publicFriendLink = action === 'friendLinkOp' &&
         PUBLIC_FRIENDLINK_OPS[String(args.op || '')] === true
-    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !publicFriendLink) {
+    const publicShareCover = action === 'shareCover' && args.op === 'get'
+    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !publicFriendLink && !publicShareCover) {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 

@@ -1,4 +1,5 @@
 @import "/pages/public/wxss/formControls.wxss";
+@import "/pages/public/wxss/pressRow.wxss";
 
 /* pages/manage/catManage/catManage.wxss */
 .container {
@@ -187,7 +188,10 @@
 .search-cat {
   display: flex;
   align-items: center;
+  /* 按下效果见公共 .press-row；这里行贴着下拉框两边，不往外扩（否则 scroll-view 会出横向滚动），也不要圆角 */
+  margin: 0;
   padding: 20rpx;
+  border-radius: 0;
   border-bottom: 1rpx solid var(--color-gray-normal);
 }
 
@@ -195,9 +199,6 @@
   border-bottom: none;
 }
 
-.search-cat:active {
-  background-color: var(--color-gray-light);
-}
 
 .search-cat-avatar {
   width: 80rpx;

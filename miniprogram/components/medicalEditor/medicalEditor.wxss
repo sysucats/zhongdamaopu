@@ -1,5 +1,6 @@
 @import "/pages/public/wxss/formControls.wxss";
 @import "/pages/public/wxss/iconfont.wxss";
+@import "/pages/public/wxss/pressRow.wxss";
 
 .editor-fields {
   box-sizing: border-box;
@@ -81,6 +82,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  /* 按下效果见公共 .press-row；在 scroll-view 里不往外扩，否则会出横向滚动 */
+  margin: 0;
   padding: 14rpx var(--space-xs);
   border-bottom: 1rpx solid var(--color-border);
 }

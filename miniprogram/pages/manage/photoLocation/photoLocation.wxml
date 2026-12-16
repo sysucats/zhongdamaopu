@@ -94,13 +94,13 @@
     <popup-header slot="header" title="{{sheet.title}}" bind:close="closeSheet" />
     <view class="sheet" wx:if="{{sheet}}">
       <image wx:if="{{sheet.thumb}}" class="sheet-photo" src="{{sheet.thumb}}" mode="aspectFill" bindtap="previewSheetPhoto"></image>
-      <view class="sheet-row" hover-class="sheet-row-hover" data-action="fix" bindtap="onSheetAction">
+      <view class="sheet-row press-row" hover-class="press-row-hover" data-action="fix" bindtap="onSheetAction">
         <text class="iconfont icon-current-location"></text><text>{{sheet.missing ? '在地图上补位置' : '在地图上修正'}}</text>
       </view>
-      <view class="sheet-row" hover-class="sheet-row-hover" wx:if="{{sheet.canSnap}}" data-action="snap" bindtap="onSheetAction">
+      <view class="sheet-row press-row" hover-class="press-row-hover" wx:if="{{sheet.canSnap}}" data-action="snap" bindtap="onSheetAction">
         <text class="iconfont icon-map-pin"></text><text>移到同一聚集点</text><text class="sheet-row-extra">约 {{sheet.snapText}}</text>
       </view>
-      <view class="sheet-row danger" hover-class="sheet-row-hover" wx:if="{{!sheet.missing}}" data-action="clear" bindtap="onSheetAction">
+      <view class="sheet-row danger press-row" hover-class="press-row-hover" wx:if="{{!sheet.missing}}" data-action="clear" bindtap="onSheetAction">
         <text class="iconfont icon-map-pin-off"></text><text>清除定位</text>
       </view>
     </view>
