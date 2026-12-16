@@ -128,8 +128,8 @@ const content = [
   `export const scannedRoutes = ${JSON.stringify(routes.map(({ route }) => route))};`,
   '',
 ].join('\n');
-// 开发者工具会监听文件变化，内容不变时避免触发重复编译。
-if (!fs.existsSync(output) || fs.readFileSync(output, 'utf8') !== content) {
+// 开发者工具会监听文件变化，内容不变时避免触发重复编译；Windows 检出成 CRLF 时按同一份内容处理。
+if (!fs.existsSync(output) || fs.readFileSync(output, 'utf8').replace(/\r\n?/g, '\n') !== content) {
   fs.writeFileSync(output, content);
 }
 console.log(`[分享封面] 扫描 ${routes.length} 个页面，已接入 ${pages.length} 个，其中 ${pages.filter(p => p.timeline).length} 个支持朋友圈`);

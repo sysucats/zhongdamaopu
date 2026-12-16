@@ -5,13 +5,23 @@ let covers = {};
 let loadedAt;
 let request;
 
-async function callShareCover(options) {
-  const { result } = await getApp().cloud.function.invoke('unionOp', {
-    ...options,
-    unionAction: 'shareCover',
-  });
-  if (!result || !result.ok) throw new Error(result?.errMsg || '分享封面服务不可用');
-  return result;
+// 上传要写 COS 再回头校验，默认 5s 超时不够
+const UPLOAD_TIMEOUT = 20000;
+
+async function callShareCover(options, timeout) {
+  const transport = timeout ? getApp().cloud.transport : null;
+  const oldTimeout = transport?.timeoutOption;
+  if (transport) transport.setTimeout(timeout);
+  try {
+    const { result } = await getApp().cloud.function.invoke('unionOp', {
+      ...options,
+      unionAction: 'shareCover',
+    });
+    if (!result || !result.ok) throw new Error(result?.errMsg || '分享封面服务不可用');
+    return result;
+  } finally {
+    if (transport) transport.setTimeout(oldTimeout);
+  }
 }
 
 export function loadShareCovers({ fresh = false } = {}) {
@@ -34,7 +44,7 @@ export function loadShareCovers({ fresh = false } = {}) {
 }
 
 export async function saveShareCover(route, image) {
-  const { url } = await callShareCover({ op: image ? 'upload' : 'reset', route, image });
+  const { url } = await callShareCover({ op: image ? 'upload' : 'reset', route, image }, UPLOAD_TIMEOUT);
   request = undefined;
   covers = { ...covers };
   if (url) covers[route] = url;
