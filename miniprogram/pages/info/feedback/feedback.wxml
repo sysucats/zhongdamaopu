@@ -1,7 +1,7 @@
 <view class="feedback-page">
   <view class="feedback-card">
     <view class="card-heading">
-      <view class="card-icon"><text class="iconfont icon-chat"></text></view>
+      <view class="card-icon"><text class="iconfont icon-message-dots"></text></view>
       <view class="card-title">{{text_cfg.feedback.feedback_tip_title}}</view>
     </view>
     <view class="card-description">{{text_cfg.feedback.feedback_tip}}</view>

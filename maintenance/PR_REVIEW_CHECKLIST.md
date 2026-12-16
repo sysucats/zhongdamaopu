@@ -150,6 +150,7 @@ git status --short | grep miniprogram_npm
 - [ ] 新增依赖不引入超包体积风险：确认依赖体积与 tree-shaking 情况，主包大小未逼近 2M 上限
 - [ ] `package-lock.json` 同步提交，锁版本；不允许他人拉代码后 `npm install` 结果不一致
 - [ ] 真机验证：引用新包的页面在真机预览可用（开发者工具的"构建npm"与 CI 构建产物需保持同源）
+- [ ] 动了图标引用的，npm run icons:check 通过
 
 ## 9. 编译校验：miniprogram-ci preview
 

@@ -35,7 +35,7 @@
         <!-- 头像，使用 CSS 变量 --size 控制大小 -->
         <view class="avatar-box">
           <!-- 更多 -->
-          <view wx:if="{{item.isMore}}" class="more-icon"><text class="iconfont icon-ellipsis"></text></view>
+          <view wx:if="{{item.isMore}}" class="more-icon"><text class="iconfont icon-dots"></text></view>
           <!-- 普通头像 -->
           <block wx:else>
             <image class="avatar {{item.gender}}" src="{{item.avatar}}" mode="aspectFill"></image>

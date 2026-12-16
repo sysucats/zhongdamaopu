@@ -168,9 +168,9 @@ function reasonOf(cat, scored, ctx) {
       return { icon: "icon-star", text: d <= 7 ? "新来的" : `建档 ${d} 天` };
     }
     case "notes":
-      return { icon: "icon-checklist", text: `${cat.notes || 0}` };
+      return { icon: "icon-note", text: `${cat.notes || 0}` };
     case "pop":
-      return { icon: "icon-fire", text: `${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}` };
+      return { icon: "icon-flame", text: `${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}` };
     default:
       return campusReason(cat);
   }

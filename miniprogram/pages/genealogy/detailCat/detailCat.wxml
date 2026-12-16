@@ -39,11 +39,11 @@
         <image mode='aspectFill' class='gender' wx:if='{{cat.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
       </block>
       <view class='count first' bindtap="showPopTip" wx:if="{{cat.popularity != undefined}}" data-tip="{{text_cfg.detail_cat.popularity_tip}}">
-        <view class='iconfont icon-fire'></view>
+        <view class='iconfont icon-flame'></view>
         <text> {{cat.popularity + (cat.photo_count_total? cat.photo_count_total * photoPopWeight: 0)}}</text>
       </view>
       <view class='count comment' bindtap="showPopTip"  data-tip="便利贴数">
-        <view class='iconfont icon-chat'></view>
+        <view class='iconfont icon-message-dots'></view>
         <text> {{cat.comment_count || 0}}</text>
       </view>
       <view class='count comment' bindtap="showPopTip" data-tip="粉丝量">
@@ -186,7 +186,7 @@
       <view class="content-card card" wx:if="{{showBadge}}">
         <view class="card-header">
           <view class="card-title">
-            <view class="iconfont icon-diamond"></view>
+            <view class="iconfont icon-award"></view>
             徽章口袋
           </view>
           <view class="badge-btn">
@@ -216,7 +216,7 @@
       <view class="content-card card" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">
         <view class="card-header">
           <view class="card-title">
-            <view class="iconfont icon-relation"></view>
+            <view class="iconfont icon-chart-dots-3"></view>
             猫际关系
           </view>
           <view class="badge-all" bindtap="toRelationGraph">查看图谱</view>
@@ -254,7 +254,7 @@
         <picker bindchange="bindphotoOrderChange" value="{{photoOrderSelected}}" range="{{photoOrderSelectorRange}}" range-key="{{photoOrderSelectorKey}}">
           <view class="picker">
             <text class='type'>{{photoOrderSelectorRange[photoOrderSelected][photoOrderSelectorKey]}}</text>
-            <view class="iconfont icon-adjust-horizontal"></view>
+            <view class="iconfont icon-adjustments-horizontal"></view>
           </view>
         </picker>
       </view>
@@ -264,7 +264,7 @@
     <view class='album'>
       <view wx:for="{{album}}" class='album-block' wx:key='date' wx:for-item="albumBlock">
         <view class='header'>
-          <view class='iconfont icon-clock'></view>
+          <view class='iconfont icon-calendar'></view>
           <view class='time'>{{albumBlock.date[0]}}年{{albumBlock.date[1]}}月</view>
           <view wx:if='{{albumBlock.age[0] >= 0 && albumBlock.age[1] >= 0}}' class='age'>{{albumBlock.age[0]}}岁{{albumBlock.age[1]}}个月</view>
         </view>

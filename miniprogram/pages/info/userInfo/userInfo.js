@@ -41,7 +41,7 @@ Page({
             btnType: "share",
           }, {
             label:"我的领养",
-            icon:"icon-user-share",
+            icon:"icon-home-heart",
             action:"/pages/info/myAdoption/myAdoption",
             btnAble: false,
           }, {
@@ -56,7 +56,7 @@ Page({
         items: [
           {
             label:"清除缓存",
-            icon:"icon-delete",
+            icon:"icon-trash",
             action:"clearCache",
             btnAble: false,
           }
