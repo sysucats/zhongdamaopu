@@ -5,6 +5,12 @@
 // 发版时第一条由 wb_code/release.mjs 自动更新。
 
 const update_log = [{
+  version: "v2.3.2",
+  content: [
+    "喵乐园游戏优化"
+  ],
+  time: "2026/12/18"
+}, {
   version: "v2.3.1",
   content: [
     "新增分享封面管理：可按页面设置分享卡片图，聊天 5:4 与朋友圈 1:1 分别预览，未设置时用全站默认封面",
