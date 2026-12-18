@@ -20,7 +20,7 @@ export const groupRows = [
     {"route":"pages/joy/detailNews/detailNews","name":"公告详情","source":"公告配图","dynamic":true,"timelineOnly":true,"depth":1},
     {"route":"pages/joy/modifyNews/modifyNews","name":"编辑公告","depth":1},
     {"route":"pages/joy/createNews/createNews","name":"创建新公告","depth":1},
-    {"route":"pages/joy/sciDetail/sciDetail","name":"猫咪科普","depth":1},
+    {"route":"pages/joy/sciDetail/sciDetail","name":"猫咪知识","depth":1},
     {"route":"pages/joy/newsList/newsList","name":"公告","depth":1},
   ] },
   { name: "榜单", rows: [

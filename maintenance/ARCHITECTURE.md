@@ -80,6 +80,25 @@ maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见�
 - 兜底：页面有增删而清单没更新时，分享封面页顶部会提示重新扫描。
 
 归组规则：按目录挂到对应底栏分组，其余归「其他」；父页是上级目录里的同名页或 index 页。packageA 这类分包内部又套一层 `pages/` 的，按去掉分包前缀后的路径归组（`pages/packageA/pages/info/badge` 挂在「关于」下）。页面名称优先取 `navigationBarTitleText`，只有需要备用名称或特殊图源说明时才编辑扫描脚本里的 `details`。
+
+### 页面访问守卫
+
+功能整体关闭（审核模式，或 `accessCtrl.disabledFunc` 里完全禁用）或对当前用户不可用时，整页隐藏，避免用户从分享卡片/路径直达不该出现的页面。统一由 `miniprogram/utils/pageAccess.js` 的路由表 + `app.js` 里 `Page()` 包装统一挂到 `onLoad` / `onShow`，**页面代码里不写判断**。
+
+底栏 Tab 页不需要手写规则：`custom-tab-bar/tab.js` 里的每个 Tab 会自动登记为 `tabPage(key)`，判定与自定义 tabBar 共用 `utils/tabBar.js` 的 `getVisibleTabOrder`（综合 `fullTab` / `ctrlTab` / 审核模式 / `joy` 开关）。**底栏没显示的 Tab，页面一定进不去**，包括猫谱首页和关于页；新增 Tab 只改 `tab.js` 即可。关于页在页面设置里禁止隐藏，`getVisibleTabOrder` 也会兜底把它留在可见列表里，避免管理员关不掉审核模式。被拦下的页面跳到当前第一个可见 Tab（首页可见时就是首页），不会跳回被隐藏的页面形成循环。
+
+非 Tab 页面按需在 `PAGE_RULES` 加一行即可：
+
+```js
+"pages/joy/newsList/newsList": FuncTypes.joy,                 // 功能对当前用户不可用就跳走
+"pages/info/reward/reward": closedOnly(FuncTypes.reward),     // 仅审核模式/完全禁用时跳走
+```
+
+- 规则值是 `FuncTypes.x`：与 `checkCanXxx` 同一判定（含受限人群），整页只属于该功能时用。
+- 规则值是 `closedOnly(FuncTypes.x)`：只在功能整体关闭时跳走；日常受限人群仍可进页面看受限提示（如投喂页的「暂时无法投喂」），局部按钮由页面自己的 `checkCanXxx` 控制。
+- 底栏 Tab 规则由 `custom-tab-bar/tab.js` 自动生成，不要手写进 `PAGE_RULES`。
+- 路由支持 `pages/game/*` 这种前缀通配；精确匹配优先。管理端页面（如 `pages/joy/createNews/createNews`）不跟功能开关走，不要列入。
+- 权限判定统一走 `utils/user.js` 的 `checkFuncEnable` / `isFuncClosed`，不要在页面里再写 `if (!await checkCanXxx()) wx.switchTab(...)`。
 ### 图标
 
 图标来自 [Tabler Icons](https://tabler.io/icons)（版本见根目录 `package.json`）。`pages/public/wxss/iconfont.wxss` 由脚本生成，只含代码里用到的图标，**不要手改**。

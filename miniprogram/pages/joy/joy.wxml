@@ -26,14 +26,14 @@
       hover-class="entry-card--press"
       hover-stay-time="70"
       aria-role="button"
-      aria-label="查看科普"
+      aria-label="查看知识"
     >
       <view class="entry-sheen"></view>
       <view class="entry-icon-wrap">
         <view class="iconfont icon-bulb entry-icon"></view>
       </view>
       <view class="entry-body">
-        <text class="entry-title">科普</text>
+        <text class="entry-title">知识</text>
         <text class="entry-sub">流浪猫小知识</text>
       </view>
     </view>

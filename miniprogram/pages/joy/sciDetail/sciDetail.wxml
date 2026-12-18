@@ -1,5 +1,5 @@
 <!--miniprogram/pages/joy/sciDetail/sciDetail.wxml-->
-<mp-navigation-bar loading="{{loading}}" title="猫咪科普"></mp-navigation-bar>
+<mp-navigation-bar loading="{{loading}}" title="猫咪知识"></mp-navigation-bar>
 
 <view class="sci-page">
   <!-- 分类横幅：左右滑动切换，分类名压在图上 -->

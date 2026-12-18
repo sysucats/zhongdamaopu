@@ -5,11 +5,14 @@ import eventBus from './utils/eventBus';
 import { createMockCloud } from './utils/demo';
 import { createCloud } from './utils/cloud/index';
 import { applyShareCovers } from './utils/shareCovers';
+import { applyPageAccess } from './utils/pageAccess';
 
-// 在页面注册时统一处理已有分享回调，保持未开通分享的页面不变。
+// 在页面注册时统一处理已有分享回调，并挂上整页访问守卫（审核模式/功能关闭时跳首页）。
+// 共享回调先包、访问守卫后包：守卫在外层，被拦下的页面不会触发 onShow 里的额外请求。
 const nativePage = Page;
 Page = function (options) {
   applyShareCovers(options);
+  applyPageAccess(options);
   return nativePage(options);
 };
 

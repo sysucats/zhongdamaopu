@@ -1,6 +1,6 @@
-import { getGlobalSettings, getCurrentPath, normalizeTabOrder } from "../utils/page";
+import { getGlobalSettings, getCurrentPath } from "../utils/page";
+import { getVisibleTabOrder, ALL_TABS } from "../utils/tabBar";
 import { sleep } from "../utils/utils";
-import { checkCanFullTabBar, checkCanJoy } from "../utils/user";
 import tab from "./tab";
 
 function getTabBarList() {
@@ -10,15 +10,6 @@ function getTabBarList() {
     list.push(tab[key]);
   }
   return list;
-}
-
-function isTabPath(path) {
-  for (var key in tab) {
-    if (tab[key]["pagePath"] === path) {
-      return true;
-    }
-  }
-  return false;
 }
 
 Component({
@@ -39,33 +30,11 @@ Component({
         list: defaultList,
         showTabBar: true,
       });
-      wx.setStorageSync('tabBarOrder', Object.keys(tab));
+      wx.setStorageSync('tabBarOrder', ALL_TABS);
       return;
     }
-    const fullTab = normalizeTabOrder(settings.fullTab).split(',');
-    const ctrlTab = new Map(normalizeTabOrder(settings.ctrlTab).split(',').map(i => [i, true]));
-    var minTab = fullTab.filter(x => ctrlTab.get(x) === undefined);
-    // console.log("tabBar", ctrlTab, minTab, fullTab);
-    // 根据用户类型来确定底Tab
-    var order = minTab;
-    const [canFullTab, canJoy] = await Promise.all([checkCanFullTabBar(), checkCanJoy()]);
-    if (canFullTab || !order) {
-      order = fullTab;
-    }
-    // 猫乐园单独判一次：审核模式下全部隐藏，不依赖 ctrlTab 有没有配 joy
-    if (!canJoy) {
-      order = order.filter(k => k !== "joy");
-    }
-
-    if (!order && isTabPath(currentPath)) {
-      console.log("no order");
-      wx.showModal({
-        title: 'TabBar错误002',
-        content: `请重进小程序。当前页面：${currentPath}`,
-        showCancel: false
-      });
-      return;
-    }
+    // 与页面守卫同一份可见 tab 判定
+    var order = (await getVisibleTabOrder(settings)) || ALL_TABS;
 
     // 存起来其他地方可以查看
     wx.setStorageSync('tabBarOrder', order)

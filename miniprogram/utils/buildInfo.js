@@ -9,5 +9,5 @@
 
 export const build_info = {
   upstream: "v2.3.2",
-  releasedAt: "2026-12-18T12:16:58+08:00",
+  releasedAt: "2026-12-18T14:17:46+08:00",
 };

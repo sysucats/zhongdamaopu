@@ -170,7 +170,7 @@ module.exports = {
     },
     // 科普页，pages/science/science
     science: {
-      share_tip: "科普",
+      share_tip: "知识",
     },
     // 精选，pages/leaderboard/leaderboard
     leaderboard: {

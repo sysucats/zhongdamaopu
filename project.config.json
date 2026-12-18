@@ -85,7 +85,7 @@
           "query": ""
         },
         {
-          "name": "科普页",
+          "name": "知识页",
           "pathName": "pages/science/science",
           "query": "",
           "scene": null
@@ -121,7 +121,7 @@
           "scene": null
         },
         {
-          "name": "科普分类",
+          "name": "知识分类",
           "pathName": "pages/science/sciDetail/sciDetail",
           "query": "cate=1",
           "scene": null

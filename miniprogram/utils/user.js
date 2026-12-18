@@ -6,8 +6,6 @@ import { signCosUrl } from "./common";
 import config from "../config";
 import api from "./cloudApi";
 
-const app = getApp();
-
 const UserTypes = {
   manager: "manager",
   invited: "invited",
@@ -63,7 +61,7 @@ async function getUserInfo(openid, options) {
   }
 
   // 重新获取
-  const { result } = await app.cloud.db.collection('user').findOne({ openid: openid });
+  const { result } = await getApp().cloud.db.collection('user').findOne({ openid: openid });
   if (!result) {
     console.log("user " + openid + " not existed.");
     return null;
@@ -98,7 +96,7 @@ async function getUserInfoMulti(openids, cacheOptions, retMap) {
 
   // 请求没有的
   if (not_found.length) {
-    var { result: db_res } = await app.cloud.db.collection('user').find({ openid: { $in: not_found } });
+    var { result: db_res } = await getApp().cloud.db.collection('user').find({ openid: { $in: not_found } });
     const score = record => Number(Boolean(record?.userInfo?.nickName)) * 2 + Number(Boolean(record?.userInfo?.avatarUrl));
     for (var user of db_res) {
       const previous = res[user.openid];
@@ -136,6 +134,14 @@ function isAuditMode(accessCtrl) {
   return !(accessCtrl.auditMode === false || accessCtrl.auditMode === "false");
 }
 
+// 受限版本是否作用于当前版本（ctrlVersion 为空或 "*" 表示不限版本）
+function isVersionControlled(accessCtrl) {
+  const ctrlVersion = accessCtrl.ctrlVersion == null || accessCtrl.ctrlVersion === ""
+    ? "*"
+    : accessCtrl.ctrlVersion;
+  return ctrlVersion == "*" || ctrlVersion == config.app_version;
+}
+
 async function _checkFuncEnable(funcName) {
   // 对特定人群、特地版本进行控制
   let accessCtrl = await getGlobalSettings("accessCtrl");
@@ -146,29 +152,35 @@ async function _checkFuncEnable(funcName) {
     return false;
   }
 
-  const { app_version } = config;
-  const ctrlVersion = accessCtrl.ctrlVersion == null || accessCtrl.ctrlVersion === ""
-    ? "*"
-    : accessCtrl.ctrlVersion;
-  if (ctrlVersion != "*" && ctrlVersion != app_version) {
+  if (!isVersionControlled(accessCtrl)) {
     // 版本不匹配，限制不生效（审核模式也一样：只收紧指定的那个版本）
     return true;
   }
 
-  const user = await getUser();
-  const role = roleOf(user);
-
   // 简便审核模式（未配置时按开启处理）：审核期受限功能对所有人隐藏，管理员也不例外，
-  // 要先用「关于页 → 页面设置」关掉才恢复。关掉后按下方的版本、人群与功能配置判定。
+  // 要先用「关于页 → 页面设置」关掉才恢复。放在取用户之前，审核模式不用多查一次用户。
   if (isAuditMode(accessCtrl)) {
     return false;
   }
 
+  const user = await getUser();
+  const role = roleOf(user);
   if (!toList(accessCtrl.ctrlUser).includes(role)) {
     // 不在受限人群里
     return true;
   }
   return !toList(accessCtrl.limitedFunc).includes(funcName);
+}
+
+// 功能是否对所有人关闭：审核模式（命中受限版本）或完全禁用。
+// 页面级守卫用它决定「整页跳首页」：只有功能整体关闭才隐藏整页；
+// 按人群受限的日常模式下页面仍可进（展示受限提示、隐藏局部按钮），由 checkCanXxx 控制。
+async function isFuncClosed(funcName) {
+  const accessCtrl = await getGlobalSettings("accessCtrl");
+  if (!accessCtrl) return false;
+  if (toList(accessCtrl.disabledFunc).includes(funcName)) return true;
+  if (!isVersionControlled(accessCtrl)) return false;
+  return isAuditMode(accessCtrl);
 }
 
 // 能否上传照片
@@ -331,6 +343,8 @@ async function fillUserInfo(items, openidKey, userInfoKey, cacheOptions) {
 module.exports = {
   UserTypes,
   FuncTypes,
+  checkFuncEnable: _checkFuncEnable,
+  isFuncClosed,
   getUser,
   getUserInfo,
   getUserInfoMulti,

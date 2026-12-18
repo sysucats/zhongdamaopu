@@ -1,5 +1,4 @@
 import { getCacheItem, setCacheItem, cacheTime } from "./cache";
-const app = getApp();
 
 function _getSettingCacheKey(setting_id) {
   return `setting-${setting_id}-cache`;
@@ -16,7 +15,7 @@ async function _getSetting(_id, options) {
   if (cacheItem !== undefined) {
     return cacheItem;
   }
-  const { result } = await app.cloud.db.collection('setting').findOne({ _id: _id });
+  const { result } = await getApp().cloud.db.collection('setting').findOne({ _id: _id });
   cacheItem = result
 
   setCacheItem(cacheKey, cacheItem, cacheTime.pageSetting);
