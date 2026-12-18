@@ -1,8 +1,8 @@
 <!-- pages/game/memory/memory.wxml -->
-<import src="../rankBlock.wxml" />
+<import src="../../public/template/rankBlock.wxml" />
 <view class="memory-page">
 
-  <!-- 开始页：先选难度 -->
+  <!-- 开始页：先选模式 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">
     <view class="head">
       <view class="head-title">记忆翻牌</view>
@@ -24,9 +24,9 @@
       </view>
     </view>
 
-    <view class="ready-best">当前难度最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <view class="ready-best">当前模式最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
-    <template is="rank-block" data="{{scope: selectedPairs + ' 对', type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <template is="rank-block" data="{{scope: selectedPairs + ' 对', loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </view>
 
   <view wx:elif="{{status === 'loading'}}" class="state-box">
@@ -97,7 +97,6 @@
     <view class="actions {{status === 'result' ? 'actions--done' : ''}}">
       <button wx:if="{{status === 'result'}}" class="primary-btn" bindtap="restart">再玩一次</button>
       <button wx:else class="ghost-btn" bindtap="restart">重新开始</button>
-      <button class="ghost-btn" bindtap="changeCats">换一组猫猫</button>
     </view>
   </block>
 

@@ -1,12 +1,12 @@
 <!-- pages/game/puzzle/puzzle.wxml -->
-<import src="../rankBlock.wxml" />
+<import src="../../public/template/rankBlock.wxml" />
 <view class="puzzle-page">
 
-  <!-- 开始页：先选难度 -->
+  <!-- 开始页：先选模式 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">
     <view class="head">
       <view class="head-title">猫咪拼图</view>
-      <view class="head-sub">挑个难度，把{{gameText.share_cat_default}}拼回原样</view>
+      <view class="head-sub">挑个模式，把{{gameText.share_cat_default}}拼回原样</view>
     </view>
 
     <view class="ready-cards">
@@ -20,13 +20,13 @@
       </view>
       <view class="ready-card {{selectedN === 5 ? 'active' : ''}}" data-n="5" bindtap="onReadyDifficulty" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 160ms">
         <view class="ready-card-title">5×5</view>
-        <view class="ready-card-desc">高手难度 · 25 块碎片</view>
+        <view class="ready-card-desc">高手模式 · 25 块碎片</view>
       </view>
     </view>
 
-    <view class="ready-best">当前难度最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <view class="ready-best">当前模式最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始拼图</button>
-    <template is="rank-block" data="{{scope: selectedN + '×' + selectedN, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <template is="rank-block" data="{{scope: selectedN + '×' + selectedN, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </view>
 
   <view wx:elif="{{status === 'loading'}}" class="state-box">
@@ -96,20 +96,28 @@
 
     <view wx:if="{{status === 'playing'}}" class="hint">按住一块拖到另一块上交换，也可以点两块互换</view>
 
-    <view wx:if="{{showBigPreview}}" class="peek-full" catchtap="toggleBigPreview">
-      <image class="peek-full-img" src="{{photoUrl}}" mode="aspectFit"></image>
-      <text wx:if="{{status === 'playing'}}" class="peek-penalty">+10s</text>
-    </view>
-
     <view class="actions {{status === 'result' ? 'actions--done' : ''}}">
       <button wx:if="{{status === 'result'}}" class="primary-btn" bindtap="restart">再拼一次</button>
-      <button wx:else class="ghost-btn peek-btn" bindtap="toggleBigPreview">{{showBigPreview ? '收起原图' : '看原图（+10s）'}}</button>
+      <button wx:if="{{status === 'playing'}}" class="ghost-btn" bindtap="toggleBigPreview">看原图</button>
       <button wx:if="{{status === 'playing'}}" class="ghost-btn" bindtap="restart">重新开始</button>
-      <button class="ghost-btn" bindtap="changePhoto">换一张</button>
+      <button class="ghost-btn share-inline" open-type="share">分享这张拼图</button>
+    </view>
+
+    <view wx:if="{{showBigPreview}}" class="peek-cover" catchtap="noop" catchtouchmove="noop">
+      <view class="peek-square">
+        <image class="peek-cover-img" src="{{photoUrl}}" mode="aspectFill"></image>
+      </view>
+      <view class="peek-countdown">
+        <text class="peek-count-num">{{peekLeft}}</text>
+        <text class="peek-count-text">秒后回到拼图 · 用时 +10s</text>
+      </view>
     </view>
 
     <image wx:if="{{photoUrl}}" class="photo-probe" src="{{photoUrl}}" binderror="onPhotoError"></image>
   </block>
+
+  <!-- 隐藏画布：把当前打乱的碎片拼成分享卡片图 -->
+  <canvas type="2d" id="shareCanvas" style="position:fixed;left:-9999px;top:-9999px;width:600px;height:600px;"></canvas>
 
 
 </view>

@@ -46,7 +46,6 @@ Page({
     elapsedText: "0秒",
     best: null,
     result: null,
-    rankType: "best",
     rankError: false, // best 单次最高 / total 总分榜
     rankList: [],
     rankLoading: false,
@@ -97,8 +96,7 @@ Page({
     this.startGame();
   },
 
-  // avoidIds：换一组猫猫时尽量避开上一组
-  async startGame(avoidIds) {
+  async startGame() {
     this.pauseTimer();
     this.clearFlipTimer();
     this.jsData.first = -1;
@@ -125,12 +123,7 @@ Page({
       const pool = await getPuzzlePool();
       if (!pool || pool.length < pairs) throw new Error("可用于翻牌的精选猫照还不够，稍后再试");
 
-      let candidates = pool;
-      if (Array.isArray(avoidIds) && avoidIds.length) {
-        const others = pool.filter((item) => avoidIds.indexOf(item.catId) < 0);
-        if (others.length >= pairs) candidates = others;
-      }
-      const cats = shuffle(candidates).slice(0, pairs);
+      const cats = shuffle(pool).slice(0, pairs);
       const urls = await Promise.all(cats.map((cat) => signPhoto(cat.photoPath)));
       if (urls.some((url) => !url)) throw new Error("照片地址获取失败");
 
@@ -279,14 +272,25 @@ Page({
     }
   },
 
-  restart() {
-    this.startGame();
+  // 已经动过的对局要二次确认，避免误触清掉当前进度
+  confirmRestart(onConfirm) {
+    wx.showModal({
+      title: "重新开始？",
+      content: "本局将不被记录",
+      cancelText: "取消",
+      confirmText: "重新开始",
+      success: (res) => {
+        if (res.confirm) onConfirm();
+      },
+    });
   },
 
-  // 换一组猫猫：保留难度，尽量避开这一组
-  changeCats() {
-    if (this.data.status !== "playing" && this.data.status !== "result") return;
-    this.startGame(this.jsData.cats.map((cat) => cat.catId));
+  restart() {
+    if (this.data.status === "playing" && this.data.moves > 0) {
+      this.confirmRestart(() => this.startGame());
+      return;
+    }
+    this.startGame();
   },
 
   onDifficulty(e) {
@@ -298,14 +302,7 @@ Page({
       this.startGame();
     };
     if (this.data.status === "playing" && this.data.moves > 0) {
-      wx.showModal({
-        title: "换难度？",
-        content: "当前这局会重新开始。",
-        confirmText: "重新开始",
-        success: (res) => {
-          if (res.confirm) apply();
-        },
-      });
+      this.confirmRestart(apply);
       return;
     }
     apply();
@@ -320,7 +317,7 @@ Page({
       const res = await gameOp({ op: "ranks", mode: 'memory' + this.data.selectedPairs });
       if (seq !== this.jsData.rankSeq) return;
       if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
-      const all = res[this.data.rankType] || [];
+      const all = res.best || [];
       // 页面上只铺前十，自己不在前十时单独补一行
       const list = all.slice(0, 10).map((item) => Object.assign({}, item, {
         roundsText: item.rounds
@@ -343,12 +340,6 @@ Page({
       console.warn("[memory] 榜单加载失败", e);
       this.setData({ rankList: [], myRank: null, rankLoading: false, rankError: true });
     }
-  },
-
-  onRankType(e) {
-    const type = (e.currentTarget.dataset || {}).type;
-    if (type !== "best" && type !== "total") return;
-    this.setData({ rankType: type }, () => this.loadRank());
   },
 
   // ---------- 计时 ----------

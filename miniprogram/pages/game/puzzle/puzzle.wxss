@@ -1,5 +1,5 @@
 /* pages/game/puzzle/puzzle.wxss */
-@import "../rankBlock.wxss";
+@import "../../public/wxss/rankBlock.wxss";
 @import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);
@@ -89,40 +89,70 @@ page {
   box-shadow: 0 8rpx 24rpx var(--color-ltblack-transparent);
 }
 
-/* 原图：一行缩略；点开后在同一处铺开整张照片，不盖住棋盘、也不会自己消失 */
-/* 看原图：点按钮后在按钮上方原地铺开，代价是本局用时 +10 秒 */
-.peek-full {
-  position: relative;
-  height: 440rpx;
-  margin: 4rpx 0 20rpx;
-  border-radius: 24rpx;
+/* 看原图：整页盖上照片，倒数 5 秒自动退回拼图 */
+.peek-cover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx 32rpx calc(140rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background-color: rgba(16, 14, 12, 0.94);
+  animation: peek-in 0.2s ease-out both;
+}
+
+/* 原图跟棋盘一样是居中的正方形裁切（中间取正方形，多余的两边不显示） */
+.peek-square {
+  width: 660rpx;
+  height: 660rpx;
+  border-radius: var(--radius-xl);
   overflow: hidden;
   background-color: var(--color-gray-normal);
-  animation: peek-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 0 12rpx 48rpx var(--color-ltblack-transparent);
 }
 
-.peek-penalty {
-  position: absolute;
-  right: 16rpx;
-  top: 16rpx;
-  padding: 6rpx 18rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--glass-dark-bg-active);
-  color: var(--color-primary);
-  font-size: var(--font-size-tag);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.peek-full-img {
+.peek-cover-img {
   display: block;
   width: 100%;
   height: 100%;
 }
 
+.peek-countdown {
+  position: absolute;
+  left: 50%;
+  bottom: calc(48rpx + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  padding: 12rpx 32rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-light-bg);
+  border: 1rpx solid var(--glass-dark-border);
+  color: var(--color-text-inverse);
+  white-space: nowrap;
+}
+
+.peek-count-num {
+  font-size: 44rpx;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.peek-count-text {
+  font-size: 24rpx;
+  color: var(--color-text-inverse-secondary);
+}
+
 @keyframes peek-in {
-  from { opacity: 0; transform: translateY(-10rpx) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .hint {
@@ -137,11 +167,11 @@ page {
   margin-top: 44rpx;
 }
 
-/* 「看原图（+10s）」比其他两个按钮字多，压一点字号、让出内边距 */
-.peek-btn {
-  flex: 1.3;
-  padding: 0;
-  font-size: 24rpx;
+/* 分享和同排按钮并排；字比别的按钮多，左右内边距收窄到 8rpx。
+   flex-basis 补上少掉的 32rpx 内边距，否则并排时它会比旁边窄一截 */
+.actions .share-inline {
+  flex: 1 1 48rpx;
+  padding: 0 8rpx;
 }
 
 .photo-probe {

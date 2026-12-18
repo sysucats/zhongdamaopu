@@ -1,13 +1,9 @@
-/* pages/game/rankBlock.wxss —— 四个小游戏共用的成绩榜 */
+/* pages/public/wxss/rankBlock.wxss —— 四个小游戏与猫乐园共用的成绩榜 */
 .rank-block {
   margin-top: 44rpx;
 }
 
 .rank-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
   margin: 0 4rpx 20rpx;
 }
 
@@ -32,31 +28,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-/* 最高 / 总分：一枚分段控件，比两排胶囊省地方 */
-.rank-switch {
-  display: flex;
-  flex-shrink: 0;
-  padding: 4rpx;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-gray-normal);
-}
-
-.rank-switch-item {
-  padding: 8rpx 22rpx;
-  border-radius: var(--radius-pill);
-  font-size: 22rpx;
-  line-height: 1.2;
-  color: var(--color-text-secondary);
-  transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
-}
-
-.rank-switch-item.active {
-  background-color: var(--color-surface);
-  color: var(--color-text-main);
-  font-weight: 600;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
 }
 
 .rank-state {

@@ -1,5 +1,5 @@
 <!-- pages/game/guess/guess.wxml -->
-<import src="../rankBlock.wxml" />
+<import src="../../public/template/rankBlock.wxml" />
 <view class="guess-page">
 
   <!-- 模式切换：答题中/结算时可切，会提示重开 -->
@@ -8,7 +8,7 @@
     <view class="difficulty-item {{mode === 'challenge' ? 'active' : ''}}" data-mode="challenge" bindtap="onModeChange">闯关模式</view>
   </view>
 
-  <!-- 开始页：先挑校区，再挑玩法 -->
+  <!-- 开始页：先挑校区，再挑模式 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">
     <view class="head">
       <view class="head-title">猜猜我是谁</view>
@@ -28,7 +28,7 @@
     </view>
     <view class="campus-note {{campus === '' ? 'on' : ''}}">{{campusNote}}</view>
 
-    <view class="pick-label">玩法</view>
+    <view class="pick-label">模式</view>
     <view class="ready-cards">
       <view class="ready-card {{mode === 'sprint' ? 'active' : ''}}" data-mode="sprint" bindtap="onReadyMode" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 40ms">
         <view class="ready-card-title">限时赛</view>
@@ -43,7 +43,7 @@
     <view class="ready-best">当前模式最佳：{{readyBest}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
 
-    <template is="rank-block" data="{{scope: modeLabel, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <template is="rank-block" data="{{scope: modeLabel, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </view>
 
   <!-- 加载题库 -->
@@ -163,7 +163,7 @@
     </view>
     <button class="primary-btn result-btn" bindtap="retry">再玩一局</button>
 
-    <template is="rank-block" data="{{scope: modeLabel, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <template is="rank-block" data="{{scope: modeLabel, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </block>
 
 </view>

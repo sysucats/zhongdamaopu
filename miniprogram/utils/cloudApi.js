@@ -365,9 +365,12 @@ async function gameOp(options) {
     openid: openid,
     unionAction: "gameOp",
   })).result;
-  if (!result || result.ok === false || !result.best) return result;
-  const [best, total] = await Promise.all([signRankList(result.best), signRankList(result.total)]);
-  return { ...result, best, total };
+  if (!result || result.ok === false) return result;
+  // ranks 的 best/total 是榜单数组要补签名头像；submit 的 best 是单个对象，直接返回
+  const patch = {};
+  if (Array.isArray(result.best)) patch.best = await signRankList(result.best);
+  if (Array.isArray(result.total)) patch.total = await signRankList(result.total);
+  return Object.keys(patch).length ? { ...result, ...patch } : result;
 }
 
 // 识别猫脸

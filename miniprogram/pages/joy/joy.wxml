@@ -1,4 +1,5 @@
 <!-- 猫乐园：顶部公告 / 科普两个入口，下面是各个小游戏 -->
+<import src="../public/template/rankBlock.wxml" />
 <view class="park-page">
   <view class="entry-row">
     <view
@@ -40,7 +41,7 @@
 
   <view class="section-row">
     <text class="section-title">小游戏</text>
-    <text class="section-note">{{games.length}} 个玩法</text>
+    <text class="section-note">{{games.length}} 个游戏</text>
   </view>
 
   <view class="game-grid">
@@ -62,6 +63,8 @@
       <view class="game-best">{{item.statValue === '还没玩过' ? item.statValue : item.statLabel + ' ' + item.statValue}}</view>
     </view>
   </view>
+
+  <template is="rank-block" data="{{title: '综合排行榜', scope: '全部游戏', type: 'total', loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
 
   <!-- 底tab占位 -->
   <view class="tab-bar-spacer"></view>

@@ -118,18 +118,34 @@
 /* ---------- 按钮 ---------- */
 .actions {
   display: flex;
+  align-items: stretch;
   gap: var(--space-sm);
 }
 
+/* 主次按钮共用一套尺寸：同排等高、同字号、同内边距，只有底色不同 */
+.ghost-btn,
+.primary-btn {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  margin: 0;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-section);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 描边用内阴影而不是 border：flex 均分时 border 会让有边的按钮多占 2rpx，和主按钮对不齐 */
 .ghost-btn {
   flex: 1;
-  height: 80rpx;
-  line-height: 80rpx;
-  border-radius: var(--radius-pill);
   background-color: var(--color-surface);
-  border: 2rpx solid var(--color-border);
+  border: none;
+  box-shadow: inset 0 0 0 2rpx var(--color-border);
   color: var(--color-text-main);
-  font-size: var(--font-size-body);
 }
 
 .ghost-btn::after {
@@ -138,13 +154,8 @@
 
 .primary-btn {
   width: 100%;
-  height: 88rpx;
-  line-height: 88rpx;
-  border-radius: var(--radius-pill);
   background-color: var(--color-primary);
   color: var(--color-primary-text);
-  font-size: var(--font-size-section);
-  font-weight: 500;
   border: none;
 }
 

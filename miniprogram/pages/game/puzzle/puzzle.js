@@ -1,12 +1,13 @@
 // pages/game/puzzle/puzzle.js —— 猫咪拼图（拖拽/点选交换，无空格）
 import { text as text_cfg } from "../../../config";
-import { getPuzzlePool, signPhoto, resetSignCache } from "../../../utils/guess";
+import { getPuzzlePool, getPuzzleCat, signPhoto, resetSignCache } from "../../../utils/guess";
 import { shareTo } from "../../../utils/utils";
 import { gameOp } from "../../../utils/cloudApi";
 import { scoreOf, formatDuration, formatClock } from "../../../utils/gameScore";
 
-// 看一次原图的代价：本局用时记 10 秒
+// 看一次原图的代价：收起后本局用时记 10 秒；看原图的这几秒暂停计时
 const PEEK_PENALTY_MS = 10000;
+const PEEK_SECONDS = 5;
 const BOARD_SIZE = 660;
 const TAP_SLOP = 12; // px，手指移动小于这个值按“点一下”处理
 
@@ -72,7 +73,8 @@ Page({
     boardSize: BOARD_SIZE,
     tiles: [],
     photoUrl: "",
-    showBigPreview: false, // 「看原图」展开了整张照片
+    showBigPreview: false, // 「看原图」整页盖上照片
+    peekLeft: PEEK_SECONDS, // 原图覆盖层倒计时（秒）
     moves: 0,
     elapsed: 0,
     elapsedText: "0秒",
@@ -81,7 +83,6 @@ Page({
     selected: -1, // 点选模式下已选中的格子位置
     dragGhost: null, // 拖拽时跟随手指的碎片
     dragTarget: -1, // 拖拽时手指所在的格子
-    rankType: "best",
     rankError: false, // best 单次最高 / total 总分榜
     rankList: [],
     rankLoading: false,
@@ -100,15 +101,33 @@ Page({
     tilePx: 0,
     gesture: null,
     rankSeq: 0, // 连点难度时丢弃过期榜单响应
+    peekTimer: null,
+    peekEndsAt: 0,
+    shareImage: "", // 打乱后的棋盘图临时文件，分享卡片用
+    shareSeq: 0,
+    forcedCatId: "", // 从分享链接进来时指定的猫，只在开局那一次生效
   },
 
-  onLoad() {
+  onLoad(options) {
     // rpx 换算成 px：棋盘宽固定 BOARD_SIZE rpx
     try {
       const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
       this.jsData.boardPx = (BOARD_SIZE * info.windowWidth) / 750;
     } catch (e) {
       this.jsData.boardPx = BOARD_SIZE / 2;
+    }
+    // 好友分享进来：带上难度和那张照片对应的猫，直接开同一局
+    const opt = options || {};
+    const sharedN = Number(opt.n);
+    if (Number.isInteger(sharedN) && sharedN >= 3 && sharedN <= 5) {
+      this.setData({ n: sharedN, selectedN: sharedN, tileSize: Math.floor(BOARD_SIZE / sharedN) });
+    }
+    const sharedCat = opt.cat ? String(opt.cat) : "";
+    if (sharedCat) {
+      this.jsData.forcedCatId = sharedCat;
+      this.loadRank();
+      this.startGame();
+      return;
     }
     this.loadRank();
   },
@@ -130,7 +149,7 @@ Page({
   },
 
   onShow() {
-    if (this.data.status === "playing") {
+    if (this.data.status === "playing" && !this.jsData.peekTimer) {
       this.resumeTimer();
       this.measureBoard();
     }
@@ -138,25 +157,31 @@ Page({
 
   onHide() {
     this.pauseTimer();
+    // 页面被切走时原图也收起并照记 +10 秒，回来直接接着拼
+    this.endPeek(false);
     this.setData({ showBigPreview: false });
   },
 
   onUnload() {
     this.pauseTimer();
+    this.clearPeek();
   },
 
-  // skipCatId：换照片时避开当前这只
-  async startGame(skipCatId) {
+  async startGame() {
     this.pauseTimer();
+    this.clearPeek();
     this.jsData.accum = 0;
     this.jsData.cat = null;
     this.jsData.img = null;
     this.jsData.gesture = null;
+    this.jsData.shareImage = "";
+    this.jsData.shareSeq += 1;
     this.setData({
       status: "loading",
       errorText: "",
       photoUrl: "",
       showBigPreview: false,
+      peekLeft: PEEK_SECONDS,
       moves: 0,
       elapsed: 0,
       elapsedText: "0秒",
@@ -169,14 +194,14 @@ Page({
     resetSignCache();
 
     try {
-      let pool = await getPuzzlePool(false);
-      if (!pool || !pool.length) throw new Error("暂时没有可用于拼图的精选猫咪照片");
-      let candidates = pool;
-      if (skipCatId && pool.length > 1) {
-        const others = pool.filter(item => item.catId !== skipCatId);
-        if (others.length) candidates = others;
+      const pool = await getPuzzlePool(false);
+      const forcedCatId = this.jsData.forcedCatId;
+      this.jsData.forcedCatId = "";
+      let cat = forcedCatId ? await getPuzzleCat(forcedCatId) : null;
+      if (!cat) {
+        if (!pool || !pool.length) throw new Error("暂时没有可用于拼图的精选猫咪照片");
+        cat = pool[Math.floor(Math.random() * pool.length)];
       }
-      const cat = candidates[Math.floor(Math.random() * candidates.length)];
       const url = await signPhoto(cat.photoPath);
       if (!url) throw new Error("照片地址获取失败");
       this.jsData.img = await imageSize(url);
@@ -199,6 +224,7 @@ Page({
     this.jsData.board = shuffledBoard(n);
     this.setData({ moves: 0, elapsed: 0, elapsedText: "0秒", selected: -1 });
     this.renderTiles();
+    this.drawShareImage();
   },
 
   renderTiles() {
@@ -325,28 +351,75 @@ Page({
     if (board.every((value, i) => value === i)) this.finish();
   },
 
-  // 「看原图」：在按钮上方铺开整张照片，再点收起。
-  // 每看一次，本局用时记 10 秒，会直接算进最终得分。
+  // 「看原图」：整张照片盖住页面，倒数 5 秒自动收起回到拼图。
+  // 这 5 秒游戏计时暂停，收起后本局用时加记 10 秒（计入最终得分）。
   toggleBigPreview() {
-    if (this.data.status !== "playing") return;
-    if (this.data.showBigPreview) {
-      this.setData({ showBigPreview: false });
+    if (this.data.status !== "playing" || this.jsData.peekTimer) return;
+    this.pauseTimer();
+    this.jsData.gesture = null;
+    this.jsData.peekEndsAt = Date.now() + PEEK_SECONDS * 1000;
+    this.setData({
+      showBigPreview: true,
+      peekLeft: PEEK_SECONDS,
+      selected: -1,
+      dragGhost: null,
+      dragTarget: -1,
+    });
+    this.jsData.peekTimer = setInterval(() => this.tickPeek(), 100);
+  },
+
+  tickPeek() {
+    const remain = this.jsData.peekEndsAt - Date.now();
+    if (remain <= 0) {
+      this.endPeek();
       return;
     }
+    const left = Math.ceil(remain / 1000);
+    if (left !== this.data.peekLeft) this.setData({ peekLeft: left });
+  },
+
+  // 收起原图：+10 秒记进总用时；resume=false 用在页面被切走时（计时先不恢复）
+  endPeek(resume = true) {
+    if (!this.jsData.peekTimer) return;
+    this.clearPeek();
+    if (!this.data.showBigPreview) return;
     this.jsData.accum += PEEK_PENALTY_MS;
     const seconds = Math.floor(this.jsData.accum / 1000);
     this.setData({
-      showBigPreview: true,
+      showBigPreview: false,
+      peekLeft: PEEK_SECONDS,
       elapsed: seconds,
       elapsedText: formatTime(seconds),
     });
+    if (resume && this.data.status === "playing") this.resumeTimer();
   },
+
+  clearPeek() {
+    if (this.jsData.peekTimer) clearInterval(this.jsData.peekTimer);
+    this.jsData.peekTimer = null;
+    this.jsData.peekEndsAt = 0;
+  },
+
+  noop() {},
 
   onPhotoError() {
     this.pauseTimer();
     this.setData({
       status: "error",
       errorText: "照片没加载出来，点下面的按钮再试一次",
+    });
+  },
+
+  // 已经动过的对局要二次确认，避免误触清掉当前进度
+  confirmRestart(onConfirm) {
+    wx.showModal({
+      title: "重新开始？",
+      content: "本局将不被记录",
+      cancelText: "取消",
+      confirmText: "重新开始",
+      success: (res) => {
+        if (res.confirm) onConfirm();
+      },
     });
   },
 
@@ -363,27 +436,18 @@ Page({
     };
 
     if (this.data.status === "playing" && this.data.moves > 0) {
-      wx.showModal({
-        title: "换难度？",
-        content: "当前这局会重新开始。",
-        confirmText: "重新开始",
-        success: (res) => {
-          if (res.confirm) apply();
-        },
-      });
+      this.confirmRestart(apply);
       return;
     }
     apply();
   },
 
   restart() {
+    if (this.data.status === "playing" && this.data.moves > 0) {
+      this.confirmRestart(() => this.startGame());
+      return;
+    }
     this.startGame();
-  },
-
-  // 换一张：保留难度，避开当前这只猫，重新洗牌（拼完也能换）
-  changePhoto() {
-    if (this.data.status !== "playing" && this.data.status !== "result") return;
-    this.startGame(this.jsData.cat && this.jsData.cat.catId);
   },
 
   finish() {
@@ -453,7 +517,7 @@ Page({
       const res = await gameOp({ op: "ranks", mode: 'puzzle' + this.data.selectedN });
       if (seq !== this.jsData.rankSeq) return;
       if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
-      const all = res[this.data.rankType] || [];
+      const all = res.best || [];
       // 页面上只铺前十，自己不在前十时单独补一行
       const list = all.slice(0, 10).map((item) => Object.assign({}, item, {
         roundsText: item.rounds
@@ -478,12 +542,6 @@ Page({
     }
   },
 
-  onRankType(e) {
-    const type = (e.currentTarget.dataset || {}).type;
-    if (type !== "best" && type !== "total") return;
-    this.setData({ rankType: type }, () => this.loadRank());
-  },
-
   pauseTimer() {
     if (!this.jsData.running) return;
     this.jsData.accum += Date.now() - this.jsData.startedAt;
@@ -505,7 +563,108 @@ Page({
     }, 250);
   },
 
+  // 分享图只露打乱后的棋盘，不拿出原图；生成失败就不带图，由全站封面兜底
+  drawShareImage() {
+    const n = this.data.n;
+    const url = this.data.photoUrl;
+    const board = this.jsData.board;
+    const seq = ++this.jsData.shareSeq;
+    if (!url || !board || !board.length) return;
+
+    const done = (path) => {
+      if (seq !== this.jsData.shareSeq) return;
+      this.jsData.shareImage = path || "";
+    };
+    const size = 600;
+    const gap = n >= 5 ? 3 : 4;
+    const render = (node, src) => {
+      const img = node.createImage();
+      img.onload = () => {
+        try {
+          node.width = size;
+          node.height = size;
+          const ctx = node.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, size, size);
+          const crop = Math.min(img.width, img.height);
+          const sx0 = (img.width - crop) / 2;
+          const sy0 = (img.height - crop) / 2;
+          const srcTile = crop / n;
+          const cell = size / n;
+          const inner = cell - gap;
+          board.forEach((value, pos) => {
+            const sr = Math.floor(value / n);
+            const sc = value % n;
+            const dr = Math.floor(pos / n);
+            const dc = pos % n;
+            ctx.drawImage(
+              img,
+              sx0 + sc * srcTile, sy0 + sr * srcTile, srcTile, srcTile,
+              dc * cell + gap / 2, dr * cell + gap / 2, inner, inner
+            );
+          });
+          wx.canvasToTempFilePath({
+            canvas: node,
+            x: 0,
+            y: 0,
+            width: size,
+            height: size,
+            destWidth: size,
+            destHeight: size,
+            fileType: "jpg",
+            quality: 0.88,
+            success: (res) => done(res.tempFilePath),
+            fail: (err) => {
+              console.warn("[puzzle] 分享图导出失败", err);
+              done("");
+            },
+          });
+        } catch (e) {
+          console.warn("[puzzle] 分享图绘制失败", e);
+          done("");
+        }
+      };
+      img.onerror = () => {
+        console.warn("[puzzle] 分享图加载失败");
+        done("");
+      };
+      img.src = src;
+    };
+
+    try {
+      wx.createSelectorQuery()
+        .in(this)
+        .select("#shareCanvas")
+        .fields({ node: true, size: true })
+        .exec((res) => {
+          const node = res && res[0] && res[0].node;
+          if (!node) return done("");
+          wx.getImageInfo({
+            src: url,
+            success: (info) => render(node, info.path || url),
+            fail: () => render(node, url),
+          });
+        });
+    } catch (e) {
+      console.warn("[puzzle] 分享图初始化失败", e);
+      done("");
+    }
+  },
+
+  // 分享：拼图进行中/拼完时，把当前模式、猫和打乱后的棋盘图一起带出去
   onShareAppMessage() {
+    const n = this.data.n;
+    const cat = this.jsData.cat;
+    const live = cat && cat.catId && (this.data.status === "playing" || this.data.status === "result");
+    if (live) {
+      const result = this.data.status === "result" ? this.data.result : null;
+      const title = result
+        ? `我用 ${n}×${n} 拼好了「${cat.name}」，${result.score} 分，来拼同一张照片？`
+        : `来拼「${cat.name}」的 ${n}×${n} 拼图，同一张照片看谁快`;
+      const shared = shareTo(title, `/pages/game/puzzle/puzzle?n=${n}&cat=${encodeURIComponent(cat.catId)}`);
+      if (this.jsData.shareImage) shared.imageUrl = this.jsData.shareImage;
+      return shared;
+    }
     const score = this.data.status === "result" && this.data.result ? this.data.result.score : null;
     return shareTo(
       score ? `我在${text_cfg.app_name}拼图拿了 ${score} 分，来挑战？` : `我在${text_cfg.app_name}拼猫猫照片，来试试？`,
@@ -514,6 +673,17 @@ Page({
   },
 
   onShareTimeline() {
+    const n = this.data.n;
+    const cat = this.jsData.cat;
+    const live = cat && cat.catId && (this.data.status === "playing" || this.data.status === "result");
+    if (live) {
+      const shared = {
+        title: `来拼「${cat.name}」的 ${n}×${n} 拼图`,
+        query: `n=${n}&cat=${encodeURIComponent(cat.catId)}`,
+      };
+      if (this.jsData.shareImage) shared.imageUrl = this.jsData.shareImage;
+      return shared;
+    }
     return { title: `${text_cfg.app_name} · 猫咪拼图` };
   },
 });

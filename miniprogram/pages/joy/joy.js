@@ -5,7 +5,7 @@ import { checkCanJoy } from "../../utils/user";
 import { gameOp } from "../../utils/cloudApi";
 
 // 四个小游戏都在 pages/game 分包里，成绩存在云端 game_record。
-// modes 列出该游戏的全部难度档，取其中最高的一局展示。
+// modes 列出该游戏的全部模式，取其中最高的一局展示。
 const GAMES = [
   {
     id: "guess",
@@ -40,7 +40,7 @@ const GAMES = [
     desc: text_cfg.game.desc_merge,
     icon: "/pages/public/images/info/btn/merge.svg",
     path: "/pages/game/merge/merge",
-    modes: ["merge5", "merge8", "merge10"],
+    modes: ["merge5", "merge8", "merge10", "mergeInf"],
     statLabel: "最高分",
   },
 ];
@@ -60,6 +60,10 @@ function bestText(modes, list) {
 Page({
   data: {
     games: [],
+    rankList: [],
+    myRank: null,
+    rankLoading: true,
+    rankError: false,
   },
 
   onLoad() {
@@ -74,6 +78,7 @@ Page({
       return;
     }
     this.refreshBestScores();
+    this.loadTotalRank();
   },
 
   // 每次回到本页（含从游戏里退出）都从云上重新读一次，不在本地存分
@@ -99,6 +104,28 @@ Page({
       console.warn("[joy] 读取最佳成绩失败", e);
     } finally {
       jsData.fetching = false;
+    }
+  },
+
+  // 四个游戏共用一张综合排行榜，铺在卡片下面
+  async loadTotalRank() {
+    const jsData = this.jsData || (this.jsData = {});
+    const seq = (jsData.rankSeq || 0) + 1;
+    jsData.rankSeq = seq;
+    this.setData({ rankLoading: true, rankError: false });
+    try {
+      const res = await gameOp({ op: "ranks", mode: "total" });
+      if (jsData.rankSeq !== seq) return;
+      if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
+      this.setData({
+        rankList: (res.total || []).slice(0, 10),
+        myRank: res.totalMine || null,
+        rankLoading: false,
+      });
+    } catch (e) {
+      if (jsData.rankSeq !== seq) return;
+      console.warn("[joy] 综合排行榜加载失败", e);
+      this.setData({ rankList: [], myRank: null, rankLoading: false, rankError: true });
     }
   },
 

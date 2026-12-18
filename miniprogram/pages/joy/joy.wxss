@@ -1,3 +1,5 @@
+@import "../public/wxss/rankBlock.wxss";
+
 page {
   background: var(--color-gray-light);
   /* 入口卡材质：黄 = 公告，蓝 = 科普；两套色只在本页用 */

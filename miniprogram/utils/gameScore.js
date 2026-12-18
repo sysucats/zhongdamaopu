@@ -27,6 +27,8 @@ const MODES = {
   merge5: { fastMs: 60000, slowMs: 200000, opRef: 50, opZero: 150 },
   merge8: { fastMs: 120000, slowMs: 400000, opRef: 120, opZero: 360 },
   merge10: { fastMs: 200000, slowMs: 660000, opRef: 240, opZero: 720 },
+  // 无尽模式：没有过关线，progress 按「最高等级 / 20」折算（见 merge.js）
+  mergeInf: { fastMs: 300000, slowMs: 1200000, opRef: 400, opZero: 1200 },
 };
 
 // 猜猫：每题单独结算，题数决定每题的分值上限
