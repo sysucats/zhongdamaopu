@@ -5,6 +5,12 @@
 // 发版时第一条由 wb_code/release.mjs 自动更新。
 
 const update_log = [{
+  version: "v2.3.3",
+  content: [
+    "优化后台版本内容管理功能"
+  ],
+  time: "2026/12/19"
+}, {
   version: "v2.3.2",
   content: [
     "喵乐园游戏优化"
