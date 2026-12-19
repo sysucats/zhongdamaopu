@@ -99,6 +99,15 @@ maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见�
 - 底栏 Tab 规则由 `custom-tab-bar/tab.js` 自动生成，不要手写进 `PAGE_RULES`。
 - 路由支持 `pages/game/*` 这种前缀通配；精确匹配优先。管理端页面（如 `pages/joy/createNews/createNews`）不跟功能开关走，不要列入。
 - 权限判定统一走 `utils/user.js` 的 `checkFuncEnable` / `isFuncClosed`，不要在页面里再写 `if (!await checkCanXxx()) wx.switchTab(...)`。
+
+### 审核模式 / 自动版本匹配 / 受限白名单
+
+三个配置都在 `setting/pages` 的 `accessCtrl` 里，判定集中在 `miniprogram/utils/user.js`：
+
+- `ctrlVersion`：手填的受限版本号（`*` 表示全部版本），匹配 `config.app_version`。
+- `autoVersion`（自动版本匹配）：打开后不看 `ctrlVersion`，由 `wx.getAccountInfoSync().miniProgram.envVersion` 判断当前是否非正式版；审核 / 体验 / 开发 / 预览都按审核模式收紧，开发者工具和读不到运行环境的旧基础库按正式版放行。两个开关互斥，页面设置里打开它时收起版本号表单。
+- `whiteList`（受限白名单）：逗号分隔的用户 **openid**（不用会变的 user 文档 `_id`）。命中的用户不受内容管理限制（审核模式与受限人群限制都不生效），`disabledFunc` 完全禁用仍然生效。
+
 ### 图标
 
 图标来自 [Tabler Icons](https://tabler.io/icons)（版本见根目录 `package.json`）。`pages/public/wxss/iconfont.wxss` 由脚本生成，只含代码里用到的图标，**不要手改**。

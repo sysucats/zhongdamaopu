@@ -1,13 +1,40 @@
 // pages/manage/pageSettings/pageSettings.js
-import { checkAuth } from "../../../utils/user";
+import { checkAuth, getUserInfoMulti } from "../../../utils/user";
 import { getGlobalSettings, normalizeTabOrder } from "../../../utils/page";
 import { removeCacheItem } from "../../../utils/cache";
+import { signCosUrl } from "../../../utils/common";
 import api from "../../../utils/cloudApi";
 import desc from "./desc";
 
-// 审核模式开着时收起来的字段；tabBarCtrl 整组收。
-// ctrlVersion 留在外面：审核期还要靠它决定「这次收紧只作用于当前版本，还是所有版本」。
+// 简便审核模式开着时收起来的字段；tabBarCtrl 整组收。
+// ctrlVersion 不在里面：只有打开「自动版本匹配」时才收起版本号表单。
 const HIDDEN_FIELDS = ["ctrlUser", "limitedFunc", "disabledFunc"];
+const PICKER_PAGE_SIZE = 20;
+
+function isOn(value) {
+  return value === true || value === "true";
+}
+
+function parseOpenids(value) {
+  return String(value == null ? "" : value).split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// 昵称模糊搜索：大小写不敏感，单个词按字序匹配（中间可夹其它字符），空格分隔的词须同时命中
+function buildPickerQuery(keyword) {
+  const terms = String(keyword || "").trim().split(/\s+/).filter(Boolean);
+  if (!terms.length) return {};
+  const conditions = terms.map(term => ({
+    "userInfo.nickName": {
+      $regex: Array.from(term).map(escapeRegex).join(".*"),
+      $options: "i",
+    },
+  }));
+  return conditions.length === 1 ? conditions[0] : { $and: conditions };
+}
 
 Page({
   /**
@@ -17,7 +44,18 @@ Page({
     settings: {},
     settingGroups: [],
     auditOn: false,
+    autoVersionOn: false,
     desc,
+    whiteListUsers: [],
+    showWhiteListPicker: false,
+    pickerKeyword: "",
+    pickerUsers: [],
+    pickerSelected: {},
+    pickerScrollTop: 0,
+    pickerDirty: false,
+    pickerHasMore: false,
+    pickerLoading: false,
+    pickerSaving: false,
   },
 
   /**
@@ -119,14 +157,18 @@ Page({
         }
       }
     }
-    const auditRaw = settings.accessCtrl ? settings.accessCtrl.auditMode : false;
+    const accessCtrl = settings.accessCtrl || {};
+    const auditRaw = accessCtrl.auditMode;
     const auditOn = !(auditRaw === false || auditRaw === "false");
+    const autoVersionOn = isOn(accessCtrl.autoVersion);
     this.setData({
       settings,
       auditOn,
-      settingGroups: this.buildGroups(settings, auditOn),
+      autoVersionOn,
+      settingGroups: this.buildGroups(settings, auditOn, autoVersionOn),
       desc
     });
+    await this.loadWhiteListUsers(parseOpenids(accessCtrl.whiteList));
 
     // 补过默认值就写回一次，免得每次进页面都补（auditMode 这类新字段靠这一步落库）
     if (shouldUpload) {
@@ -134,17 +176,19 @@ Page({
     }
   },
 
-  // 审核模式开着时只留受限版本和开关本身，其余人群/功能配置与整个 tabBarCtrl 都不渲染；
+  // 简便审核模式开着时只留受限版本和开关本身，其余人群/功能配置与整个 tabBarCtrl 都不渲染；
   // 关掉审核模式，这些内容自然按原顺序平铺出来。
-  buildGroups(settings, auditOn) {
+  // 自动版本匹配开着时由运行环境判定版本，版本号表单（ctrlVersion）收起。
+  buildGroups(settings, auditOn, autoVersionOn) {
     const groups = [];
     for (const key in settings) {
       if (auditOn && key === "tabBarCtrl") {
         continue;
       }
       let fields = Object.keys(settings[key]);
-      if (auditOn && key === "accessCtrl") {
-        fields = fields.filter(f => !HIDDEN_FIELDS.includes(f));
+      if (key === "accessCtrl") {
+        if (auditOn) fields = fields.filter(f => !HIDDEN_FIELDS.includes(f));
+        if (autoVersionOn) fields = fields.filter(f => f !== "ctrlVersion");
       }
       if (!fields.length) {
         continue;
@@ -180,13 +224,15 @@ Page({
       ...this.data.settings,
       [i]: { ...this.data.settings[i], [j]: value }
     };
-    // 审核模式一动，下面的人群/功能配置与 tabBarCtrl 跟着收起或平铺
-    if (i === "accessCtrl" && j === "auditMode") {
-      const on = value === true || value === "true";
+    // 审核模式 / 自动版本匹配一动，下面的人群/功能配置、版本号表单跟着收起或平铺
+    if (i === "accessCtrl" && (j === "auditMode" || j === "autoVersion")) {
+      const auditOn = j === "auditMode" ? isOn(value) : this.data.auditOn;
+      const autoVersionOn = j === "autoVersion" ? isOn(value) : this.data.autoVersionOn;
       this.setData({
         settings,
-        auditOn: on,
-        settingGroups: this.buildGroups(settings, on),
+        auditOn,
+        autoVersionOn,
+        settingGroups: this.buildGroups(settings, auditOn, autoVersionOn),
       });
       return;
     }
@@ -270,6 +316,214 @@ Page({
         icon: "none"
       });
     }
+  },
+
+  // ---------- 受限白名单（存 openid） ----------
+
+  // 白名单里的 openid 解析成用户资料展示；解析不到的保留 openid 占位
+  async loadWhiteListUsers(openids) {
+    openids = openids || [];
+    if (!openids.length) {
+      this.setData({ whiteListUsers: [] });
+      return;
+    }
+    let users = [];
+    try {
+      users = (await getUserInfoMulti(openids)) || [];
+    } catch (e) {
+      console.warn("[pageSettings] 解析白名单用户失败:", e);
+    }
+    const rows = [];
+    for (let i = 0; i < openids.length; i++) {
+      const openid = openids[i];
+      const info = (users[i] && users[i].userInfo) || {};
+      let avatarUrl = info.avatarUrl || "";
+      if (avatarUrl) {
+        try {
+          avatarUrl = await signCosUrl(avatarUrl);
+        } catch (e) {
+          // 头像签不出来就退回占位图
+        }
+      }
+      rows.push({ openid, nickName: info.nickName || "未知用户", avatarUrl });
+    }
+    this.setData({ whiteListUsers: rows });
+  },
+
+  // 只改 whiteList 字段，不把页面里其它尚未提交的编辑顺带写进云端
+  async saveWhiteList(openids) {
+    if (this.data.pickerSaving) return false;
+    const value = (openids || []).join(",");
+    this.setData({ pickerSaving: true });
+    try {
+      const app = getApp();
+      const { result: latest } = await app.cloud.db.collection("setting").findOne({ _id: "pages" });
+      if (!latest) throw new Error("页面设置不存在");
+      const accessCtrl = { ...(latest.accessCtrl || {}), whiteList: value };
+      const res = await api.curdOp({
+        operation: "update",
+        collection: "setting",
+        item_id: "pages",
+        data: { accessCtrl }
+      });
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || "保存失败");
+      removeCacheItem("setting-pages-cache");
+      this.setData({ "settings.accessCtrl.whiteList": value });
+      await this.loadWhiteListUsers(openids);
+      wx.showToast({ title: "保存成功", icon: "success" });
+      return true;
+    } catch (e) {
+      console.warn("[pageSettings] 保存白名单失败:", e);
+      wx.showToast({ title: "保存失败，请重试", icon: "none" });
+      return false;
+    } finally {
+      this.setData({ pickerSaving: false });
+    }
+  },
+
+  async removeWhiteListUser(e) {
+    const openid = e.currentTarget.dataset.openid;
+    if (!openid || this.data.pickerSaving) return;
+    const openids = parseOpenids(this.data.settings.accessCtrl && this.data.settings.accessCtrl.whiteList)
+      .filter(id => id !== openid);
+    await this.saveWhiteList(openids);
+  },
+
+  // ---------- 选择用户弹窗 ----------
+
+  openWhiteListPicker() {
+    const openids = parseOpenids(this.data.settings.accessCtrl && this.data.settings.accessCtrl.whiteList);
+    this._pickerInitial = openids.slice();
+    this._pickerOffset = 0;
+    this._pickerSeq = (this._pickerSeq || 0) + 1; // 作废可能还在路上的旧搜索
+    const pickerSelected = {};
+    openids.forEach(id => { pickerSelected[id] = true; });
+    this.setData({
+      showWhiteListPicker: true,
+      pickerSelected,
+      pickerDirty: false,
+      pickerKeyword: "",
+      pickerUsers: [],
+      pickerHasMore: false,
+      pickerLoading: false,
+      pickerScrollTop: 0,
+    });
+    this.loadPickerUsers(true);
+  },
+
+  closeWhiteListPicker() {
+    if (this.data.pickerSaving) return;
+    clearTimeout(this._pickerSearchTimer);
+    this._pickerSeq = (this._pickerSeq || 0) + 1;
+    this.setData({ showWhiteListPicker: false, pickerLoading: false });
+  },
+
+  onPickerKeywordInput(e) {
+    const value = (e.detail && e.detail.value) || "";
+    this.setData({ pickerKeyword: value });
+    clearTimeout(this._pickerSearchTimer);
+    this._pickerSearchTimer = setTimeout(() => this.loadPickerUsers(true), 300);
+  },
+
+  searchPickerUsers() {
+    clearTimeout(this._pickerSearchTimer);
+    this.loadPickerUsers(true);
+  },
+
+  clearPickerKeyword() {
+    clearTimeout(this._pickerSearchTimer);
+    this.setData({ pickerKeyword: "" });
+    this.loadPickerUsers(true);
+  },
+
+  loadMorePickerUsers() {
+    if (this.data.pickerLoading || !this.data.pickerHasMore) return;
+    this.loadPickerUsers(false);
+  },
+
+  async loadPickerUsers(reset) {
+    if (!reset && this.data.pickerLoading) return;
+    const keyword = (this.data.pickerKeyword || "").trim();
+    if (reset) {
+      this._pickerOffset = 0;
+      // scroll-top 值不变不会触发滚动，用 0 / 0.01 交替强制回到顶部
+      this.setData({ pickerScrollTop: this.data.pickerScrollTop === 0 ? 0.01 : 0 });
+    }
+    const offset = this._pickerOffset || 0;
+    const seq = (this._pickerSeq = (this._pickerSeq || 0) + 1);
+    this.setData({ pickerLoading: true });
+    try {
+      const query = buildPickerQuery(keyword);
+      const { result } = await getApp().cloud.db.collection("user").find(query, {
+        skip: offset,
+        limit: PICKER_PAGE_SIZE,
+        sort: { _id: 1 },
+      });
+      if (seq !== this._pickerSeq) return;
+      const list = result || [];
+      this._pickerOffset = offset + list.length;
+      const existing = new Set(reset ? [] : this.data.pickerUsers.map(u => u.openid));
+      const rows = [];
+      for (const u of list) {
+        const openid = (u && u.openid) || "";
+        if (!openid || existing.has(openid)) continue;
+        existing.add(openid);
+        const info = (u && u.userInfo) || {};
+        let avatarUrl = info.avatarUrl || "";
+        if (avatarUrl) {
+          try {
+            avatarUrl = await signCosUrl(avatarUrl);
+          } catch (e) {
+            // 头像签不出来就退回占位图
+          }
+        }
+        rows.push({ openid, nickName: info.nickName || "未知用户", avatarUrl });
+      }
+      if (seq !== this._pickerSeq) return;
+      this.setData({
+        pickerUsers: reset ? rows : this.data.pickerUsers.concat(rows),
+        pickerHasMore: list.length >= PICKER_PAGE_SIZE,
+        pickerLoading: false,
+      });
+    } catch (e) {
+      if (seq !== this._pickerSeq) return;
+      console.warn("[pageSettings] 加载用户失败:", e);
+      this.setData({ pickerLoading: false, pickerHasMore: false });
+      if (reset) this.setData({ pickerUsers: [] });
+      wx.showToast({ title: "加载失败", icon: "none" });
+    }
+  },
+
+  togglePickerUser(e) {
+    if (this.data.pickerSaving) return;
+    const openid = e.currentTarget.dataset.openid;
+    if (!openid) return;
+    const pickerSelected = { ...this.data.pickerSelected };
+    if (pickerSelected[openid]) {
+      delete pickerSelected[openid];
+    } else {
+      pickerSelected[openid] = true;
+    }
+    const current = Object.keys(pickerSelected).filter(id => pickerSelected[id]).sort();
+    const initial = (this._pickerInitial || []).slice().sort();
+    const pickerDirty = current.length !== initial.length || current.some((id, i) => id !== initial[i]);
+    this.setData({ pickerSelected, pickerDirty });
+  },
+
+  async confirmWhiteListPicker() {
+    if (this.data.pickerSaving) return;
+    if (!this.data.pickerDirty) {
+      this.closeWhiteListPicker();
+      return;
+    }
+    const pickerSelected = this.data.pickerSelected;
+    const openids = Object.keys(pickerSelected).filter(id => pickerSelected[id]);
+    const ok = await this.saveWhiteList(openids);
+    if (ok) this.setData({ showWhiteListPicker: false });
+  },
+
+  onUnload() {
+    clearTimeout(this._pickerSearchTimer);
   },
 
 })
