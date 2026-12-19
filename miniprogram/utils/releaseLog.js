@@ -5,6 +5,12 @@
 // 发版时第一条由 wb_code/release.mjs 自动更新。
 
 const update_log = [{
+  version: "v2.3.4",
+  content: [
+    "优化首页加载逻辑"
+  ],
+  time: "2026/12/19"
+}, {
   version: "v2.3.3",
   content: [
     "优化后台版本内容管理功能"
