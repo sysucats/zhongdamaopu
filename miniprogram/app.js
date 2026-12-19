@@ -48,6 +48,9 @@ if (demoMode) {
 
 App({
   async onLaunch() {
+    // 先清过期缓存再初始化，避免清掉本次启动刚写入的设置/登录态缓存
+    this.clearCache();
+
     if (!demoMode) {
       try {
         this.cos = await ensureCos();
@@ -57,7 +60,6 @@ App({
     }
 
     checkUpdateVersion();
-    this.clearCache();
 
     this.globalData = {
       version: app_version,

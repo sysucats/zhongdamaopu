@@ -208,6 +208,11 @@
   <view class='loading' wx:if='{{!loadnomore}}'>
     <image src='/pages/public/images/system/loading.gif'></image>
   </view>
+  <view class='load-error' wx:elif='{{loadError}}'>
+    <view class='load-error-title'>加载失败了</view>
+    <view class='load-error-detail'>{{loadError}}</view>
+    <button class='form-button medium primary load-error-btn' bindtap='retryLoadCats'>重试</button>
+  </view>
   <view class='loadnomore' wx:else>
     <image src='/pages/public/images/system/nomore.png'></image>
   </view>

@@ -322,6 +322,28 @@ scroll-view {
   height: 100rpx;
   margin: 10rpx 0 200rpx 0;
 }
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 60rpx 60rpx 200rpx;
+  text-align: center;
+}
+.load-error-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+}
+.load-error-detail {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: #888;
+  word-break: break-all;
+}
+.load-error-btn {
+  margin-top: 32rpx;
+}
 
 /* 展开卡片的动作按钮组：底部三个按钮（上传喵照 / 便利贴墙 / 猫猫详情） */
 .card-action-row {
