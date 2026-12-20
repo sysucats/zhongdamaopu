@@ -1,0 +1,107 @@
+/* 表情包审核页（个性化） */
+.page-root {
+  min-height: 100vh;
+  background-color: var(--color-gray-light);
+  padding: var(--space-md);
+  box-sizing: border-box;
+}
+
+/* 模式切换 */
+.mode-tabs {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: var(--space-md);
+}
+
+.mode-tab {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-body);
+}
+
+.mode-tab.active {
+  background-color: var(--color-primary);
+  color: var(--color-black-light);
+  font-weight: 600;
+}
+
+/* 待审/记录卡片：左图右信息 */
+.sticker-card-item {
+  display: flex;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  border-radius: var(--radius-lg, 24rpx);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card, 0 2rpx 12rpx rgba(0, 0, 0, 0.06));
+}
+
+.sticker-preview {
+  flex-shrink: 0;
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background-color: var(--color-gray-light);
+}
+
+.sticker-img {
+  width: 100%;
+  height: 100%;
+}
+
+.sticker-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sticker-cat {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  color: var(--color-black-light);
+}
+
+.sticker-sub {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-gray-max);
+}
+
+.sticker-actions {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 16rpx;
+}
+
+.sticker-actions .form-button {
+  margin: 0;
+  padding: 0 36rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  font-size: 24rpx;
+}
+
+/* 驳回/删除按钮：浅红底红字（确认色 #d84a43 同系） */
+.reject-btn {
+  background-color: #fdecec;
+  color: #d84a43;
+}
+
+.empty-tip,
+.loading-tip {
+  text-align: center;
+  padding: 60rpx 0;
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+}
+
+.tab-bar-spacer {
+  height: 120rpx;
+}

@@ -234,6 +234,13 @@ Page({
             icon: "icon-note"
           },
           {
+            name: "表情包审核",
+            path: "/pages/manage/stickerManage/stickerManage",
+            num: "numChkStickers",
+            // 个性化：独立字体 iconfont-sticker.wxss（app.wxss 引入），e552 表情包订阅
+            icon: "icon-sticker-entry"
+          },
+          {
             name: "反馈处理",
             path: "/pages/manage/checkFeedbacks/checkFeedbacks",
             num: "numFeedbacks",
@@ -434,6 +441,14 @@ Page({
     } catch (err) {
       console.log('[onShow] - adoption集合尚未创建');
     }
+    // 个性化：表情包待审数（集合可能尚未创建，容错处理）
+    let numChkStickers = 0;
+    try {
+      const { result } = await app.cloud.db.collection('sticker').count({ verified: false });
+      numChkStickers = result;
+    } catch (err) {
+      console.log('[onShow] - sticker集合尚未创建');
+    }
     this.setData({
       "nums.numChkPhotos": numChkPhotos,
       "nums.numChkComments": numChkComments,
@@ -441,6 +456,7 @@ Page({
       "nums.numImProcess": numImProcess,
       "nums.numMapAccessApps": numMapAccessApps,
       "nums.numChkAdoptions": numChkAdoptions,
+      "nums.numChkStickers": numChkStickers,
       "showCond.manager": true,
     });
   },

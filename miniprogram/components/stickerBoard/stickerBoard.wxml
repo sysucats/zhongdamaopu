@@ -1,0 +1,49 @@
+<!-- 猫猫表情包（个性化：详情页模块，位置在猫际关系下） -->
+<!-- 骨架样式完全自包含（独立类名，值逐项对齐 detailCat 其他模块卡片），不依赖样式穿透 -->
+<view class="sticker-card" wx:if="{{visible}}">
+  <view class="sticker-header">
+    <view class="sticker-title">
+      <view class="icon-sticker-title"></view>
+      猫猫表情包<text wx:if="{{totalCount}}" class="sticker-count-tag">· {{totalCount}} 张</text>
+    </view>
+    <view class="sticker-upload {{uploading ? 'disabled' : ''}}" bindtap="chooseSticker" hover-class="tap">
+      上传
+    </view>
+  </view>
+
+  <!-- 待审区：仅管理员与上传者本人可见 -->
+  <block wx:if="{{pending.length}}">
+    <view class="sticker-pending-tip">
+      <text wx:if="{{isManager}}">{{pending.length}} 张待审核</text>
+      <text wx:else>我的表情包审核中</text>
+    </view>
+    <view class="sticker-grid sticker-grid-pending">
+      <view class="sticker-item" wx:for="{{pending}}" wx:key="_id"
+            bindtap="tapSticker" data-url="{{item.signedUrl}}"
+            bindlongpress="longPressSticker" data-id="{{item._id}}" hover-class="tap">
+        <image class="sticker-img" src="{{item.signedUrl}}" mode="aspectFill" lazy-load="1"></image>
+        <view class="sticker-pending-badge">{{item.isMine ? '审核中' : '待审'}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 已通过：宫格展示，默认最多 9 张 -->
+  <block wx:if="{{stickers.length}}">
+    <view class="sticker-grid">
+      <view class="sticker-item" wx:for="{{displayStickers}}" wx:key="_id"
+            bindtap="tapSticker" data-url="{{item.signedUrl}}"
+            bindlongpress="longPressSticker" data-id="{{item._id}}" hover-class="tap">
+        <image class="sticker-img" src="{{item.signedUrl}}" mode="aspectFill" lazy-load="1"></image>
+      </view>
+    </view>
+    <!-- 首屏只加载 3 张（与 JS 的 STICKER_PREVIEW 一致），展开才拉全量，减少详情页加载耗时 -->
+    <view class="sticker-more" wx:if="{{totalCount > 3}}" bindtap="toggleStickers" hover-class="tap">
+      {{showAll ? '收起' : '展开全部 ' + totalCount + ' 张'}}
+    </view>
+  </block>
+
+  <!-- 空态：仅管理员/可上传用户可见 -->
+  <view class="sticker-empty" wx:if="{{!stickers.length && !pending.length}}">
+    <view class="sticker-empty-text">还没有表情包，点右上角「上传」来添加~</view>
+  </view>
+</view>

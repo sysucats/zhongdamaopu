@@ -28,6 +28,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'rating',
   'reward',
   'setting',
+  'sticker',
   'user',
 ])
 

@@ -1,0 +1,55 @@
+<!-- 表情包审核（个性化）：待审核 + 审核记录 -->
+<view class="page-root" wx:if="{{auth}}">
+  <!-- 模式切换 -->
+  <view class="mode-tabs">
+    <view class="mode-tab {{mode == 'pending' ? 'active' : ''}}" bindtap="switchMode" data-mode="pending">
+      待审核{{pendingList.length ? ' (' + pendingList.length + ')' : ''}}
+    </view>
+    <view class="mode-tab {{mode == 'history' ? 'active' : ''}}" bindtap="switchMode" data-mode="history">审核记录</view>
+  </view>
+
+  <!-- 待审核 -->
+  <block wx:if="{{mode == 'pending'}}">
+    <view class="empty-tip" wx:if="{{!pendingLoading && !pendingList.length}}">没有待审核的表情包啦~</view>
+    <view class="sticker-card-item" wx:for="{{pendingList}}" wx:key="_id">
+      <view class="sticker-preview" bindtap="previewSticker" data-url="{{item.signedUrl}}">
+        <image class="sticker-img" src="{{item.signedUrl}}" mode="aspectFill"></image>
+      </view>
+      <view class="sticker-meta">
+        <view class="sticker-cat">{{item.catName}}</view>
+        <view class="sticker-sub">上传者：{{item.userInfo.nickName || '匿名用户'}}</view>
+        <view class="sticker-sub">{{item.timeText}}</view>
+        <view class="sticker-actions">
+          <button class="form-button reject-btn" bindtap="reject" data-id="{{item._id}}">驳回</button>
+          <button class="form-button primary" bindtap="approve" data-id="{{item._id}}">通过</button>
+        </view>
+      </view>
+    </view>
+    <view class="loading-tip" wx:if="{{pendingLoading}}">加载中...</view>
+  </block>
+
+  <!-- 审核记录 -->
+  <block wx:if="{{mode == 'history'}}">
+    <view class="empty-tip" wx:if="{{!historyLoading && !historyList.length}}">还没有审核记录</view>
+    <view class="sticker-card-item" wx:for="{{historyList}}" wx:key="_id">
+      <view class="sticker-preview" bindtap="previewSticker" data-url="{{item.signedUrl}}">
+        <image class="sticker-img" src="{{item.signedUrl}}" mode="aspectFill"></image>
+      </view>
+      <view class="sticker-meta">
+        <view class="sticker-cat">{{item.catName}}</view>
+        <view class="sticker-sub">审核人：{{item.managerInfo.nickName || '-'}}</view>
+        <view class="sticker-sub">{{item.timeText}}</view>
+        <view class="sticker-actions">
+          <button class="form-button reject-btn" bindtap="deleteHistory" data-id="{{item._id}}">删除</button>
+        </view>
+      </view>
+    </view>
+    <view class="loading-tip" wx:if="{{historyLoading}}">加载中...</view>
+    <view class="loading-tip" wx:if="{{historyNoMore && historyList.length}}">没有更多了</view>
+  </block>
+
+  <view class="tab-bar-spacer"></view>
+</view>
+
+<!-- 未授权提示 -->
+<no-auth wx:else tip-text="{{tipText}}"></no-auth>
