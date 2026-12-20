@@ -98,7 +98,7 @@
         <view class="btn-row" wx:if="{{syncStatus && syncStatus.waiting > 0}}">
           <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onCancelWaitingUser">放弃多猫待确认（{{syncStatus.waiting}}）</button>
         </view>
-        <!-- 档案异常（原 meowidAutoSync 控制台的查询/清死绑定）：检测到问题才出现按钮 -->
+        <!-- 档案异常（平台对账 / 清死绑定 / 写回档案号）：检测到问题才出现按钮 -->
         <view class="btn-row" wx:if="{{bindingIssues && bindingIssues.unboundTotal > 0}}">
           <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onOpenCatList">{{issuePanel === 'cats' ? '收起猫名单' : '查猫名单（' + bindingIssues.unboundTotal + '）'}}</button>
         </view>
@@ -117,12 +117,12 @@
                 <text class="issue-sub">状态 {{item.status}}{{item.error ? ' · ' + item.error : ''}}</text>
               </view>
             </view>
-            <view class="hint">跑一次「全量 / 增量同步」会重试建档；连续失败请把上面的状态和提示发出来查。</view>
+            <view class="hint">跑一次「按上限同步」会重试建档；连续失败请把上面的状态和提示发出来查。</view>
           </block>
           <block wx:if="{{bindingIssues.notSyncedCats.length > 0}}">
             <view class="issue-title">未建档名单（{{bindingIssues.notSyncedCats.length}}）</view>
             <view class="issue-names">{{notSyncedNames}}</view>
-            <view class="hint">这些猫还没有平台档案，跑一次「全量 / 增量同步」会建档。</view>
+            <view class="hint">这些猫还没有平台档案，跑一次「按上限同步」会建档并上传基础注册图。</view>
           </block>
         </view>
         <view class="issue-panel" wx:if="{{issuePanel === 'dead' && bindingIssues}}">

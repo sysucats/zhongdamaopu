@@ -65,7 +65,7 @@ module.exports = async ctx => {
       return out;
     }
     if (action === 'syncAll' || action === 'syncNext') return await runSync(ctx, config);
-    // 档案异常管理（原 meowidAutoSync 控制台手动操作，2026-12-20 合入管理页；仅 99 级管理员可调）
+    // 档案异常管理（平台档案对账 / 清死绑定 / 写回档案号；仅 99 级管理员可调，管理页检测到异常才展示入口）
     if (action === 'bindingAudit') return await auditBindings(ctx, config);
     if (action === 'resetDeadBinding') return await resetDeadBinding(ctx, config, args.catId || args.id);
     if (action === 'bindPlatformCat') return await bindPlatformCat(ctx, config, args.catId || args.id);
@@ -592,9 +592,10 @@ async function downloadPhoto(ctx, config, photo) {
   }
 }
 
-// ===== 档案异常管理（原 meowidAutoSync 控制台手动操作，2026-12-20 合入 unionOp 管理页）=====
-// 背景：meowidAutoSync 控制台原支持 query_only（查无档案猫名单）/ audit（对账）/ reset（清死绑定），
-// 平时用不到且需要在控制台填参数。搬到管理页后由 99 级管理员操作，页面检测到异常才显示按钮。
+// ===== 档案异常管理（平台对账 / 清死绑定 / 写回档案号）=====
+// 查无档案猫名单 / 平台对账 / 清死绑定原本是控制台手工参数（query_only / audit / reset），
+// 平时用不到且要手填参数；现在统一走 unionOp 的 meowid 动作（bindingAudit / resetDeadBinding /
+// bindPlatformCat），由 99 级管理员在管理页操作，页面检测到异常才显示按钮。
 
 // 无平台档案的猫名单：stuck = 进过建档流程但没成功（需关注）；notSynced = 从没同步过（等首轮建档）
 async function queryUnboundCats(ctx, projectId) {
@@ -1150,8 +1151,8 @@ function hmacSha1Hex(key, str) {
   return crypto.createHmac('sha1', key).update(str).digest('hex');
 }
 
-// 供 meowidAutoSync 定时函数复用内部能力（仅导出引用，不改变任何现有行为）。
-// 档案异常管理函数同时给 meowidAutoSync 控制台旧参数使用，逻辑单一来源避免两处漂移。
+// 内部能力导出（仅导出引用，不改变任何现有行为）：供自建定时/批处理函数复用同步与对账逻辑，
+// 也方便本地脚本直接调用（loadConfig / meowRequest / downloadPhoto / enabled 等）。
 module.exports._internals = { loadConfig, meowRequest, downloadPhoto, enabled,
   queryUnboundCats, auditBindings, resetDeadBinding, bindPlatformCat,
   verifyUncertainByTasks, verifyUncertainByCats };

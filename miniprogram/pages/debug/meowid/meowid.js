@@ -32,7 +32,7 @@ Page({
     cfgProjectId: '', cfgApiKey: '', cfgBaseUrl: DEFAULT_BASE_URL, cfgTopK: 5, cfgEnrollImages: 5,
     baseUrlDirty: false, cfgStatus: null, syncStatus: null, savedImageLimit: null, syncLimitDirty: false, result: '',
     verifying: false, cancelling: false, opProgress: { active: false, percent: 0, label: '' },
-    // 档案异常（原 meowidAutoSync 控制台查询/清死绑定，2026-12-20 合入本页，仅检测到异常时显示按钮）
+    // 档案异常（平台对账 / 清死绑定 / 写回档案号；仅检测到异常时显示按钮）
     bindingIssues: null, bindingBusy: false, issuePanel: '', notSyncedNames: '',
   },
 
@@ -238,7 +238,7 @@ Page({
     return result;
   },
 
-  // ===== 档案异常（原 meowidAutoSync 的 query_only / audit / reset 迁到管理页）=====
+  // ===== 档案异常（平台对账 / 清死绑定 / 写回档案号；对应 meowid 动作 bindingAudit 等）=====
   // 平时不显示按钮：只有检测到「无档案猫名单」或「死绑定/绑定不一致」才出现对应操作。
   async refreshBindingIssues() {
     if (!this.data.isManager || this.data.pageCfg.mode !== 'meowid') {

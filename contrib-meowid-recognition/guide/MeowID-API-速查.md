@@ -9,7 +9,7 @@
 | 项 | 值 |
 | --- | --- |
 | API 基址 | 控制台提供的 HTTPS 地址，默认 `https://platform.meowid.net` |
-| 鉴权 | `Authorization: Bearer mk_live_…`（也接受拥有该项目的用户登录 Token） |
+| 鉴权 | `Authorization: Bearer your_meowid_api_key`（占位符；实际为 `mk_live_` 开头的密钥。也接受拥有该项目的用户登录 Token） |
 | 平台官网 | <https://meowid.net> （只用于阅读文档，不接收 API 请求） |
 | 控制台 | <https://platform.meowid.net> |
 
@@ -76,12 +76,12 @@
   "face_detected": true,
   "unknown": false,
   "matches": [
-    { "cat_id": "…", "cat_name": "Mimi", "score": 0.91, "support": 2 }
+    { "cat_id": "your_cat_id", "cat_name": "your_cat_name", "score": 0.91, "support": 2 }
   ],
   "candidates": [
     { "index": 0, "score": 0.95, "route": "face", "face_detected": true, "unknown": false, "matches": [] }
   ],
-  "task_id": "…"
+  "task_id": "your_task_id"
 }
 ```
 
@@ -121,7 +121,7 @@
 **`POST /v1/projects/{project_id}/cats`** · `cats:write`
 
 ```json
-{ "name": "Mimi", "metadata": { "personality": "亲人" }, "active": true }
+{ "name": "your_cat_name", "metadata": { "personality": "亲人" }, "active": true }
 ```
 
 `name` 1~100 字符必填；`active` 默认 true，**关掉后这只猫不参与识别搜索**。
@@ -156,6 +156,19 @@ queued → running → completed
 
 ⚠️ **请求超时不等于任务失败**。先查任务列表，避免重复上传产生额外调用和费用
 （接口**没有**幂等键去重保证）。
+
+### 实测口径（2026-12-20 核对，写对接代码前必看）
+
+| 接口 | 字段 | 实际格式 / 返回范围 |
+| --- | --- | --- |
+| `GET …/tasks` | `created_at` | **UTC**，不带 `Z`（如 `2026-12-20T11:56:19.399061`） |
+| `GET …/tasks` | `started_at` | 北京时间，不带时区（同一条记录两字段时区不一致） |
+| `GET …/cats/{id}/images` | `created_at` | **北京时间**，不带 `Z`（如 `2026-10-23T20:57:30`） |
+| `GET …/cats/{id}/images` | 范围 | 该猫**全部历史图片**（含建档自动样本 `enroll.jpg`），不等于本地回执集合 |
+| `GET …/tasks` | 排序 / 耗时 | 按 `created_at` **倒序**；`limit=5` 约 2.6s，`limit=100` 约 8s，响应可能超过 20s |
+
+- 本项目解析规则：`images.created_at` 无时区时按 `+08:00` 解析，`tasks.created_at` 无时区时按 `Z` 解析（见 `meowid.js` 的 `parseImageCreatedAt` / `parseTaskCreatedAt`）。
+- 云函数运行环境默认 TZ=UTC，切勿把两个接口的时间字符串直接混算或直接 `new Date()` 比较。
 
 ---
 

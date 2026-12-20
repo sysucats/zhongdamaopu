@@ -2,7 +2,7 @@
 
 > 基线：上游 `sysucats/zhongdamaopu` master（v2.3.4，已迁支付宝云；2026-12-20 已从 v2.3.0 对齐到 v2.3.4）
 > 对应旧 PR：#170（EMAS 架构，已与 master 结构不兼容，本清单是"重新落地"版）
-> 分支：`feat/meowid-recognition-alipay`，从 #170 末尾 `480dc53` 接出并合并 master（最新已并入 v2.3.4），**#170 的提交历史全部保留**
+> 分支：`feat/meowid-recognition-alipay`，从 #170 末尾 `480dc53` 接出并合并 master（已对齐 v2.3.4）；**#170 的 21 个原提交全部保留**，迁移 / 修复 / 文档整理提交依次追加在其后（分支相对 master 共 25 个提交）
 > 本清单**不含**：定时自动同步函数、全部站点个性化（主题色 / 校区坐标 / COS 桶 / appid）
 
 ## 一、方案概要
@@ -31,7 +31,7 @@
 |---|---|
 | `functionsCloud/catFace/index.js` | 独立云函数，MeowID 转发 + 每日免费额度 + 广告加次数 |
 | `functionsCloud/catFace/meowidConfig.js` | 与 unionOp 同一份配置层 |
-| `functionsCloud/catFace/{_adapter,_helper,auth,config,dateQuery}.js` | 独立函数必须自带的公共件（从 unionOp 复制，保证口径一致） |
+| `functionsCloud/catFace/{_adapter,_helper,auth,config,dateQuery}.js` | 独立函数必须自带的公共件（从 unionOp 复制，保证口径一致；`auth.js` 与 `unionOp/auth.js` 逐字节一致，含撞键重试修复） |
 | `functionsCloud/catFace/{package.json,Readme.md}` | 依赖与说明（依赖 `@alipay/faas-server-sdk` + `decode-uri-component@0.2.2`） |
 
 > 说明：`custom` 档是给"不想用 unionOp、想单独部署识猫"的学校留的口子。上游 master 没有 catFace，这个函数补的正是空缺。
@@ -41,7 +41,7 @@
 | 文件 | 作用 |
 |---|---|
 | `miniprogram/utils/recognize.js` | 三档判定（`getRecognizeMode`）+ 响应归一化（`normalizeRecognizeResponse`）。所有页面都从这里取模式，不再各自判断 |
-| `miniprogram/pages/debug/meowid/meowid.{js,json,wxml,wxss}` | 「识猫服务」管理页（Level-99 自带鉴权）。连接检查、配置保存、同步状态（含待核对/失败/按上限暂缓/待平台处理/多猫已跳过计数与上次同步提示）、全量/按上限同步、「核实上传结果」（先查平台任务再按猫对账、分段续跑）、「放弃多猫待确认」共用数据同步卡片内的进度条和提示区，超时/异常提示也统一到同一处、支持停止并退出，同步开关；检测到档案异常时按需显示「查猫名单（N）/ 清除死绑定（N）/ 绑定不一致（N）」按钮与面板（平时不出现） |
+| `miniprogram/pages/debug/meowid/meowid.{js,json,wxml,wxss}` | 「识猫服务」管理页（Level-99 自带鉴权）。连接检查、配置保存、同步状态（含待核对/失败/按上限暂缓/待平台处理/多猫已跳过计数与上次同步提示）、全量/按上限同步、「核实上传结果」（`uncertain > 0` 才显示；按任务文件名回填 + 按猫时间窗口配对，30s 分段游标续跑）、「放弃多猫待确认」（`waiting > 0` 才显示）共用数据同步卡片内的进度条和提示区，超时/异常提示也统一到同一处、支持停止并退出，同步开关；检测到档案异常时按需显示「查猫名单（N）/ 清除死绑定（N）/ 绑定不一致（N）」按钮与面板（平时不出现） |
 
 ### 文档
 
@@ -51,13 +51,13 @@
 | `contrib-meowid-recognition/guide/接入指南.md` | 部署、环境变量、图片上限、状态机、超时口径 |
 | `contrib-meowid-recognition/guide/MeowID-API-速查.md` | 平台接口速查（识别 / 建档 / 上传 / 任务） |
 
-## 三、修改文件（16 个，均为增量）
+## 三、修改文件（17 个，均为增量，下表按文件组列为 15 行）
 
 | 文件 | 改动点 | 移植注意 |
 |---|---|---|
 | `functionsCloud/unionOp/index.js` | ①顶部 `require('./meowid.js')` ②路由表加 `meowid: meowidHandler` | **只加这两处**，`FUNCTION_VERSION` 保留上游值 |
 | `functionsCloud/unionOp/managePhoto.js` | `opType==='check'` 分支末尾：审核后用 `syncApprovedPhoto` 内联同步，返回值带 `meowid` 结果与提示文案 | 需 `!== false` 才同步（默认开），关闭走开关 |
-| `cloudbaserc.example.json` | `unionOp` 的 `timeout` 60 → **180**，新增 `catFace` 条目（1024MB / 180s） | 不用 `custom` 档就把 `catFace` 整块删掉 |
+| `cloudbaserc.example.json` | `unionOp` 的 `timeout` 60 → **180**，新增 `catFace` 条目（1024MB / 180s）；`env` 改为占位符 `your_env` | 不用 `custom` 档就把 `catFace` 整块删掉；部署前改成自己的环境名 |
 | `miniprogram/utils/cloud/index.js` | `invoke(name, data, timeoutMs)` 增加可选单次超时，不改全局 transport | 通用改进，独立于识猫也成立 |
 | `miniprogram/utils/cloudApi.js` | 新增 `MEOWID_TIMEOUT_MS` / `CATFACE_TIMEOUT_MS` / `APPROVAL_SYNC_TIMEOUT_MS`、`toInvokeError`、`invokeRecognition`、`meowid()`；`catFace()` 改三档分流；`managePhoto` 对 `type==='check'` 放宽超时。另带一处与识猫无关的小修：`gameOp()` 对 `submit` 返回对象调 `signRankList` 会抛 `TypeError`，改为仅 `op==='ranks'` 且 `best` 是数组时才重新签头像 | 该文件另有成就/表情包 API，**移植时只取识猫相关**；gameOp 这处如不希望混入本 PR，可单独拆出或回退 |
 | `miniprogram/pages/packageA/pages/recognize/recognize.js` | 识别改走 `api.catFace()` 三档；新增 `recognizeMode`、`recognitionMessage`、`unknownCat` 等状态 | 与上游差异 128 增 / 66 删，全部是识猫 |
@@ -68,7 +68,7 @@
 | `miniprogram/pages/manage/pageSettings/pageSettings.js` + `desc.js` | 识猫配置组从「页面设置」摘出，集中到识猫服务页；保存页面设置时保留识猫原值，避免被覆盖 | **两处必须成对改**，只改一处会导致设置项消失但保存时被清空 |
 | `miniprogram/app.json` | 注册 `pages/debug/meowid/meowid` | 只这一行 |
 | `miniprogram/pages/info/info.js` | 「识猫服务」管理入口（Level-99） | 该文件另有表情包入口，**移植时只取识猫** |
-| `functionsCloud/unionOp/auth.js` | 登录令牌加入时间戳 + 进程号 + 自增序号，`session` 插入 `_id` 撞键时换令牌重试最多 3 次（云函数快照冷启动首个随机数与历史重复，导致清缓存后首次登录报 `document is already exists`） | 独立于识猫也成立 |
+| `functionsCloud/unionOp/auth.js` | 登录令牌加入时间戳 + 进程号 + 自增序号，`session` 插入 `_id` 撞键时换令牌重试最多 3 次（云函数快照冷启动首个随机数与历史重复，导致清缓存后首次登录报 `document is already exists`）。`catFace/auth.js` 已同步为同一份 | 独立于识猫也成立 |
 | `maintenance/initDatabase/setting.json` | `setting.pages.recognize` 默认值加 `mode: "off"` | 默认关闭，不影响未配置的部署；该文件是 JSON Lines，一行一个文档 |
 
 ## 四、明确排除的改动（不要带进 PR）
@@ -88,7 +88,7 @@
 见 [`guide/接入指南.md`](guide/接入指南.md)。要点：
 
 1. 部署 `unionOp`（含三件套）与 `timeTrigger`，`custom` 档再部署 `catFace`；超时统一 **180s**。
-2. 环境变量填 `MEOWID_PROJECT_ID` / `MEOWID_API_KEY`（必填）、`MEOWID_BASE_URL` / `MEOWID_TOP_K` / `MEOWID_THRESHOLD` / `MEOWID_ENROLL_IMAGES_PER_CAT`（选填）。
+2. 环境变量填 `MEOWID_PROJECT_ID` / `MEOWID_API_KEY`（必填）、`MEOWID_BASE_URL` / `MEOWID_TOP_K` / `MEOWID_THRESHOLD` / `MEOWID_ENROLL_IMAGES_PER_CAT`（选填）。示例中的 `your_env` / `your_project_id` / `your_meowid_api_key` / `your_sign_key` 均为占位符，替换成自己的真实值；真实密钥不要写进代码或文档。
 3. **环境变量是部署期注入**：改完必须在控制台重新部署该函数，否则运行时仍报"缺少环境变量"。
 4. `setting.pages.recognize.mode` 从 `off` 改成 `meowid` 后生效，管理入口在「我的 → 管理 → 识猫服务」。
 

@@ -22,8 +22,13 @@ const SESSION_TTL_MS = 7 * 24 * 3600 * 1000
 const MEMO_TTL_MS = 5 * 60 * 1000
 const memo = new Map()
 
+let tokenSeq = 0
 function issueToken() {
-  return crypto.randomBytes(24).toString('hex')
+  // 不能只靠 crypto.randomBytes：云函数实例从快照恢复时，冷启动首个随机数可能和历史值重复，
+  // 用它当 _id 写 session 会撞「document is already exists」（每次清缓存首次登录必报的根因）。
+  // 混入时间戳 + 进程号 + 自增序号，即使随机部分重复也不会撞。
+  tokenSeq = (tokenSeq + 1) % 0x7fffffff
+  return Date.now().toString(36) + process.pid.toString(36) + tokenSeq.toString(36) + crypto.randomBytes(16).toString('hex')
 }
 
 /**
@@ -49,14 +54,24 @@ async function login(ctx) {
     return { success: false, errMsg: data.errmsg || 'jscode2session failed', errCode: data.errcode }
   }
 
-  const token = issueToken()
   const now = Date.now()
-  await ctx.cloud.db.collection(SESSION_COLLECTION).insertOne({
-    _id: token,
-    openid: data.openid,
-    create_at: new Date(now),
-    expire_at: new Date(now + SESSION_TTL_MS),
-  })
+  let token
+  for (let attempt = 0; ; attempt++) {
+    token = issueToken()
+    try {
+      await ctx.cloud.db.collection(SESSION_COLLECTION).insertOne({
+        _id: token,
+        openid: data.openid,
+        create_at: new Date(now),
+        expire_at: new Date(now + SESSION_TTL_MS),
+      })
+      break
+    } catch (e) {
+      // 万一还是撞了 _id（如某个实例随机串与历史重复），换个 token 重试，最多 3 次
+      console.warn('[auth] session insert retry:', (e && e.message) || e)
+      if (attempt >= 2) throw e
+    }
+  }
   memo.set(token, { openid: data.openid, expireAt: now + SESSION_TTL_MS, memoAt: now })
 
   // 顺手清理过期会话（不做定时任务，靠登录时的低概率触发即可）
