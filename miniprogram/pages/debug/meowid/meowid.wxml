@@ -10,7 +10,7 @@
           </view>
         </picker>
       </view>
-      <view class="hint" wx:if="{{pageCfg.mode === 'off'}}">关闭识别，保留已保存的服务配置。</view>
+      <view class="hint" wx:if="{{pageCfg.mode === 'off'}}">关闭识别和自动同步，保留已保存的服务配置。</view>
       <view class="hint" wx:elif="{{pageCfg.mode === 'custom'}}">沿用原独立识猫服务。</view>
       <view class="hint" wx:else>开启后使用 MeowID 识别，新增照片审核通过后自动上传。</view>
       <view class="field" wx:if="{{pageCfg.mode === 'custom'}}">
@@ -97,6 +97,54 @@
         </view>
         <view class="btn-row" wx:if="{{syncStatus && syncStatus.waiting > 0}}">
           <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onCancelWaitingUser">放弃多猫待确认（{{syncStatus.waiting}}）</button>
+        </view>
+        <!-- 档案异常（原 meowidAutoSync 控制台的查询/清死绑定）：检测到问题才出现按钮 -->
+        <view class="btn-row" wx:if="{{bindingIssues && bindingIssues.unboundTotal > 0}}">
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onOpenCatList">{{issuePanel === 'cats' ? '收起猫名单' : '查猫名单（' + bindingIssues.unboundTotal + '）'}}</button>
+        </view>
+        <view class="btn-row" wx:if="{{bindingIssues && bindingIssues.deadBindingCount > 0}}">
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onOpenDeadPanel">{{issuePanel === 'dead' ? '收起死绑定' : '清除死绑定（' + bindingIssues.deadBindingCount + '）'}}</button>
+        </view>
+        <view class="btn-row" wx:if="{{bindingIssues && bindingIssues.mismatchCount > 0}}">
+          <button class="btn" disabled="{{loading || syncing || verifying || cancelling}}" bindtap="onOpenMismatchPanel">{{issuePanel === 'mismatch' ? '收起绑定异常' : '绑定不一致（' + bindingIssues.mismatchCount + '）'}}</button>
+        </view>
+        <view class="issue-panel" wx:if="{{issuePanel === 'cats' && bindingIssues}}">
+          <block wx:if="{{bindingIssues.stuckCats.length > 0}}">
+            <view class="issue-title">建档卡住（{{bindingIssues.stuckCats.length}}）</view>
+            <view class="issue-row" wx:for="{{bindingIssues.stuckCats}}" wx:key="id">
+              <view class="issue-info">
+                <text class="issue-name">{{item.name}}</text>
+                <text class="issue-sub">状态 {{item.status}}{{item.error ? ' · ' + item.error : ''}}</text>
+              </view>
+            </view>
+            <view class="hint">跑一次「全量 / 增量同步」会重试建档；连续失败请把上面的状态和提示发出来查。</view>
+          </block>
+          <block wx:if="{{bindingIssues.notSyncedCats.length > 0}}">
+            <view class="issue-title">未建档名单（{{bindingIssues.notSyncedCats.length}}）</view>
+            <view class="issue-names">{{notSyncedNames}}</view>
+            <view class="hint">这些猫还没有平台档案，跑一次「全量 / 增量同步」会建档。</view>
+          </block>
+        </view>
+        <view class="issue-panel" wx:if="{{issuePanel === 'dead' && bindingIssues}}">
+          <view class="hint">本地绑定的档案号在平台上已不存在。平台按 local_id 能找回档案的可写回；否则清除死绑定后重新建档。</view>
+          <view class="issue-row" wx:for="{{bindingIssues.deadBindings}}" wx:key="id">
+            <view class="issue-info">
+              <text class="issue-name">{{item.name}}</text>
+              <text class="issue-sub">{{item.msg}}</text>
+            </view>
+            <button wx:if="{{item.rebindId}}" class="issue-btn" size="mini" disabled="{{bindingBusy || loading || syncing}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onBindPlatformCat">写回档案</button>
+            <button wx:if="{{!item.rebindId}}" class="issue-btn" size="mini" disabled="{{bindingBusy || loading || syncing}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onResetDeadBinding">清除</button>
+          </view>
+        </view>
+        <view class="issue-panel" wx:if="{{issuePanel === 'mismatch' && bindingIssues}}">
+          <view class="hint">本地猫的绑定和平台档案对不上。能按 local_id 找回档案的可以直接写回；local_id 指向别猫的需人工确认。</view>
+          <view class="issue-row" wx:for="{{bindingIssues.mismatches}}" wx:key="id">
+            <view class="issue-info">
+              <text class="issue-name">{{item.name}}</text>
+              <text class="issue-sub">{{item.msg}}{{item.platformId ? '（平台档案 ' + item.platformId + '）' : ''}}</text>
+            </view>
+            <button wx:if="{{item.canBind}}" class="issue-btn" size="mini" disabled="{{bindingBusy || loading || syncing}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onBindPlatformCat">写回档案</button>
+          </view>
         </view>
         <view class="btn-row" wx:if="{{syncing || verifying || cancelling}}">
           <button class="btn" bindtap="onStopSync">停止并退出</button>

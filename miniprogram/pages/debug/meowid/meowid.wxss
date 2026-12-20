@@ -198,3 +198,85 @@
   color: var(--color-gray-max);
   line-height: 1.6;
 }
+
+/* 档案异常面板（查猫名单 / 清除死绑定 / 绑定不一致） */
+.issue-panel {
+  margin-top: 12rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 14rpx;
+  background: var(--color-gray-normal);
+}
+
+.issue-title {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-primary-text);
+}
+
+.issue-title:first-child {
+  margin-top: 0;
+}
+
+.issue-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid var(--color-gray);
+}
+
+.issue-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.issue-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.issue-name {
+  font-size: 25rpx;
+  color: var(--color-text-main);
+  word-break: break-all;
+}
+
+.issue-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--color-gray-max);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.issue-btn {
+  flex: none;
+  margin: 0;
+  padding: 0 20rpx;
+  height: 56rpx;
+  line-height: 54rpx;
+  border: 1rpx solid var(--color-primary);
+  border-radius: 10rpx;
+  background: var(--color-primary-light);
+  color: var(--color-primary-text);
+  font-size: 23rpx;
+}
+
+.issue-btn::after {
+  border: 0;
+}
+
+.issue-btn[disabled] {
+  opacity: 0.5;
+}
+
+.issue-names {
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  color: var(--color-text-main);
+  line-height: 1.7;
+  word-break: break-all;
+}

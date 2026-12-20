@@ -12,9 +12,9 @@ const { REQUEST_TIMEOUT_MS, SEARCH_TIMEOUT_MS, READ_TIMEOUT_MS, DOWNLOAD_TIMEOUT
 const TIMESTAMP_TOLERANCE_SEC = 900;
 // 审核页内联同步（单张）的时间预算：审核员在页面上等结果，不能按整批 150s 算。
 // 单张 = 建/更新猫档案 + 下载照片 + 上传注册图，45s 已很宽裕；超时就返回 retry，
-// 交给识猫服务页的「全量同步」补传。
-// 口径成对：云端 45s < 客户端 60s（cloudApi.APPROVAL_SYNC_TIMEOUT_MS）。
-// 60s 是刻意留的余量：审核页是人在等结果，且 wx.request 默认超时就是 60s，别往整批的 150s 靠。
+// 交给定时同步或识猫服务页的全量同步补传。
+// 口径成对：云端 45s < 客户端 60s（cloudApi.APPROVAL_SYNC_TIMEOUT_MS）< 微信小程序网络上限 60s。
+// 注意别往 150s 放：客户端 invoke 再长也会被小程序 60s 网络上限截断，等于白等。
 const APPROVAL_BUDGET_MS = 45000;
 
 module.exports = async ctx => {
@@ -33,11 +33,21 @@ module.exports = async ctx => {
     if (action === 'verifyUncertainByCats') return await verifyUncertainByCats(ctx, config, args);
     if (action === 'cancelWaitingUser') return await cancelWaitingUser(ctx, config, args);
     if (action === 'status' || action === 'syncStatus') {
+      // 刷新状态时顺带向平台核对最近 100 条任务；失败/繁忙不能静默吞掉——
+      // 否则管理员等了 30 多秒只看到旧数字，不知道平台任务刷新失败。回传 taskRefreshHint 给页面提示。
+      let taskRefreshHint = '';
       if (action === 'status' && config.projectId && config.apiKey && await enabled(ctx)) {
-        await sync.run(ctx, config, { request: meowRequest, download: downloadPhoto }, { tasksOnly: true });
+        try {
+          const refreshed = await sync.run(ctx, config, { request: meowRequest, download: downloadPhoto }, { tasksOnly: true });
+          if (refreshed && refreshed.busy) taskRefreshHint = '另一批同步正在执行，暂未刷新平台注册结果';
+          else if (refreshed && refreshed.error) taskRefreshHint = refreshed.error;
+          else if (!refreshed || refreshed.ok === false) taskRefreshHint = (refreshed && refreshed.msg) || '刷新注册任务失败';
+        } catch (error) {
+          taskRefreshHint = describeMeowError(error).msg || '刷新注册任务失败';
+        }
       }
       const progress = await sync.status(ctx, config);
-      const out = { ok: true, config: { ready: !!(config.projectId && config.apiKey),
+      const out = { ok: true, taskRefreshHint, config: { ready: !!(config.projectId && config.apiKey),
         projectIdSet: !!config.projectId, apiKeySet: !!config.apiKey, baseUrl: config.baseUrl,
         topK: config.topK, enrollImagesPerCat: config.enrollImagesPerCat }, sync: progress };
       if (args.ping && config.projectId && config.apiKey) {
@@ -55,6 +65,10 @@ module.exports = async ctx => {
       return out;
     }
     if (action === 'syncAll' || action === 'syncNext') return await runSync(ctx, config);
+    // 档案异常管理（原 meowidAutoSync 控制台手动操作，2026-12-20 合入管理页；仅 99 级管理员可调）
+    if (action === 'bindingAudit') return await auditBindings(ctx, config);
+    if (action === 'resetDeadBinding') return await resetDeadBinding(ctx, config, args.catId || args.id);
+    if (action === 'bindPlatformCat') return await bindPlatformCat(ctx, config, args.catId || args.id);
     return { ok: false, code: 'unsupported_action', msg: '不支持此操作' };
   } catch (error) {
     const detail = describeMeowError(error);
@@ -73,51 +87,65 @@ async function enabled(ctx) {
 // 平台没有幂等去重（no Idempotency-Key deduplication），所以这里不盲目重排，先向平台核对：
 //   ① 有内容绑定文件名（meowid-<hash>-<sha16>）的：扫 GET /tasks 全量，按 cat_id + image_name 精确匹配，
 //      查到说明当时确实受理了 → 回填 taskId/imageId/状态（不重传）；查不到才置 retry 重传。
-//   ② 2026-10-23 那批老记录（上传名统一 "photo"，无法按名匹配）：按猫对账——GET /cats/{cat}/images
-//      返回的每个 image_id 都必须能在本地回执里找到，才说明这只猫在平台上没有"未知图片"，才放行重排。
+//   ② 2026-10-23 那批老记录（上传名统一 "photo"，无法按名匹配）：按猫对账——
+//      GET /cats/{cat}/images 返回的是这只猫**全部**历史图片（含平台自动建的 enroll.jpg 注册样本），
+//      远比本地回执多，所以不能拿"远端每张图都要有本地回执"当放行条件（2026-12-21 线上实测：
+//      每只猫都有 1~13 张平台旧图无本地 imageId，导致 608 张永久 held）。
+//      改为按上传时间配对：记录里的 updatedAt 就是上传请求超时落库的时刻（当时 REQUEST_TIMEOUT_MS=20s），
+//      平台真正建图 created_at 落在 [updatedAt-30s, updatedAt+15s] 窗口内、且一次上传只对应一张图；
+//      配上的回填 taskId/imageId（算已上传），配不上的才重新排队补传。
+//      enroll.jpg 是平台建档自动样本，永远不参与对账。
 const TASK_STATUSES = ['queued', 'running', 'completed', 'waiting_user', 'failed', 'cancelled'];
 
-// 单次调用只扫几页任务（2026-12-20）：管理员在开发者工具里点一次按钮，如果整趟扫 50 页，
-// 网关 invokeFunction 会先返回 502 Bad Gateway（不是我们代码报错）。改成带 offset 的分段核对：
+// 平台两个接口的时间字段时区不一致（2026-12-21 实测）：
+//   GET /cats/{id}/images 的 created_at 是北京时间且不带 Z（"2026-10-23T20:57:30"）
+//   GET /tasks 的 created_at 是 UTC 不带 Z（"2026-12-20T11:56:19.399061"，同条 started_at 却是北京时间）
+// 云函数运行环境 TZ=UTC，这里一律显式带上时区解析，不依赖运行环境本地时区。
+function parseImageCreatedAt(value) {
+  if (!value) return 0;
+  const str = String(value).trim();
+  if (!str) return 0;
+  const withZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(str) ? str : str.replace(' ', 'T') + '+08:00';
+  return Date.parse(withZone) || 0;
+}
+
+function parseTaskCreatedAt(value) {
+  if (!value) return 0;
+  const str = String(value).trim();
+  if (!str) return 0;
+  const withZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(str) ? str : str.replace(' ', 'T') + 'Z';
+  return Date.parse(withZone) || 0;
+}
+
+function parseIsoTime(value) {
+  if (!value) return 0;
+  if (value instanceof Date) return value.getTime() || 0;
+  return Date.parse(String(value)) || 0;
+}
+
+// 老记录按时间配对平台图片的窗口（毫秒）：图片比超时记录早最多 30s（上传起止时间内建图），
+// 晚最多 15s（实测个别图片落库晚于客户端超时 6s）；一次上传只配一张图，优先差值最小的。
+const VERIFY_MATCH_BEFORE_MS = 30000;
+const VERIFY_MATCH_AFTER_MS = 15000;
+// 任务按 created_at 倒序：翻到比本批待核对照片最早 updatedAt 还早 2 分钟的页，就不必再往后翻
+const TASK_OLDER_MARGIN_MS = 120000;
+
+// 分段核对预算（2026-12-20 再次收紧）：单次最多 30 秒，所有循环都按 deadline 收口，
+// 保证一定在网关超时前返回；扫到哪、下一步从哪继续都存 setting 游标，下次点击接着跑。
+const VERIFY_BUDGET_MS = 30000;
+
+// 单次调用只扫几页任务：管理员在开发者工具里点一次按钮，如果整趟扫 50 页，
+// 网关 invokeFunction 会先返回 502 Bad Gateway（不是我们代码报错）。改成带持久化游标的分段核对：
 // 每段只回填"这一段里查到的"照片；只有扫到最后一页（complete）才把查无此图的照片重排，
 // 避免某张图恰好落在还没扫到的页里而被误判成平台没有。
 async function verifyUncertainByTasks(ctx, config, args) {
   const db = ctx.cloud.db;
   if (!config.projectId) return { ok: false, msg: 'MeowID 项目尚未配置' };
-  // 单次调用自己收紧到 45 秒：整批 150 秒的预算是给同步留的，管理页这次核对不能占满网关时间
-  config.deadline = Date.now() + 45000;
+  config.deadline = Date.now() + VERIFY_BUDGET_MS;
   const base = '/v1/projects/' + encodeURIComponent(config.projectId);
   const PAGE = 100;
-  const MAX_PAGES = 4;
-  let offset = Math.max(0, parseInt(args.offset, 10) || 0);
-  const index = new Map();
-  let complete = false;
-  let scanned = 0;
-  let pageTimeout = false;
-  for (let page = 0; page < MAX_PAGES; page++) {
-    if (config.deadline - Date.now() < 10000) break; // 给后面的照片更新留时间
-    let res;
-    try {
-      res = await meowRequest(config, 'GET', base + '/tasks?limit=' + PAGE + '&offset=' + offset,
-        { timeout: TASKS_TIMEOUT_MS });
-    } catch (err) {
-      // 平台任务列表某一页超时：请求超时不代表失败（平台文档），不整批抛错。
-      // 保留已扫到的 offset 与 index，让前端把这段查到的回填掉；未扫到的照片继续留 uncertain，
-      // 下次从本页 offset 续跑，绝不因为一页慢就把整轮核对判成失败。
-      console.warn('[meowid] 核对平台任务分页超时', offset, err.status || '', err.code || '', err.message || '');
-      pageTimeout = true;
-      break;
-    }
-    const list = Array.isArray(res.body) ? res.body : (res.body && res.body.items) || [];
-    for (const task of list) {
-      if (task && task.id && task.cat_id && task.image_name) {
-        index.set(String(task.cat_id) + '|' + String(task.image_name), task);
-      }
-    }
-    offset += list.length;
-    scanned += list.length;
-    if (list.length < PAGE) { complete = true; break; }
-  }
+  const MAX_PAGES = 3;
+  const PHOTO_LIMIT = 200;
   const query = {
     verified: true, 'meowid_sync.projectId': config.projectId, 'meowid_sync.status': 'uncertain',
     'meowid_sync.uploadFilename': { $exists: true, $nin: [null, ''] },
@@ -126,10 +154,77 @@ async function verifyUncertainByTasks(ctx, config, args) {
       { $or: [{ 'meowid_sync.imageId': { $exists: false } }, { 'meowid_sync.imageId': { $in: [null, ''] } }] },
     ],
   };
+  const { result: photos } = await db.collection('photo').find(query, { limit: PHOTO_LIMIT });
+  const stateId = 'meowidVerify-' + crypto.createHash('sha256').update(config.projectId).digest('hex').slice(0, 20);
+  const { result: savedState } = await db.collection('setting').findOne({ _id: stateId });
+  const saveState = async patch => {
+    const doc = Object.assign({ projectId: config.projectId, updatedAt: new Date() }, patch);
+    if (savedState) {
+      await db.collection('setting').updateOne({ _id: stateId }, { $set: doc });
+    } else {
+      try { await db.collection('setting').insertOne({ _id: stateId, ...doc }); }
+      catch (e) { await db.collection('setting').updateOne({ _id: stateId }, { $set: doc }); }
+    }
+  };
+  // 快路径：没有「带文件名待核对」照片时不用扫平台任务（老记录走按猫核对）。
+  // 以前不管有没有都先扫 /tasks，老记录多时每次都卡在无用的任务扫描上。
+  if (!photos || !photos.length) {
+    await saveState({ offset: 0, complete: true, startedAt: Date.now() });
+    return { ok: true, offset: 0, scanned: 0, complete: true, backfilled: 0, requeued: 0, pageTimeout: false };
+  }
+  // 恢复上次没扫完的游标；上次已完成则从 0 开始新一轮
+  const resuming = !!(savedState && savedState.projectId === config.projectId && !savedState.complete);
+  const startedAtMs = resuming && Number(savedState.startedAt) ? Number(savedState.startedAt) : Date.now();
+  const pageStart = resuming ? Math.max(0, parseInt(savedState.offset, 10) || 0) : 0;
+  // 任务按 created_at 倒序：翻到比本批照片最早的 updatedAt 还早 2 分钟，后面不可能再有能匹配的任务。
+  // 没有这个提前收口时，1 张新记录也要从 offset=0 一路翻完整个历史任务（每页 8s+，必超时）。
+  const oldestPhotoAt = photos.reduce((min, p) => {
+    const t = parseIsoTime((p.meowid_sync || {}).updatedAt);
+    if (!t) return min;
+    return !min || t < min ? t : min;
+  }, 0);
+  // 有照片缺 updatedAt 时不敢提前收口（不知道它该落在任务列表哪一段）
+  const allPhotosTimed = photos.every(p => parseIsoTime((p.meowid_sync || {}).updatedAt) > 0);
+  let offset = pageStart;
+  const index = new Map();
+  let complete = false;
+  let scanned = 0;
+  let pageTimeout = false;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const left = config.deadline - Date.now() - RESPONSE_RESERVE_MS;
+    if (left < 10000) break; // 给后面的照片更新留时间
+    let res;
+    try {
+      res = await meowRequest(config, 'GET', base + '/tasks?limit=' + PAGE + '&offset=' + offset,
+        { timeout: Math.min(TASKS_TIMEOUT_MS, left) });
+    } catch (err) {
+      console.warn('[meowid] 核对平台任务分页超时', offset, err.status || '', err.code || '', err.message || '');
+      pageTimeout = true;
+      break;
+    }
+    const list = Array.isArray(res.body) ? res.body : (res.body && res.body.items) || [];
+    let oldestTaskAt = 0;
+    for (const task of list) {
+      if (task && task.id && task.cat_id && task.image_name) {
+        index.set(String(task.cat_id) + '|' + String(task.image_name), task);
+      }
+      const t = task ? parseTaskCreatedAt(task.created_at) : 0;
+      if (t && (!oldestTaskAt || t < oldestTaskAt)) oldestTaskAt = t;
+    }
+    offset += list.length;
+    scanned += list.length;
+    if (list.length < PAGE) { complete = true; break; }
+    if (allPhotosTimed && oldestPhotoAt && oldestTaskAt && oldestTaskAt < oldestPhotoAt - TASK_OLDER_MARGIN_MS) {
+      complete = true;
+      break;
+    }
+  }
+  const scannedThrough = offset;
   let backfilled = 0;
   let requeued = 0;
-  const { result: photos } = await db.collection('photo').find(query, { limit: 200 });
-  for (const photo of photos || []) {
+  let cut = false;
+  for (const photo of photos) {
+    if (config.deadline - Date.now() < RESPONSE_RESERVE_MS + 1000) { cut = true; break; }
     const state = photo.meowid_sync || {};
     const task = index.get(String(state.remoteCatId || '') + '|' + String(state.uploadFilename));
     let next;
@@ -142,6 +237,9 @@ async function verifyUncertainByTasks(ctx, config, args) {
       });
       backfilled++;
     } else if (complete) {
+      // 本轮扫描开始之后才出现/更新的记录，不能凭这一轮没扫到前段任务就误判重排
+      const updated = state.updatedAt ? new Date(state.updatedAt).getTime() : 0;
+      if (updated && updated > startedAtMs + 1000) continue;
       next = Object.assign({}, state, {
         status: 'retry', nextAttemptAt: 0, error: '平台任务列表查无此图，已重新排队',
         owner: '', leaseUntil: 0, updatedAt: new Date(),
@@ -151,16 +249,25 @@ async function verifyUncertainByTasks(ctx, config, args) {
     await db.collection('photo').updateOne({ _id: photo._id, 'meowid_sync.projectId': config.projectId,
       'meowid_sync.status': 'uncertain' }, { $set: { meowid_sync: next } });
   }
-  return { ok: true, offset, scanned, complete, backfilled, requeued, pageTimeout };
+  // 只有把本次查到的全部照片都处理完（未因超时被截断、且没到 200 张上限）才推进游标；
+  // 否则下次从本段开头重扫，避免漏掉"任务在前段、照片还没处理到"的匹配。
+  const allPhotosDone = !cut && photos.length < PHOTO_LIMIT;
+  let nextOffset;
+  let nextComplete = false;
+  if (allPhotosDone && complete) { nextOffset = 0; nextComplete = true; }
+  else if (allPhotosDone) nextOffset = scannedThrough;
+  else nextOffset = pageStart;
+  await saveState({ offset: nextOffset, complete: nextComplete, startedAt: startedAtMs });
+  return { ok: true, offset: nextOffset, scanned, complete: nextComplete, backfilled, requeued, pageTimeout };
 }
 
 async function verifyUncertainByCats(ctx, config, args) {
   const db = ctx.cloud.db;
   if (!config.projectId) return { ok: false, msg: 'MeowID 项目尚未配置' };
-  // 同样收紧单次调用预算：管理页这些动作必须远小于网关 invokeFunction 的超时，否则客户端只看到 502
-  config.deadline = Date.now() + 45000;
+  // 同样收紧单次预算，并保证每个循环都能被 deadline 及时截断（不会拖到网关 502）
+  config.deadline = Date.now() + VERIFY_BUDGET_MS;
   const base = '/v1/projects/' + encodeURIComponent(config.projectId);
-  const BATCH = 8;
+  const BATCH = 10;
   const cursor = String(args.cursor || '');
   // 没有内容绑定文件名、也没有回执的待核对照片（2026-10-23 那批）
   const query = { verified: true, 'meowid_sync.projectId': config.projectId, 'meowid_sync.status': 'uncertain',
@@ -176,26 +283,27 @@ async function verifyUncertainByCats(ctx, config, args) {
     groups.get(key).push(photo);
   }
   const cats = [...groups.keys()].sort().filter(key => key > cursor).slice(0, BATCH);
-  if (!cats.length) return { ok: true, cursor, done: true, checked: 0, requeued: 0, held: 0 };
+  if (!cats.length) return { ok: true, cursor, done: true, checked: 0, matched: 0, requeued: 0, held: 0 };
   let checked = 0;
+  let matched = 0;
   let requeued = 0;
   let held = 0;
   let last = cursor;
+  let stopped = false;
   for (const remoteCatId of cats) {
-    last = remoteCatId;
+    if (config.deadline - Date.now() < RESPONSE_RESERVE_MS + 1200) { stopped = true; break; }
     const list = groups.get(remoteCatId) || [];
     checked++;
-    if (config.deadline - Date.now() < 10000) { held += list.length; continue; }
-    let remoteIds;
+    let arr;
     try {
       const res = await meowRequest(config, 'GET', base + '/cats/' + encodeURIComponent(remoteCatId) + '/images',
-        { timeout: READ_TIMEOUT_MS });
+        { timeout: Math.min(READ_TIMEOUT_MS, 12000) });
       const body = res.body;
-      const arr = Array.isArray(body) ? body : (body && (body.items || body.images)) || [];
-      remoteIds = arr.map(item => item && (item.id || item.image_id)).filter(Boolean).map(String);
+      arr = Array.isArray(body) ? body : (body && (body.items || body.images)) || [];
     } catch (error) {
       console.error('[meowid] 核对远端图片失败', remoteCatId, error.status || '', error.code || '');
       held += list.length;
+      last = remoteCatId; // 单只猫接口慢/出错就记待核实并跳过，不卡住整批
       continue;
     }
     // 本地回执（任何带 taskId 或 imageId 的照片都算账号下已登记的图片）
@@ -212,18 +320,65 @@ async function verifyUncertainByCats(ctx, config, args) {
       const id = item.meowid_sync && item.meowid_sync.imageId;
       if (id) knownIds.add(String(id));
     }
-    // 远端每张图都必须能对上本地回执，否则说明平台上有我们没登记的图（可能就是这批"待核对"传上去的）
-    const unknown = remoteIds.filter(id => !knownIds.has(id));
-    if (unknown.length) { held += list.length; continue; }
+    // 平台侧"我们还没登记"的图片：排除本地已有回执的，以及平台建档自动生成的 enroll.jpg 样本图
+    const unknownImages = [];
+    for (const item of arr) {
+      if (!item) continue;
+      const id = String(item.id || item.image_id || '');
+      if (!id || knownIds.has(id)) continue;
+      const name = String(item.original_name || item.image_name || '');
+      if (name === 'enroll.jpg') continue;
+      unknownImages.push(item);
+    }
+    // 按时间配对：这些未知图如果就是本批待核对照片传上去的，建档时间会紧贴那条记录的 updatedAt（超时落库时刻）
+    const used = new Set();
+    if (unknownImages.length) {
+      const candidates = unknownImages
+        .map(img => ({ img, at: parseImageCreatedAt(img.created_at) }))
+        .filter(entry => entry.at > 0)
+        .sort((a, b) => a.at - b.at);
+      for (const entry of candidates) {
+        if (config.deadline - Date.now() < RESPONSE_RESERVE_MS + 900) { stopped = true; break; }
+        let best = null;
+        let bestDelta = Infinity;
+        for (const photo of list) {
+          if (used.has(String(photo._id))) continue;
+          const updated = parseIsoTime((photo.meowid_sync || {}).updatedAt);
+          if (!updated) continue;
+          const delta = entry.at - updated;
+          if (delta < -VERIFY_MATCH_BEFORE_MS || delta > VERIFY_MATCH_AFTER_MS) continue;
+          if (Math.abs(delta) < bestDelta) { bestDelta = Math.abs(delta); best = photo; }
+        }
+        if (!best) continue;
+        used.add(String(best._id));
+        const state = best.meowid_sync || {};
+        // 平台已建图 = 当时确实传成功了：回填凭据，不重传
+        const next = Object.assign({}, state, {
+          status: String(entry.img.processing_status || '') === 'completed' ? 'completed' : 'queued',
+          taskId: entry.img.task_id || state.taskId || null,
+          imageId: entry.img.id || entry.img.image_id || state.imageId || null,
+          remoteCatId,
+          error: '', owner: '', leaseUntil: 0, updatedAt: new Date(),
+        });
+        await db.collection('photo').updateOne({ _id: best._id, 'meowid_sync.projectId': config.projectId,
+          'meowid_sync.status': 'uncertain' }, { $set: { meowid_sync: next } });
+        matched++;
+      }
+    }
+    // 平台上没有对应图片的：确认当时没传成功，重新排队补传
     for (const photo of list) {
+      if (used.has(String(photo._id))) continue;
+      if (config.deadline - Date.now() < RESPONSE_RESERVE_MS + 800) { stopped = true; break; }
       const next = Object.assign({}, photo.meowid_sync, {
-        status: 'retry', nextAttemptAt: 0, error: '平台核对无未知图片，已重新排队',
+        status: 'retry', nextAttemptAt: 0, error: '核对平台图片与上传时间：平台没有对应图片，已重新排队',
         owner: '', leaseUntil: 0, updatedAt: new Date(),
       });
       await db.collection('photo').updateOne({ _id: photo._id, 'meowid_sync.projectId': config.projectId,
         'meowid_sync.status': 'uncertain' }, { $set: { meowid_sync: next } });
       requeued++;
     }
+    if (stopped) break; // 这只猫没处理完，last 不前进，下次重查这只猫剩余照片
+    last = remoteCatId;
   }
   const { result: left } = await db.collection('photo').find(query,
     { limit: 1000, projection: { _id: 1, 'meowid_sync': 1 } });
@@ -231,7 +386,7 @@ async function verifyUncertainByCats(ctx, config, args) {
     const s = photo.meowid_sync || {};
     return !s.taskId && !s.imageId && !s.uploadFilename;
   }).length;
-  return { ok: true, cursor: last, done: !remaining, checked, requeued, held, remaining };
+  return { ok: true, cursor: last, done: !remaining, checked, matched, requeued, held, remaining, stopped };
 }
 
 // 放弃平台侧「多猫待人工确认」的任务（2026-12-15）
@@ -435,6 +590,154 @@ async function downloadPhoto(ctx, config, photo) {
     if (response.status !== 200 || !response.body.length) throw new Error('下载图片失败 HTTP ' + response.status);
     return response.body;
   }
+}
+
+// ===== 档案异常管理（原 meowidAutoSync 控制台手动操作，2026-12-20 合入 unionOp 管理页）=====
+// 背景：meowidAutoSync 控制台原支持 query_only（查无档案猫名单）/ audit（对账）/ reset（清死绑定），
+// 平时用不到且需要在控制台填参数。搬到管理页后由 99 级管理员操作，页面检测到异常才显示按钮。
+
+// 无平台档案的猫名单：stuck = 进过建档流程但没成功（需关注）；notSynced = 从没同步过（等首轮建档）
+async function queryUnboundCats(ctx, projectId) {
+  const db = ctx.cloud.db;
+  const { result: cats } = await db.collection('cat').find({
+    deleted: { $ne: 1 },
+    $or: [{ meowid_id: { $exists: false } }, { meowid_id: { $in: [null, ''] } }],
+  }, {
+    projection: { name: 1, 'meowid_sync.status': 1, 'meowid_sync.error': 1,
+      'meowid_sync.updatedAt': 1, 'meowid_sync.projectId': 1 },
+    limit: 500,
+  });
+  const stuck = [];
+  const notSynced = [];
+  for (const c of cats || []) {
+    const s = c.meowid_sync;
+    if (!s || !s.status) {
+      notSynced.push({ name: c.name || c._id, id: c._id });
+    } else if (s.status !== 'synced' && (!s.projectId || s.projectId === projectId)) {
+      stuck.push({ name: c.name || c._id, id: c._id, status: s.status,
+        error: s.error || '', updatedAt: s.updatedAt || null });
+    }
+  }
+  return { stuck, notSynced, unboundTotal: stuck.length + notSynced.length };
+}
+
+async function fetchPlatformCats(config) {
+  const base = '/v1/projects/' + encodeURIComponent(config.projectId);
+  const response = await meowRequest(config, 'GET', base + '/cats', { timeout: READ_TIMEOUT_MS });
+  const list = Array.isArray(response.body) ? response.body
+    : (response.body && response.body.items) || (response.body && response.body.data) || [];
+  return list.map(c => ({
+    id: c && c.id ? String(c.id) : '',
+    name: (c && c.name) || '',
+    localId: c && c.metadata && c.metadata.local_id ? String(c.metadata.local_id) : '',
+  }));
+}
+
+// 只读对账：平台 GET /cats 全量 × 本地猫。返回可展示的异常分类（不写库、不占同步租约）
+async function auditBindings(ctx, config) {
+  if (!config.projectId || !config.apiKey) return { ok: false, msg: 'MeowID 未配置' };
+  const platform = await fetchPlatformCats(config);
+  const { result: cats } = await ctx.cloud.db.collection('cat').find({ deleted: { $ne: 1 } },
+    { projection: { name: 1, meowid_id: 1, 'meowid_sync.projectId': 1 }, limit: 2000 });
+  const platformById = new Map(platform.filter(p => p.id).map(p => [p.id, p]));
+  const platformByLocalId = new Map(platform.filter(p => p.id && p.localId).map(p => [p.localId, p]));
+  const notRegistered = [];
+  const deadBindings = [];
+  const mismatches = [];
+  for (const c of cats || []) {
+    const entry = { name: c.name || c._id, id: c._id };
+    if (!c.meowid_id) {
+      const hit = platformByLocalId.get(String(c._id));
+      if (hit) mismatches.push({ ...entry, platformId: hit.id, platformName: hit.name, canBind: true,
+        msg: '平台已有档案但本地未绑定，可写回档案号解锁' });
+      else notRegistered.push(entry);
+    } else {
+      const hit = platformById.get(String(c.meowid_id));
+      if (!hit) {
+        const rebind = platformByLocalId.get(String(c._id));
+        deadBindings.push({ ...entry, boundId: String(c.meowid_id),
+          ...(rebind ? { rebindId: rebind.id, rebindName: rebind.name } : {}),
+          msg: '本地绑定的档案号在平台上不存在'
+            + (rebind ? '；平台按 local_id 找到另一份档案，建议写回' : '') });
+      } else if (hit.localId && hit.localId !== String(c._id)) {
+        mismatches.push({ ...entry, platformId: hit.id, platformName: hit.name,
+          platformLocalId: hit.localId, msg: '平台档案的 local_id 与本地猫 id 不一致' });
+      }
+    }
+  }
+  const noLocalId = platform.filter(p => p.id && !p.localId);
+  const unbound = await queryUnboundCats(ctx, config.projectId);
+  // 已出现在 mismatches 里的猫（平台有档案、本地没绑）不重复算进「未建档」名单
+  const mismatchIds = new Set(mismatches.map(item => String(item.id)));
+  const stuckCats = unbound.stuck.filter(item => !mismatchIds.has(String(item.id)));
+  const notSyncedCats = unbound.notSynced.filter(item => !mismatchIds.has(String(item.id)));
+  return { ok: true, audit: true, platformTotal: platform.length, localTotal: (cats || []).length,
+    notRegisteredCount: notRegistered.length, notRegisteredCats: notRegistered,
+    deadBindingCount: deadBindings.length, deadBindings,
+    mismatchCount: mismatches.length, mismatches,
+    platformNoLocalIdCount: noLocalId.length, platformNoLocalId: noLocalId,
+    stuckCount: stuckCats.length, stuckCats,
+    notSyncedCount: notSyncedCats.length, notSyncedCats,
+    unboundTotal: stuckCats.length + notSyncedCats.length };
+}
+
+// 写回档案号：平台已有 local_id 匹配这只猫的档案（本地未绑/死绑定），直接绑定并标 synced
+async function bindPlatformCat(ctx, config, catId) {
+  if (!config.projectId || !config.apiKey) return { ok: false, msg: 'MeowID 未配置' };
+  if (!catId || typeof catId !== 'string') return { ok: false, msg: '缺少猫 ID' };
+  const db = ctx.cloud.db;
+  const { result: cat } = await db.collection('cat').findOne({ _id: catId });
+  if (!cat) return { ok: false, msg: '本地没有这只猫：' + catId };
+  if (cat.deleted === 1) return { ok: false, msg: '这只猫已删除' };
+  const platform = await fetchPlatformCats(config);
+  const hit = platform.find(p => p.id && p.localId === catId);
+  if (!hit) return { ok: false, msg: '平台上没有 local_id 匹配这只猫的档案，无法写回' };
+  const { fingerprint } = sync.catPayload(cat);
+  await db.collection('cat').updateOne({ _id: catId }, { $set: {
+    meowid_id: hit.id, meowid_project_id: config.projectId,
+    meowid_sync: { projectId: config.projectId, status: 'synced', fingerprint, owner: '', updatedAt: new Date() },
+  } });
+  // 旧绑定（若有）指向的档案已失效，照片上的任务/回执不能再算已上传；清掉后由同步按现有档案补齐
+  const clearRes = await db.collection('photo').updateMany(
+    { cat_id: catId, 'meowid_sync.projectId': { $exists: true } },
+    { $unset: { meowid_sync: '' } });
+  const cleared = (clearRes && (clearRes.n !== undefined ? clearRes.n
+    : clearRes.result && clearRes.result.n)) || 0;
+  return { ok: true, bound: true, cat: cat.name || catId, meowidId: hit.id, clearedPhotos: cleared,
+    msg: '已写回档案号 ' + hit.id + (cleared ? '（清掉 ' + cleared + ' 张照片的旧同步记录，下次同步会检查补传）' : '') };
+}
+
+// 清除死绑定：原档案号平台不存在且平台也没有这只猫的其他档案时，才允许清除并让猫重新建档。
+// 清掉这只猫照片的旧 meowid_sync，避免带着死档案的任务/回执永远跳过重传。
+async function resetDeadBinding(ctx, config, catId) {
+  if (!config.projectId || !config.apiKey) return { ok: false, msg: 'MeowID 未配置' };
+  if (!catId || typeof catId !== 'string') return { ok: false, msg: '缺少猫 ID' };
+  const db = ctx.cloud.db;
+  const { result: cat } = await db.collection('cat').findOne({ _id: catId });
+  if (!cat) return { ok: false, msg: '本地没有这只猫：' + catId };
+  if (!cat.meowid_id) return { ok: false, msg: '这只猫没有绑定档案号，无需重置，直接跑一次同步即可' };
+  const platform = await fetchPlatformCats(config);
+  if (platform.some(p => p.id === String(cat.meowid_id))) {
+    return { ok: false, msg: '平台存在档案 ' + cat.meowid_id + '，绑定有效，不能重置' };
+  }
+  const rebind = platform.find(p => p.id && p.localId === catId);
+  if (rebind) {
+    return { ok: false, rebindId: rebind.id,
+      msg: '平台已有这只猫的档案 ' + rebind.id + '（local_id 匹配），应写回绑定而不是重置' };
+  }
+  await db.collection('cat').updateOne({ _id: catId, meowid_id: String(cat.meowid_id) }, { $set: {
+    meowid_id: '',
+    meowid_sync: { projectId: config.projectId, status: 'retry',
+      error: '重置绑定：原档案在平台不存在，等待重新建档', updatedAt: new Date() },
+  } });
+  // 照片数量不设上限（原来只清前 500 张），一次批量 unset
+  const clearRes = await db.collection('photo').updateMany(
+    { cat_id: catId, 'meowid_sync.projectId': { $exists: true } },
+    { $unset: { meowid_sync: '' } });
+  const cleared = (clearRes && (clearRes.n !== undefined ? clearRes.n
+    : clearRes.result && clearRes.result.n)) || 0;
+  return { ok: true, reset: true, cat: cat.name || catId, clearedPhotos: cleared,
+    msg: '死绑定已清除（清掉 ' + cleared + ' 张照片的旧同步记录）；跑一次全量同步或等定时同步会自动重新建档并上传' };
 }
 
 module.exports.syncApprovedPhoto = async (ctx, photoId) => {
@@ -847,5 +1150,8 @@ function hmacSha1Hex(key, str) {
   return crypto.createHmac('sha1', key).update(str).digest('hex');
 }
 
-// 导出内部能力，供外部函数（自建的定时同步等）复用（仅导出引用，不改变任何现有行为）
-module.exports._internals = { loadConfig, meowRequest, downloadPhoto, enabled };
+// 供 meowidAutoSync 定时函数复用内部能力（仅导出引用，不改变任何现有行为）。
+// 档案异常管理函数同时给 meowidAutoSync 控制台旧参数使用，逻辑单一来源避免两处漂移。
+module.exports._internals = { loadConfig, meowRequest, downloadPhoto, enabled,
+  queryUnboundCats, auditBindings, resetDeadBinding, bindPlatformCat,
+  verifyUncertainByTasks, verifyUncertainByCats };

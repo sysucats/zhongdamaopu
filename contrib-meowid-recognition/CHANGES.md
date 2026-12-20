@@ -20,7 +20,7 @@
 
 | 文件 | 作用 |
 |---|---|
-| `functionsCloud/unionOp/meowid.js` | 路由入口。`action=search` 识别；`saveConfig` 存配置；`status` 统计与刷新任务；`syncAll/syncNext` 手动同步；`verifyUncertainByTasks` / `verifyUncertainByCats` 待核对照片「先查后传」核对（2026-12-15，12-20 改为带 offset 的分段核对，单次调用 45 秒上限以避开网关 502；分页请求超时记 `pageTimeout` 返回、保留已扫进度不再整批中断，可下次从断点续跑）；`cancelWaitingUser` 放弃多猫待确认（单张失败不中断整批、409/404 直接按放弃处理避免老任务卡住）；导出 `syncApprovedPhoto` 供审核流程内联同步 |
+| `functionsCloud/unionOp/meowid.js` | 路由入口。`action=search` 识别；`saveConfig` 存配置；`status` 统计与刷新任务；`syncAll/syncNext` 手动同步；`verifyUncertainByTasks` / `verifyUncertainByCats` 待核对照片「先查后传」核对：单次 30s 预算 + `setting` 持久游标分段续跑；带内容文件名记录扫 `GET /tasks`（按 `created_at` 倒序，翻到早于本批最早 `updatedAt` 2 分钟即判 `complete`），老记录按猫核对用「平台建图 `created_at`（北京时间）× 本地 `updatedAt`（上传超时落库时刻）」时间窗口配对（-30s/+15s，一对一取差值最小），排除 `enroll.jpg` 注册样本与已有回执图片——配上的回填 `taskId/imageId` 不重传，配不上的重排补传；`cancelWaitingUser` 放弃多猫待确认（单张失败不中断整批、409/404 直接按放弃处理）；`bindingAudit` / `resetDeadBinding` / `bindPlatformCat` 档案异常管理（平台对账、清除死绑定、写回平台已有档案，99 级管理员）；导出 `syncApprovedPhoto` 供审核内联同步、`_internals` 供自建定时函数复用 |
 | `functionsCloud/unionOp/meowidSync.js` | 同步引擎。猫档案建档/更新（含"先查后建"自愈）、照片下载→上传注册、任务状态回查、每猫图片上限、断点与防重传；上传遇 5xx 转 retry（10 分钟）、连续 3 次平台异常熔断本批、任务分页 100 条/页、管理页手动同步单批压到 45s（`photoCost=6000`，避免开发者工具 invokeFunction 网关 502）、任务回查遇 `waiting_user`（多猫）自动调平台 cancel 并本地记 `cancelled` 永久跳过（2026-12-15） |
 | `functionsCloud/unionOp/meowidTiming.js` | 时间预算常量（批次 150s / 单次请求 25s / 下载 20s / 任务刷新 35s / 租约 190s），是前后端超时口径的唯一来源 |
 | `functionsCloud/unionOp/meowidConfig.js` | 配置层。环境变量优先 + `setting` 文档兜底，含"哪些字段被环境变量锁定"的返回，避免密钥落库 |
@@ -41,7 +41,7 @@
 | 文件 | 作用 |
 |---|---|
 | `miniprogram/utils/recognize.js` | 三档判定（`getRecognizeMode`）+ 响应归一化（`normalizeRecognizeResponse`）。所有页面都从这里取模式，不再各自判断 |
-| `miniprogram/pages/debug/meowid/meowid.{js,json,wxml,wxss}` | 「识猫服务」管理页（Level-99 自带鉴权）。连接检查、配置保存、同步状态（含待核对/失败/按上限暂缓/待平台处理/多猫已跳过计数与上次同步提示）、全量/按上限同步、核对并补传待核对与放弃多猫待确认共用数据同步卡片内的进度条和提示区，超时/异常提示也统一到同一处、支持停止并退出，同步开关 |
+| `miniprogram/pages/debug/meowid/meowid.{js,json,wxml,wxss}` | 「识猫服务」管理页（Level-99 自带鉴权）。连接检查、配置保存、同步状态（含待核对/失败/按上限暂缓/待平台处理/多猫已跳过计数与上次同步提示）、全量/按上限同步、「核实上传结果」（先查平台任务再按猫对账、分段续跑）、「放弃多猫待确认」共用数据同步卡片内的进度条和提示区，超时/异常提示也统一到同一处、支持停止并退出，同步开关；检测到档案异常时按需显示「查猫名单（N）/ 清除死绑定（N）/ 绑定不一致（N）」按钮与面板（平时不出现） |
 
 ### 文档
 
@@ -68,6 +68,7 @@
 | `miniprogram/pages/manage/pageSettings/pageSettings.js` + `desc.js` | 识猫配置组从「页面设置」摘出，集中到识猫服务页；保存页面设置时保留识猫原值，避免被覆盖 | **两处必须成对改**，只改一处会导致设置项消失但保存时被清空 |
 | `miniprogram/app.json` | 注册 `pages/debug/meowid/meowid` | 只这一行 |
 | `miniprogram/pages/info/info.js` | 「识猫服务」管理入口（Level-99） | 该文件另有表情包入口，**移植时只取识猫** |
+| `functionsCloud/unionOp/auth.js` | 登录令牌加入时间戳 + 进程号 + 自增序号，`session` 插入 `_id` 撞键时换令牌重试最多 3 次（云函数快照冷启动首个随机数与历史重复，导致清缓存后首次登录报 `document is already exists`） | 独立于识猫也成立 |
 | `maintenance/initDatabase/setting.json` | `setting.pages.recognize` 默认值加 `mode: "off"` | 默认关闭，不影响未配置的部署；该文件是 JSON Lines，一行一个文档 |
 
 ## 四、明确排除的改动（不要带进 PR）

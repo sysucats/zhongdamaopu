@@ -32,6 +32,8 @@ Page({
     cfgProjectId: '', cfgApiKey: '', cfgBaseUrl: DEFAULT_BASE_URL, cfgTopK: 5, cfgEnrollImages: 5,
     baseUrlDirty: false, cfgStatus: null, syncStatus: null, savedImageLimit: null, syncLimitDirty: false, result: '',
     verifying: false, cancelling: false, opProgress: { active: false, percent: 0, label: '' },
+    // 档案异常（原 meowidAutoSync 控制台查询/清死绑定，2026-12-20 合入本页，仅检测到异常时显示按钮）
+    bindingIssues: null, bindingBusy: false, issuePanel: '', notSyncedNames: '',
   },
 
   async onShow() {
@@ -40,7 +42,13 @@ Page({
     this.setData({ isManager });
     if (!isManager) return;
     await this.loadPageCfg();
-    if (this.data.pageCfg.mode === 'meowid') await this.call('syncStatus');
+    if (this.data.pageCfg.mode === 'meowid') {
+      await this.call('syncStatus');
+      // 档案异常检测并行跑（拉平台 GET /cats 对账，慢/失败不打扰页面）
+      this.refreshBindingIssues();
+    } else {
+      this.refreshBindingIssues();
+    }
   },
 
   onHide() { this.stopSync = true; },
@@ -50,7 +58,8 @@ Page({
     const settings = await getGlobalSettings(null, { nocache: true }) || {};
     const record = settings.recognize || {};
     const mode = getRecognizeMode(record);
-    this.setData({ pageCfg: { mode, secretKey: record.secretKey || '' }, modeIndex: this.data.modes.indexOf(mode) });
+    this.setData({ pageCfg: { mode, secretKey: record.secretKey || '' }, modeIndex: this.data.modes.indexOf(mode),
+      ...(mode !== 'meowid' ? { bindingIssues: null, issuePanel: '', notSyncedNames: '' } : {}) });
   },
 
   onModeChange(event) {
@@ -87,6 +96,10 @@ Page({
       if (!result || !result.ok) throw new Error('保存失败');
       wx.showToast({ title: '已保存', icon: 'success' });
       await this.loadPageCfg();
+      if (this.data.pageCfg.mode === 'meowid') {
+        await this.call('syncStatus', {}, { force: true });
+        this.refreshBindingIssues();
+      }
     } catch (error) { wx.showToast({ icon: 'none', title: '保存失败，请重试' }); }
   },
 
@@ -107,7 +120,11 @@ Page({
     this.setData({ loading: true });
     try {
       const result = await api.meowid({ action, ...extra });
-      this.setData({ result: result && (result.ok || result.code === 'timeout') ? '' : (result && result.msg) || '操作失败' });
+      // 成功但带提示（如 saveConfig 的「某字段由环境变量锁定，未写入数据库」）也要显示给管理员，
+      // 不能一律清空；超时由 catch 分支单独提示。
+      this.setData({ result: !result ? '操作失败'
+        : result.ok ? (result.msg || '')
+          : (result.code === 'timeout' ? '' : (result.msg || '操作失败')) });
       if (result && result.config) {
         this.setData({ cfgStatus: result.config, cfgTopK: result.config.topK || 5,
           ...(result.config.baseUrl && !this.data.baseUrlDirty ? { cfgBaseUrl: result.config.baseUrl } : {}) });
@@ -164,11 +181,12 @@ Page({
     if (this.data.cfgApiKey.trim()) data.MEOWID_API_KEY = this.data.cfgApiKey.trim();
     if (this.data.cfgBaseUrl.trim()) data.MEOWID_BASE_URL = this.data.cfgBaseUrl.trim();
     const result = await this.call('saveConfig', { data });
-    this.setData({ cfgApiKey: '' });
     if (result && result.ok) {
+      // 只有保存成功才清空密钥输入框：校验失败时保留已输入内容，避免重新填一遍
+      this.setData({ cfgApiKey: '', baseUrlDirty: false });
       wx.showToast({ title: '已保存' });
-      this.setData({ baseUrlDirty: false });
-      await this.call('syncStatus');
+      await this.call('syncStatus', {}, { force: true });
+      this.refreshBindingIssues();
     }
   },
 
@@ -181,7 +199,7 @@ Page({
     }
     const result = await this.call('saveConfig', { data: { MEOWID_ENROLL_IMAGES_PER_CAT: limit } });
     if (!result || !result.ok) return;
-    const refreshed = await this.call('syncStatus');
+    const refreshed = await this.call('syncStatus', {}, { force: true });
     if (!refreshed || !refreshed.ok) {
       wx.showToast({ icon: 'none', title: '未能读取保存结果，请重试' });
       return;
@@ -211,7 +229,112 @@ Page({
     }
   },
 
-  onStatus() { return this.call('status'); },
+  async onStatus() {
+    const result = await this.call('status');
+    if (result && result.ok && result.taskRefreshHint) {
+      this.setData({ result: '状态已读取，但' + result.taskRefreshHint + '（上方统计是上次核对结果）' });
+    }
+    if (result && result.ok) this.refreshBindingIssues();
+    return result;
+  },
+
+  // ===== 档案异常（原 meowidAutoSync 的 query_only / audit / reset 迁到管理页）=====
+  // 平时不显示按钮：只有检测到「无档案猫名单」或「死绑定/绑定不一致」才出现对应操作。
+  async refreshBindingIssues() {
+    if (!this.data.isManager || this.data.pageCfg.mode !== 'meowid') {
+      if (this.data.bindingIssues || this.data.issuePanel) {
+        this.setData({ bindingIssues: null, issuePanel: '', notSyncedNames: '' });
+      }
+      return;
+    }
+    try {
+      const res = await api.meowid({ action: 'bindingAudit' });
+      if (!res || !res.ok) {
+        console.warn('[meowid] 档案异常检测跳过', res && (res.msg || res.code));
+        return;
+      }
+      const dead = Number(res.deadBindingCount) || 0;
+      const mismatch = Number(res.mismatchCount) || 0;
+      const unbound = Number(res.unboundTotal) || 0;
+      if (!dead && !mismatch && !unbound) {
+        this.setData({ bindingIssues: null, issuePanel: '', notSyncedNames: '' });
+        return;
+      }
+      const notSynced = Array.isArray(res.notSyncedCats) ? res.notSyncedCats : [];
+      const panel = this.data.issuePanel;
+      const keep = (panel === 'dead' && dead) || (panel === 'mismatch' && mismatch) || (panel === 'cats' && unbound);
+      this.setData({
+        bindingIssues: res,
+        issuePanel: keep ? panel : '',
+        notSyncedNames: notSynced.map(c => c.name || c.id).join('、'),
+      });
+    } catch (error) {
+      console.warn('[meowid] 档案异常检测失败', (error && error.message) || error);
+    }
+  },
+
+  onOpenCatList() {
+    if (!this.data.bindingIssues) return;
+    this.setData({ issuePanel: this.data.issuePanel === 'cats' ? '' : 'cats' });
+  },
+
+  onOpenDeadPanel() {
+    if (!this.data.bindingIssues) return;
+    this.setData({ issuePanel: this.data.issuePanel === 'dead' ? '' : 'dead' });
+  },
+
+  onOpenMismatchPanel() {
+    if (!this.data.bindingIssues) return;
+    this.setData({ issuePanel: this.data.issuePanel === 'mismatch' ? '' : 'mismatch' });
+  },
+
+  onResetDeadBinding(event) {
+    const { id, name } = event.currentTarget.dataset || {};
+    if (!id || this.data.bindingBusy) return;
+    wx.showModal({
+      title: '清除死绑定',
+      content: '「' + (name || id) + '」本地绑定的档案号在 MeowID 平台不存在。清除后会清掉这只猫照片的旧同步记录，下次全量同步会重新建档并重新上传（会重新消耗注册额度）。确认清除？',
+      success: async response => {
+        if (!response.confirm) return;
+        this.setData({ bindingBusy: true });
+        try {
+          const result = await this.call('resetDeadBinding', { catId: id }, { force: true });
+          if (result && result.ok) {
+            wx.showToast({ icon: 'none', title: '已清除死绑定' });
+            await this.call('syncStatus', {}, { force: true });
+          } else if (result && result.rebindId) {
+            wx.showModal({ title: '平台已有档案', content: result.msg || '', showCancel: false });
+          }
+          await this.refreshBindingIssues();
+        } finally {
+          this.setData({ bindingBusy: false });
+        }
+      },
+    });
+  },
+
+  onBindPlatformCat(event) {
+    const { id, name } = event.currentTarget.dataset || {};
+    if (!id || this.data.bindingBusy) return;
+    wx.showModal({
+      title: '写回平台档案号',
+      content: '平台上有按 local_id 匹配「' + (name || id) + '」的档案。写回后会恢复已建档状态；这只猫旧的照片同步记录会清掉，下次同步按新档案检查补传。确认写回？',
+      success: async response => {
+        if (!response.confirm) return;
+        this.setData({ bindingBusy: true });
+        try {
+          const result = await this.call('bindPlatformCat', { catId: id }, { force: true });
+          if (result && result.ok) {
+            wx.showToast({ icon: 'none', title: '已写回档案号' });
+            await this.call('syncStatus', {}, { force: true });
+          }
+          await this.refreshBindingIssues();
+        } finally {
+          this.setData({ bindingBusy: false });
+        }
+      },
+    });
+  },
 
   // 待核对照片「先查后传」（2026-12-15）
   // 平台没有幂等去重，重传前先向平台核对：能在任务列表 / 猫咪图片列表里对上的直接回填结果、绝不重传；
@@ -231,50 +354,68 @@ Page({
           let backfilled = 0;
           let requeued = 0;
           let held = 0;
-          let failed = '';
-          // ① 带内容绑定文件名的：分段扫平台任务列表（每段最多 4 页，单次太久网关会 502）
-          let offset = 0;
-          let tasksTimedOut = false;
-          for (let i = 0; !failed && !this.stopSync && i < 40; i++) {
-            const r = await this.call('verifyUncertainByTasks', { offset }, { force: true });
-            if (!r) { failed = '核实中断，请重试'; break; }
-            if (!r.ok) { failed = r.msg || '核实失败'; break; }
+          let tasksScanned = 0;
+          let tasksError = '';
+          let catsError = '';
+          // ① 带内容绑定文件名的：服务端按 30 秒预算分段扫，游标存云端；超时就停这段，下次点核实接着扫
+          let tasksDone = false;
+          for (let i = 0; !this.stopSync && i < 500; i++) {
+            const r = await this.call('verifyUncertainByTasks', {}, { force: true });
+            if (!r) { tasksError = '查询上传记录中断'; break; }
+            if (!r.ok) { tasksError = r.msg || '查询上传记录失败'; break; }
             backfilled += Number(r.backfilled) || 0;
             requeued += Number(r.requeued) || 0;
-            // 某一页平台请求超时：请求超时不代表任务失败，已扫到的已回填、未扫到的保留待核对，
-            // 不把整轮判失败，接着跑第二阶段「按猫对账」；下次点核对会从本页 offset 续跑。
-            if (r.pageTimeout) { tasksTimedOut = true; break; }
-            const next = Number(r.offset) || 0;
-            if (!r.complete && next <= offset) { failed = '平台任务列表没有推进，请稍后重试'; break; }
-            offset = next;
-            const scanned = Number(r.scanned) || 0;
-            this.setData({ result: '正在查询上传记录…已查 ' + scanned + ' 条',
-              opProgress: { active: true, percent: Math.min(90, 5 + scanned / 30),
-                label: '正在查询上传记录…已查 ' + scanned + ' 条（登记 ' + backfilled + ' 张）' } });
-            if (r.complete) break;
+            tasksScanned += Number(r.scanned) || 0;
+            if (r.complete) { tasksDone = true; break; }
+            if (r.pageTimeout) { tasksError = '查询上传记录时网络超时，进度已保存，下次点核实接着扫'; break; }
+            if (!(Number(r.scanned) || 0) && !(Number(r.backfilled) || 0) && !(Number(r.requeued) || 0)) {
+              tasksError = '查询上传记录没有进展，请稍后重试'; break;
+            }
+            this.setData({ result: '正在查询上传记录…已查 ' + tasksScanned + ' 条',
+              opProgress: { active: true, percent: Math.min(45, 5 + i * 2),
+                label: '正在查询上传记录…已查 ' + tasksScanned + ' 条（登记 ' + backfilled + ' 张）' } });
           }
-          // ② 老记录没有文件名的：按猫对账（cursor 分页，最多 60 轮）
+          if (!this.stopSync && !tasksError && !tasksDone) tasksError = '查询上传记录还没扫完，可再点核实继续';
+          // ② 老记录按猫对账：即使第一阶段失败/超时也照常跑，不再被它卡死
           let cursor = '';
-          for (let i = 0; !failed && !this.stopSync && i < 60; i++) {
+          let catsDone = false;
+          for (let i = 0; !this.stopSync && !catsError && i < 120; i++) {
             const r = await this.call('verifyUncertainByCats', { cursor }, { force: true });
-            if (!r) { failed = '核实中断，请重试'; break; }
-            if (!r.ok) { failed = r.msg || '核实失败'; break; }
+            if (!r) { catsError = '逐只核实中断'; break; }
+            if (!r.ok) { catsError = r.msg || '逐只核实失败'; break; }
+            backfilled += Number(r.matched) || 0;
             requeued += Number(r.requeued) || 0;
             held += Number(r.held) || 0;
             cursor = r.cursor || '';
-            this.setData({ result: '正在逐只核实照片…已重排 ' + requeued + ' 张',
-              opProgress: { active: true, percent: 90 + Math.min(9, i + 1),
-                label: '正在逐只核实照片…已查 ' + (Number(r.checked) || 0) + ' 只猫' } });
-            if (r.done) break;
+            this.setData({ result: '正在逐只核实照片…已确认上传 ' + backfilled + ' 张，重排 ' + requeued + ' 张',
+              opProgress: { active: true, percent: 45 + Math.min(50, i * 2),
+                label: '正在逐只核实照片…已确认上传 ' + backfilled + ' 张，重排 ' + requeued + ' 张' } });
+            if (r.done) { catsDone = true; break; }
+            if (!(Number(r.checked) || 0) && !(Number(r.requeued) || 0) && !(Number(r.held) || 0)) {
+              catsError = '逐只核实没有进展，请稍后重试'; break;
+            }
           }
-          if (this.stopSync) failed = '已停止核实';
-          await this.call('syncStatus');
-          const head = tasksTimedOut
-            ? '核实结束（查询上传记录时网络超时，已登记查到的部分；没查到的照片仍待核实，下次点核实会从断点续跑）：'
-            : '核实完成：';
-          this.setData({ result: failed || (head + '已登记上传成功 ' + backfilled + ' 张，重新排队补传 ' + requeued + ' 张'
-            + (held > 0 ? '，仍待核实 ' + held + ' 张（记录没查完或平台上有未知图片，需人工确认）' : '')
-            + '。重新排队的照片要真正补传需再点「全量 / 增量同步」，该模式也会把「按上限暂缓」的照片一起传，按 MeowID 额度计费，请留意。') });
+          if (!this.stopSync && !catsError && !catsDone) catsError = '逐只核实还没跑完，可再点核实继续';
+          const stopped = this.stopSync;
+          await this.call('syncStatus', {}, { force: true });
+          const still = Number(this.data.syncStatus && this.data.syncStatus.uncertain);
+          const stillUncertain = Number.isFinite(still) ? still : held;
+          const tail = '重新排队的照片要真正补传需再点「全量 / 增量同步」，该模式也会把「按上限暂缓」的照片一起传，按 MeowID 额度计费，请留意。';
+          if (stopped) {
+            this.setData({ result: '已停止核实：已登记 ' + backfilled + ' 张，重新排队 ' + requeued + ' 张'
+              + (stillUncertain > 0 ? '，仍待核实 ' + stillUncertain + ' 张' : '') + '。' });
+          } else if (tasksError || catsError) {
+            const parts = [];
+            if (tasksError) parts.push(tasksError);
+            if (catsError) parts.push(catsError);
+            this.setData({ result: '核实未全部完成（' + parts.join('；') + '）：本次已登记上传成功 ' + backfilled
+              + ' 张，重新排队补传 ' + requeued + ' 张'
+              + (stillUncertain > 0 ? '，仍待核实 ' + stillUncertain + ' 张' : '') + '。' + tail });
+          } else {
+            this.setData({ result: '核实完成：已登记上传成功 ' + backfilled + ' 张，重新排队补传 ' + requeued + ' 张'
+              + (stillUncertain > 0 ? '，仍待核实 ' + stillUncertain + ' 张（记录没查完或平台上有未知图片，需人工确认）' : '')
+              + '。' + tail });
+          }
         } finally {
           this.setData({ verifying: false, opProgress: { active: false, percent: 0, label: '' } });
         }
@@ -330,7 +471,7 @@ Page({
           }
           if (this.stopSync) failed = '已停止放弃多猫待确认';
           const failHint = failedCount ? '；' + failedCount + ' 张平台取消失败（' + (failMsg || '网络或接口异常') + '），可稍后再点一次' : '';
-          await this.call('syncStatus');
+          await this.call('syncStatus', {}, { force: true });
           this.setData({ result: failed || (remaining
             ? '已取消 ' + cancelled + ' 张，还有 ' + remaining + ' 张未处理' + failHint + '。'
             : '已放弃 ' + cancelled + ' 张多猫待确认' + (skipped ? '（' + skipped + ' 张状态已变化，已跳过）' : '') + failHint + '。') });
@@ -381,7 +522,7 @@ Page({
         let idle = 0;
         try {
           // 只读统计，不做任务刷新：任务刷新可能占用几十秒，放在循环里会把首屏时间全吃掉
-          await this.call('syncStatus');
+          await this.call('syncStatus', {}, { force: true });
           let action = 'syncAll';
           while (!this.stopSync) {
             const result = await this.call(action, { syncMode }, { force: true });
@@ -406,7 +547,7 @@ Page({
               (result.phase === 'cats' ? ' · 正在核对猫咪档案' : '') });
             if (!result.more) {
               this.setData({ result: '本批上传结束，正在核对注册结果…' });
-              await this.call('status');
+              await this.call('status', {}, { force: true });
               const progress = this.data.syncStatus;
               this.setData({ result: progress && (progress.remainingCats || progress.remainingPhotos)
                 ? (limited ? '本轮按上限同步已结束；超出上限的照片可提高上限后补传，或选择全量 / 增量同步。' : '本轮同步已结束。') +
@@ -419,10 +560,13 @@ Page({
               this.setData({ result: '连续几批都没有可上传的照片，已停止。请刷新状态查看失败与待核实的记录。' });
               break;
             }
-            if (batches % 5 === 0 && !this.stopSync) await this.call('syncStatus');
+            if (batches % 5 === 0 && !this.stopSync) await this.call('syncStatus', {}, { force: true });
             action = 'syncNext';
           }
-        } finally { this.setData({ syncing: false }); }
+        } finally {
+          this.setData({ syncing: false });
+          this.refreshBindingIssues();
+        }
       },
     });
   },
