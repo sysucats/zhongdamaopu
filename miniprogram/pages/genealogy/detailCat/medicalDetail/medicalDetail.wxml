@@ -61,7 +61,7 @@
     </view>
 
     <view class="fixed-action-bar" wx:if="{{isManager}}">
-      <button class="form-button danger with-icon action-delete" bindtap="deleteRecord"><text class="iconfont icon-clean"></text><text>删除</text></button>
+      <button class="form-button danger with-icon action-delete" bindtap="deleteRecord"><text class="iconfont icon-trash"></text><text>删除</text></button>
       <button class="form-button primary with-icon" bindtap="editRecord">
         <view class="iconfont icon-edit"></view>编辑记录
       </button>

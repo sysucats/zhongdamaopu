@@ -64,8 +64,8 @@
           <view class="photo-date">时间: {{item.formattedDate}}</view>
         </view>
         <view class="photo-actions">
-          <button class="form-button compact with-icon danger btn-small" bindtap="deletePhoto" data-index="{{index}}"><text class="iconfont icon-clean"></text><text>删除</text></button>
-          <button class="form-button compact with-icon btn-small" bindtap="processSinglePhoto" data-index="{{index}}"><text class="iconfont icon-adjust-horizontal"></text><text>处理</text></button>
+          <button class="form-button compact with-icon danger btn-small" bindtap="deletePhoto" data-index="{{index}}"><text class="iconfont icon-trash"></text><text>删除</text></button>
+          <button class="form-button compact with-icon btn-small" bindtap="processSinglePhoto" data-index="{{index}}"><text class="iconfont icon-adjustments-horizontal"></text><text>处理</text></button>
         </view>
       </view>
     </view>

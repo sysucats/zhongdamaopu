@@ -83,9 +83,6 @@
 .cat-chip.multi .cat-chip-avatar + .cat-chip-avatar {
   margin-left: -16rpx;
 }
-.iconfont.cat-chip-arrow.down {
-  transform: rotate(90deg);
-}
 
 /* 表单里的 ×：圆形浅底，点击区域比图标大。
    要压在上面扩点击区的 ::after 之上，否则点 × 会被整个胶囊接走 */

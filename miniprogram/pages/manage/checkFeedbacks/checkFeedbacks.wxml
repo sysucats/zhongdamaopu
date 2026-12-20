@@ -37,7 +37,7 @@
       <button class="form-button compact with-icon feedback-copy" bindtap="bindCopy" data-feedback="{{item}}" aria-label="复制反馈信息"><text class="iconfont icon-copy"></text><text>复制</text></button>
       <block wx:if="{{!checkHistory}}">
         <button class="form-button compact with-icon" bindtap="bindCheck" data-feedback="{{item}}" aria-label="标为已处理"><text class="iconfont icon-check"></text><text>标为已处理</text></button>
-        <button class="form-button compact with-icon primary" wx:if="{{!item.replied && item.repliable}}" bindtap="toReply" data-fbid="{{item._id}}" aria-label="回复反馈"><text class="iconfont icon-newchat"></text><text>回复</text></button>
+        <button class="form-button compact with-icon primary" wx:if="{{!item.replied && item.repliable}}" bindtap="toReply" data-fbid="{{item._id}}" aria-label="回复反馈"><text class="iconfont icon-message-plus"></text><text>回复</text></button>
       </block>
     </view>
   </view>

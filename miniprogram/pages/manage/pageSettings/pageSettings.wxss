@@ -31,3 +31,126 @@
   color: var(--color-gray-max);
 }
 
+/* 受限白名单：外层列表 + 选择用户 */
+.white-list {
+  margin-top: var(--space-xs);
+}
+
+.white-list-users {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.white-list-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-lg);
+  background: var(--color-gray-light);
+}
+
+.white-list-avatar {
+  width: 56rpx;
+  height: 56rpx;
+}
+
+.white-list-name {
+  overflow: hidden;
+  font-size: 26rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.white-list-remove {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-gray-max);
+  line-height: 1;
+}
+
+.white-list-remove::after {
+  border: none;
+}
+
+.white-list-remove .iconfont {
+  font-size: 28rpx;
+}
+
+.white-list-add {
+  margin-top: var(--space-sm);
+}
+
+/* 选择用户弹窗：搜索框固定在顶部，只有名单区域滚动 */
+.picker-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 60vh;
+  padding-bottom: var(--space-sm);
+}
+
+.picker-search {
+  flex-shrink: 0;
+  padding-bottom: var(--space-sm);
+}
+
+.picker-list {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+}
+
+.picker-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 96rpx;
+  padding: var(--space-xs) 0;
+  border-bottom: 1rpx solid var(--color-gray-normal);
+}
+
+.picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44rpx;
+  height: 44rpx;
+  box-sizing: border-box;
+  border: 2rpx solid var(--color-gray);
+  border-radius: 50%;
+  color: var(--color-text-onPrimary);
+}
+
+.picker-user.selected .picker-check {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.picker-check .iconfont {
+  font-size: 26rpx;
+}
+
+.picker-tip {
+  padding: var(--space-md) 0;
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+  text-align: center;
+}
+

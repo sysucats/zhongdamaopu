@@ -12,7 +12,7 @@ module.exports.indexOf = indexOf;
       <view class="section-title">{{group.key}}</view>
       <view class="field-hint setting-description">{{desc[group.key].tip}}</view>
       <view class="setting-field" wx:for="{{group.fields}}" wx:key="*this" wx:for-item="j">
-        <view class="field-label">{{j}}</view>
+        <view class="field-label">{{desc[group.key][j].label || j}}</view>
         <checkbox-group wx:if="{{desc[group.key][j].type === 'multi-select'}}" bindchange="checkBoxChange" data-i="{{group.key}}" data-j="{{j}}">
           <label class="setting-choice" wx:for="{{desc[group.key][j].choices}}" wx:key="val">
             <checkbox value="{{item.val}}" disabled="{{desc[group.key][j].disabled}}" checked="{{wxfn.indexOf(settings[group.key][j], item.val) !== -1}}" color="#e74e49" />
@@ -24,6 +24,17 @@ module.exports.indexOf = indexOf;
           <view class="status-copy field-hint">{{desc[group.key][j].tip}}</view>
           <switch checked="{{settings[group.key][j]}}" disabled="{{desc[group.key][j].disabled}}" bindchange="switchChange" data-i="{{group.key}}" data-j="{{j}}" color="var(--color-green)" />
         </view>
+        <view class="white-list" wx:elif="{{desc[group.key][j].type === 'whitelist'}}">
+          <view class="white-list-users" wx:if="{{whiteListUsers.length}}">
+            <view class="white-list-user" wx:for="{{whiteListUsers}}" wx:for-item="u" wx:key="openid">
+              <image class="context-avatar white-list-avatar" src="{{u.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
+              <view class="context-copy white-list-name">{{u.nickName}}</view>
+              <button class="white-list-remove" data-openid="{{u.openid}}" bindtap="removeWhiteListUser" aria-label="移出白名单"><text class="iconfont icon-x"></text></button>
+            </view>
+          </view>
+          <view class="field-hint white-list-empty" wx:else>暂未添加白名单用户</view>
+          <button class="form-button white-list-add" bindtap="openWhiteListPicker">选择用户</button>
+        </view>
         <input wx:else class="field-input" type="{{desc[group.key][j].type === 'number' ? 'digit' : 'text'}}" disabled="{{desc[group.key][j].disabled}}" value="{{settings[group.key][j]}}" bindinput="inputChange" data-i="{{group.key}}" data-j="{{j}}" />
         <view class="field-hint" wx:if="{{desc[group.key][j].type !== 'bool'}}">{{desc[group.key][j].tip}}</view>
       </view>
@@ -32,5 +43,23 @@ module.exports.indexOf = indexOf;
       <button class="form-button primary save-button" bindtap="uploadSetting">提交</button>
     </view>
   </view>
+
+  <popup style="--popup-background: var(--color-surface);" show="{{showWhiteListPicker}}" position="bottom" bind:close="closeWhiteListPicker">
+    <popup-header slot="header" title="选择用户" close-position="left" confirm="{{true}}" busy="{{pickerSaving}}" bind:close="closeWhiteListPicker" bind:confirm="confirmWhiteListPicker" />
+    <view class="picker-panel">
+      <view class="picker-search">
+        <search-bar variant="fill" placeholder="搜索用户昵称" value="{{pickerKeyword}}" bind:input="onPickerKeywordInput" bind:confirm="searchPickerUsers" bind:clear="clearPickerKeyword"></search-bar>
+      </view>
+      <scroll-view class="picker-list" scroll-y="true" lower-threshold="100" scroll-top="{{pickerScrollTop}}" bindscrolltolower="loadMorePickerUsers">
+        <view class="picker-user {{pickerSelected[item.openid] ? 'selected' : ''}}" wx:for="{{pickerUsers}}" wx:key="openid" data-openid="{{item.openid}}" bindtap="togglePickerUser">
+          <image class="context-avatar" src="{{item.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
+          <view class="context-copy picker-name">{{item.nickName}}</view>
+          <view class="picker-check"><text class="iconfont icon-check" wx:if="{{pickerSelected[item.openid]}}"></text></view>
+        </view>
+        <view class="picker-tip" wx:if="{{!pickerUsers.length && !pickerLoading}}">{{pickerKeyword ? '没有找到匹配的用户' : '暂无可选用户'}}</view>
+        <view class="picker-tip" wx:if="{{pickerLoading}}">加载中…</view>
+      </scroll-view>
+    </view>
+  </popup>
 </block>
 <no-auth wx:else tip-text="{{tipText}}"></no-auth>

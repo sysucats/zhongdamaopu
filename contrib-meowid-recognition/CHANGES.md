@@ -1,8 +1,8 @@
 # MeowID 识猫（支付宝云版）改动清单
 
-> 基线：上游 `sysucats/zhongdamaopu` master（v2.3.0，已迁支付宝云）
+> 基线：上游 `sysucats/zhongdamaopu` master（v2.3.4，已迁支付宝云；2026-12-20 已从 v2.3.0 对齐到 v2.3.4）
 > 对应旧 PR：#170（EMAS 架构，已与 master 结构不兼容，本清单是"重新落地"版）
-> 分支：`feat/meowid-recognition-alipay`，从 #170 末尾 `480dc53` 接出并合并 master，**#170 的提交历史全部保留**
+> 分支：`feat/meowid-recognition-alipay`，从 #170 末尾 `480dc53` 接出并合并 master（最新已并入 v2.3.4），**#170 的提交历史全部保留**
 > 本清单**不含**：定时自动同步函数、全部站点个性化（主题色 / 校区坐标 / COS 桶 / appid）
 
 ## 一、方案概要

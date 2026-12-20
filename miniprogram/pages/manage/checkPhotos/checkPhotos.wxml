@@ -43,7 +43,7 @@
       </view>
       
       <view class="card-actions">
-        <button class="form-button compact with-icon review-option danger {{item.mark == 'delete' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="delete" aria-label="删除{{item.mark === 'delete' ? '，已选中' : ''}}"><text class="iconfont icon-clean"></text><text>删除</text></button>
+        <button class="form-button compact with-icon review-option danger {{item.mark == 'delete' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="delete" aria-label="删除{{item.mark === 'delete' ? '，已选中' : ''}}"><text class="iconfont icon-trash"></text><text>删除</text></button>
         <button class="form-button compact with-icon review-option  {{item.mark == 'transfer' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="transfer" aria-label="转移{{item.mark === 'transfer' ? '，已选中' : ''}}"><text class="iconfont icon-switch-horizontal"></text><text>转移</text></button>
         <button class="form-button compact with-icon review-option  {{item.mark == 'pass' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="pass" aria-label="通过{{item.mark === 'pass' ? '，已选中' : ''}}"><text class="iconfont icon-check"></text><text>通过</text></button>
         <button class="form-button compact with-icon review-option  {{item.mark == 'best' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="best" aria-label="精选{{item.mark === 'best' ? '，已选中' : ''}}"><text class="iconfont icon-star"></text><text>精选</text></button>

@@ -11,6 +11,7 @@
 // 表：game_record，一局一条。字段
 //   openid    微信 openid
 //   mode      模式键（见 MODES）
+//   runId     无尽模式的局 ID：同一局每步上传都覆盖这一条，其他模式不带
 //   score     本局得分，0~1000
 //   rounds    本局步数 / 翻牌次数 / 题数
 //   correct   本局答对数（只有猜猫有意义）
@@ -25,7 +26,7 @@ const FULL_SCORE = 1000
 const LIMIT = 50
 // 拼图按难度分档计分：puzzle3 / puzzle4 / puzzle5；
 // 记忆翻牌按对数分档：memory6 / memory8 / memory12；
-// 合成咪按目标等级分档：merge5 / merge8 / merge10。共用同一张表。
+// 合成咪按目标等级分档：merge5 / merge8 / merge10，无限模式为 mergeInf。共用同一张表。
 const MODES = {
   sprint: true,
   challenge: true,
@@ -38,6 +39,7 @@ const MODES = {
   merge5: true,
   merge8: true,
   merge10: true,
+  mergeInf: true,
 }
 
 async function ensureCollection(ctx) {
@@ -87,17 +89,24 @@ async function submit(ctx) {
 
   const score = Math.round(Number(ctx.args.score) || 0)
   if (!(score > 0) || score > FULL_SCORE) return { ok: false, errMsg: 'invalid score' }
-  // rounds 统一表示本局步数 / 翻牌次数 / 题数，最高 2000 足够覆盖长局
-  const rounds = Math.max(1, Math.min(2000, Math.round(Number(ctx.args.rounds) || 0)))
+  // rounds 统一表示本局步数 / 翻牌次数 / 题数，上限给无限模式的长局留足
+  const rounds = Math.max(1, Math.min(9999, Math.round(Number(ctx.args.rounds) || 0)))
   const correct = Math.max(0, Math.min(rounds, Math.round(Number(ctx.args.correct) || 0)))
-  const seconds = Math.max(0, Math.min(3600, Math.round((Number(ctx.args.seconds) || 0) * 100) / 100))
+  const seconds = Math.max(0, Math.min(36000, Math.round((Number(ctx.args.seconds) || 0) * 100) / 100))
+  // 无尽模式带 runId：同一局反复上传覆盖同一条记录，不新增场次
+  const runId = mode === 'mergeInf' && typeof ctx.args.runId === 'string'
+    ? ctx.args.runId.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48)
+    : ''
 
   await ensureCollection(ctx)
   const col = ctx.cloud.db.collection(RECORD_COLLECTION)
 
-  // 写入前的家底：场次、累计分，以及现行最好一局（排序后取第一条）
+  // 写入前的家底：场次、累计分，以及现行最好一局（排序后取第一条）；
+  // 带 runId 时先排除本局旧记录，避免把覆盖前的高分当成别人打出的成绩
+  const match = { openid, mode }
+  if (runId) match.runId = { $ne: runId }
   const { result: grouped } = await col.aggregate([
-    { $match: { openid, mode } },
+    { $match: match },
     { $sort: { score: -1, rounds: 1, seconds: 1, createdAt: 1 } },
     {
       $group: {
@@ -116,17 +125,51 @@ async function submit(ctx) {
 
   const profile = await profileOf(ctx, openid)
   const now = new Date()
-  await col.insertOne({
-    openid,
-    mode,
-    score,
-    rounds,
-    correct,
-    seconds,
-    createdAt: now,
-    nickname: profile.nickname,
-    avatarUrl: profile.avatarUrl,
-  })
+  if (runId) {
+    const { result: existing } = await col.findOne({ openid, mode, runId })
+    if (existing) {
+      await col.updateOne(
+        { openid, mode, runId },
+        {
+          $set: {
+            score,
+            rounds,
+            correct,
+            seconds,
+            updatedAt: now,
+            nickname: profile.nickname,
+            avatarUrl: profile.avatarUrl,
+          },
+        }
+      )
+    } else {
+      await col.insertOne({
+        openid,
+        mode,
+        runId,
+        score,
+        rounds,
+        correct,
+        seconds,
+        createdAt: now,
+        updatedAt: now,
+        nickname: profile.nickname,
+        avatarUrl: profile.avatarUrl,
+      })
+    }
+  } else {
+    await col.insertOne({
+      openid,
+      mode,
+      score,
+      rounds,
+      correct,
+      seconds,
+      createdAt: now,
+      nickname: profile.nickname,
+      avatarUrl: profile.avatarUrl,
+    })
+  }
 
   const isNew = betterThan(score, rounds, seconds, prev)
   const bestRow = isNew
@@ -153,8 +196,10 @@ async function submit(ctx) {
 }
 
 async function ranks(ctx) {
+  // mode 传 'total' 时只给跨游戏总得分榜（猫乐园页用）；其余是单个玩法的最高榜
   const mode = String(ctx.args.mode || '')
-  if (!MODES[mode]) return { ok: false, errMsg: 'invalid mode' }
+  const wantTotal = mode === 'total'
+  if (!wantTotal && !MODES[mode]) return { ok: false, errMsg: 'invalid mode' }
 
   await ensureCollection(ctx)
   const col = ctx.cloud.db.collection(RECORD_COLLECTION)
@@ -170,6 +215,7 @@ async function ranks(ctx) {
         _id: { openid: '$openid', mode: '$mode' },
         value: { $first: '$score' },
         rounds: { $first: '$rounds' },
+        correct: { $first: '$correct' },
         seconds: { $first: '$seconds' },
         nickname: { $first: '$nickname' },
         avatarUrl: { $first: '$avatarUrl' },
@@ -185,6 +231,7 @@ async function ranks(ctx) {
     avatarUrl: row.avatarUrl || '',
     value: Number(row.value) || 0,
     rounds: Number(row.rounds) || 0,
+    correct: Number(row.correct) || 0,
     seconds: Number(row.seconds) || 0,
     // 聚合把 Date 序列化成 ISO 字符串，这里统一转成毫秒，只用于同分兜底排序
     createdAt: row.createdAt instanceof Date
@@ -218,12 +265,12 @@ async function ranks(ctx) {
   })
   const totalRows = Array.from(users.values())
 
-  const ranked = (list, compare) => list.slice().sort(compare).slice(0, LIMIT)
+  const rankAll = (list, compare) => list.slice().sort(compare)
     .map((item, i) => Object.assign({ rank: i + 1, isMe: item.openid === ctx.openid }, item))
 
   // 单局最高榜：分数 → 步数 → 用时；总得分榜：总分 → 玩的模式少 → 先到
-  const best = ranked(bestRows, (a, b) => (b.value - a.value) || (a.rounds - b.rounds) || (a.seconds - b.seconds) || (a.createdAt - b.createdAt))
-  const total = ranked(totalRows, (a, b) => (b.value - a.value) || (a.plays - b.plays) || (a.createdAt - b.createdAt))
+  const bestAll = rankAll(bestRows, (a, b) => (b.value - a.value) || (a.rounds - b.rounds) || (a.seconds - b.seconds) || (a.createdAt - b.createdAt))
+  const totalAll = rankAll(totalRows, (a, b) => (b.value - a.value) || (a.plays - b.plays) || (a.createdAt - b.createdAt))
 
   // createdAt 只参与排序，不必回传
   const strip = (item) => {
@@ -231,16 +278,20 @@ async function ranks(ctx) {
     delete clean.createdAt
     return clean
   }
-
-  // 自己的成绩单独给一份：不在前 50 也拿得到，开始页的「当前最佳」就靠它
-  const mine = bestRows.find((row) => row.openid === ctx.openid)
+  const top = (list) => list.slice(0, LIMIT).map(strip)
+  // 自己的那一行单独给一份：不在前 50 也拿得到排名，开始页「当前最佳」和榜外名次靠它
+  const mineOf = (list) => {
+    const hit = list.find((item) => item.isMe)
+    return hit ? strip(hit) : null
+  }
 
   return {
     ok: true,
     mode,
-    best: best.map(strip),
-    total: total.map(strip),
-    mine: mine ? strip(mine) : null,
+    best: wantTotal ? [] : top(bestAll),
+    total: top(totalAll),
+    mine: wantTotal ? null : mineOf(bestAll),
+    totalMine: mineOf(totalAll),
     updatedAt: Date.now(),
   }
 }

@@ -41,7 +41,7 @@
         <view class="image-cell" wx:for="{{form.photos}}" wx:key="index">
           <image class="image-thumb" src="{{photoViews[index]}}" mode="aspectFill" data-index="{{index}}" bindtap="previewPhoto" />
           <view class="image-remove" data-index="{{index}}" catchtap="removePhoto" aria-role="button" aria-label="删除这张照片">
-            <text class="iconfont icon-close"></text>
+            <text class="iconfont icon-x"></text>
           </view>
         </view>
         <view class="image-upload image-upload-tile" wx:if="{{form.photos.length < maxPhotos}}" bindtap="chooseRecordPhotos" aria-role="button" aria-label="添加照片">
@@ -62,7 +62,7 @@
         <view class="owner-input-wrap">
           <input class="field-input owner-input" value="{{form.owner}}" bindinput="onOwnerInput" maxlength="30" placeholder="直接输入用户名" />
           <view class="owner-clear" wx:if="{{form.owner}}" catchtap="clearOwner" aria-role="button" aria-label="清空主导人">
-            <view class="iconfont icon-close"></view>
+            <view class="iconfont icon-x"></view>
           </view>
         </view>
         <view class="owner-pick {{showUserPicker ? 'active' : ''}}" bindtap="toggleUserPicker">选择用户</view>
@@ -71,7 +71,7 @@
         <input class="user-picker-search" value="{{pickerKeyword}}" bindinput="onPickerKeyword" confirm-type="search" placeholder="搜索用户的昵称" />
         <view class="user-picker-tip" wx:if="{{pickerLoading}}">加载中...</view>
         <scroll-view class="user-picker-list" scroll-y="1" wx:else>
-          <view class="user-picker-item" wx:for="{{pickerUsers}}" wx:key="openid" data-openid="{{item.openid}}" data-name="{{item.name}}" bindtap="pickUser">
+          <view class="user-picker-item press-row" hover-class="press-row-hover" wx:for="{{pickerUsers}}" wx:key="openid" data-openid="{{item.openid}}" data-name="{{item.name}}" bindtap="pickUser">
             <image class="user-picker-avatar" src="{{item.avatar || '/pages/public/images/system/user.png'}}" mode="aspectFill" />
             <text class="user-picker-name">{{item.name}}</text>
           </view>

@@ -44,9 +44,11 @@ function createAuth(sdk) {
 
   async function doLogin() {
     const code = await wxLogin()
+    // 首次 wx.login 换 token 可能赶上云函数冷启动，单独放宽超时
     const res = await sdk.callFunction({
       name: 'unionOp',
       data: { unionAction: 'login', code },
+      timeout: 10000,
     })
     const payload = res && res.result
     if (!payload || !payload.success || !payload.token) {

@@ -28,7 +28,7 @@
         </view>
         <view class='review-content'><text wx:if="{{item.photo_id}}" class="photo-tag">[照片评论] </text><text selectable="{{true}}">{{item.content}}</text></view>
         <view class="card-actions">
-          <button class="form-button compact with-icon review-option danger {{item.mark == 'delete' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="delete" disabled="{{reviewing}}" aria-label="删除{{item.mark === 'delete' ? '，已选中' : ''}}"><text class="iconfont icon-clean"></text><text>删除</text></button>
+          <button class="form-button compact with-icon review-option danger {{item.mark == 'delete' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="delete" disabled="{{reviewing}}" aria-label="删除{{item.mark === 'delete' ? '，已选中' : ''}}"><text class="iconfont icon-trash"></text><text>删除</text></button>
           <button class="form-button compact with-icon review-option  {{item.mark == 'pass' ? 'marked' : ''}}" bindtap='bindMark' data-index='{{index}}' data-type="pass" disabled="{{reviewing}}" aria-label="通过{{item.mark === 'pass' ? '，已选中' : ''}}"><text class="iconfont icon-check"></text><text>通过</text></button>
         </view>
       </view>
@@ -48,7 +48,7 @@
       <view class="review-meta"><text>{{item.userInfo.nickName || '未知用户'}}</text><text>审核人：{{item.managerInfo.nickName || '未知'}}</text><text>{{item.checkedAt}}</text></view>
       <view class="review-content"><text selectable="{{true}}">{{item.content}}</text></view>
       <view class="card-actions history-actions">
-        <button class="form-button compact with-icon danger" bindtap="deleteHistoryComment" data-id="{{item._id}}" disabled="{{historyDeleting || historyLoading}}"><text class="iconfont icon-clean"></text><text>删除</text></button>
+        <button class="form-button compact with-icon danger" bindtap="deleteHistoryComment" data-id="{{item._id}}" disabled="{{historyDeleting || historyLoading}}"><text class="iconfont icon-trash"></text><text>删除</text></button>
       </view>
     </view>
     <view class="tip" wx:if="{{historyLoading}}">加载中…</view>

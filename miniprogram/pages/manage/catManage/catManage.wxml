@@ -12,7 +12,7 @@
       <text class="tab-text">信息</text>
     </view>
     <view class="tab {{activeTab === 'relation' ? 'active' : ''}}" bindtap="switchTab" data-tab="relation">
-      <text class="iconfont icon-relation"></text>
+      <text class="iconfont icon-chart-dots-3"></text>
       <text class="tab-text">关系</text>
     </view>
     <view class="tab {{activeTab === 'medical' ? 'active' : ''}}" bindtap="switchTab" data-tab="medical">
@@ -76,7 +76,7 @@
   <!-- 猫咪搜索结果 -->
   <view class="search-results {{(!searchResults || searchResults.length === 0) ? 'empty' : ''}}" wx:if="{{showSearchResults}}">
     <block wx:if="{{searchResults && searchResults.length > 0}}">
-      <view class="search-cat" wx:for="{{searchResults}}" wx:key="_id" bindtap="selectCat" data-id="{{item._id}}">
+      <view class="search-cat press-row" hover-class="press-row-hover" wx:for="{{searchResults}}" wx:key="_id" bindtap="selectCat" data-id="{{item._id}}">
         <image class="search-cat-avatar" mode="aspectFill" src="{{item.avatar.photo_compressed || item.avatar.photo_id}}"></image>
         <view class="search-cat-info">
           <view class="search-cat-name">{{item.name}}</view>

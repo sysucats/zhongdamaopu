@@ -1,6 +1,8 @@
 <!-- pages/game/merge/merge.wxml -->
-<import src="../rankBlock.wxml" />
+<import src="../../public/template/rankBlock.wxml" />
 <view class="merge-page">
+
+  <view wx:if="{{status === 'playing' || status === 'result'}}" class="save-tip {{saveTip ? 'show' : ''}}">已保存</view>
 
   <view wx:if="{{status === 'loading'}}" class="state-box">
     <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
@@ -22,7 +24,7 @@
     <view class="cat-preview">
       <view class="cat-preview-head">
         <text class="cat-preview-title">本局猫猫图鉴</text>
-        <text class="cat-preview-range">Lv.1 → Lv.10</text>
+        <text class="cat-preview-range">Lv.1 → {{selectedTarget === 0 ? '∞' : 'Lv.10'}}</text>
       </view>
       <view class="cat-preview-grid">
         <view
@@ -51,11 +53,15 @@
         <view class="ready-card-title">Lv.10 · 挑战</view>
         <view class="ready-card-desc">高手向的长局</view>
       </view>
+      <view class="ready-card {{selectedTarget === 0 ? 'active' : ''}}" data-target="0" bindtap="onReadyTarget" hover-class="ready-card--press" hover-stay-time="70" style="animation-delay: 220ms">
+        <view class="ready-card-title">无尽模式</view>
+        <view class="ready-card-desc">没有过关线，能合多高合多高</view>
+      </view>
     </view>
 
-    <view class="ready-best">当前目标最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
+    <view class="ready-best">当前模式最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
-    <template is="rank-block" data="{{scope: 'Lv.' + selectedTarget, type: rankType, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <template is="rank-block" data="{{scope: selectedTarget === 0 ? '无尽' : 'Lv.' + selectedTarget, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
   </view>
 
   <block wx:else>
@@ -66,8 +72,8 @@
       </view>
       <view class="head-sub">
         {{status === 'result'
-          ? (result.won ? '你合出了 Lv.' + result.target + ' 猫猫' : '没地方挪了，换个顺序再试')
-          : '目标：合成 Lv.' + target + ' 猫猫'}}
+          ? (result.won ? '你合出了 Lv.' + result.target + ' 猫猫' : (target === 0 ? '最高合到 Lv.' + result.topLevel + ' 猫猫' : '没地方挪了，换个顺序再试'))
+          : (target === 0 ? '无尽模式：棋盘填满才结算' : '目标：合成 Lv.' + target + ' 猫猫')}}
       </view>
     </view>
 
@@ -75,6 +81,7 @@
       <view class="difficulty-item {{target === 5 ? 'active' : ''}}" data-target="5" bindtap="onDifficulty">Lv.5</view>
       <view class="difficulty-item {{target === 8 ? 'active' : ''}}" data-target="8" bindtap="onDifficulty">Lv.8</view>
       <view class="difficulty-item {{target === 10 ? 'active' : ''}}" data-target="10" bindtap="onDifficulty">Lv.10</view>
+      <view class="difficulty-item {{target === 0 ? 'active' : ''}}" data-target="0" bindtap="onDifficulty">无尽</view>
     </view>
 
     <view class="stats">
@@ -127,10 +134,11 @@
     <view wx:if="{{status === 'playing'}}" class="hint">滑动棋盘，同级猫猫相遇就合成</view>
 
     <view class="actions {{status === 'result' ? 'actions--done' : ''}}">
-      <button wx:if="{{status === 'result'}}" class="primary-btn" bindtap="restart">再来一局</button>
+      <block wx:if="{{status === 'result'}}">
+        <button class="primary-btn" bindtap="restart">再来一局</button>
+        <button class="ghost-btn" bindtap="changeCats">换一组猫猫</button>
+      </block>
       <button wx:else class="ghost-btn" bindtap="restart">重新开始</button>
-      <button wx:if="{{status === 'result'}}" class="ghost-btn" bindtap="changeCats">换一组猫猫</button>
-      <button wx:else class="ghost-btn" bindtap="backToPark">回猫乐园</button>
     </view>
   </block>
 

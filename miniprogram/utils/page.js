@@ -1,8 +1,26 @@
 import { getCacheItem, setCacheItem, cacheTime } from "./cache";
-const app = getApp();
 
 function _getSettingCacheKey(setting_id) {
   return `setting-${setting_id}-cache`;
+}
+
+// 同一份设置的并发读取共用一次请求，避免首次打开（缓存为空）时各处重复走网络
+const pendingSettings = {};
+// 网络抖动时内部重试一次，避免首次打开偶发请求失败就走到各页面的错误提示
+const SETTING_RETRY_DELAY = 500;
+
+function requestSetting(_id, cacheKey) {
+  const attempt = left => getApp().cloud.db.collection('setting').findOne({ _id: _id })
+    .then(({ result }) => {
+      setCacheItem(cacheKey, result, cacheTime.pageSetting);
+      return result;
+    })
+    .catch(err => {
+      if (left <= 1) throw err;
+      console.warn(`读取设置 ${_id} 失败，稍后重试:`, (err && err.message) || err);
+      return new Promise(resolve => setTimeout(resolve, SETTING_RETRY_DELAY)).then(() => attempt(left - 1));
+    });
+  return attempt(2);
 }
 
 async function _getSetting(_id, options) {
@@ -16,11 +34,13 @@ async function _getSetting(_id, options) {
   if (cacheItem !== undefined) {
     return cacheItem;
   }
-  const { result } = await app.cloud.db.collection('setting').findOne({ _id: _id });
-  cacheItem = result
 
-  setCacheItem(cacheKey, cacheItem, cacheTime.pageSetting);
-  return cacheItem;
+  if (!pendingSettings[_id]) {
+    pendingSettings[_id] = requestSetting(_id, cacheKey).finally(() => {
+      delete pendingSettings[_id];
+    });
+  }
+  return pendingSettings[_id];
 }
 
 // 加载校区区域过滤器

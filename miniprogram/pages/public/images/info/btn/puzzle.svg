@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="200" height="200">
-  <path d="M300 250 L340 120 L450 230 Z" fill="#461B11"/>
-  <path d="M724 250 L684 120 L574 230 Z" fill="#461B11"/>
-  <rect x="180" y="220" width="664" height="664" rx="150" fill="#461B11"/>
-  <rect x="260" y="300" width="200" height="200" rx="30" fill="#FDC83B"/>
-  <rect x="484" y="300" width="200" height="200" rx="30" fill="#FDC83B"/>
-  <rect x="260" y="524" width="200" height="200" rx="30" fill="#FDC83B"/>
-  <rect x="484" y="524" width="200" height="200" rx="30" fill="#E99F68"/>
-  <circle cx="360" cy="400" r="34" fill="#461B11"/>
-  <circle cx="584" cy="400" r="34" fill="#66C7FF"/>
-  <path d="M310 680 Q360 730 410 680" fill="none" stroke="#461B11" stroke-width="24" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 1024 1024">
+  <g transform="translate(4 36) scale(7.7)" stroke="#461B11" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#FFCC46" stroke="none" d="M62 35 44 36 21 19Q15 15 14 23L11 56C-5 105 22 120 62 120 100 120 121 107 115 72H84C89 84 68 84 73 72H62V55C45 62 45 35 62 42Z"/>
+    <path fill="none" d="M62 35 44 36 21 19Q15 15 14 23L11 56C-5 105 22 120 62 120 100 120 121 107 115 72"/>
+    <path fill="#FFF1DA" stroke="none" d="M27 108Q28 86 46 84L60 61 62 63.7V72H68.13L77 84Q96 86 96 110 85 117 62 117 38 117 27 108"/>
+    <path fill="none" stroke-width="5" d="M62 36V42C45 35 45 62 62 55V72H73C68 84 89 84 84 72H114M11 72H25C18 56 43 56 37 72H62V120"/>
+    <path fill="#A9CA55" transform="translate(10 -9) rotate(3 94 35)" d="M72 28H86L106 9Q111 5 113 12L118 48Q121 53 121 62H95C100 74 79 74 84 62H72V49C57 56 57 28 72 36Z"/>
+    <path fill="#461B11" stroke="none" d="M30 87a4.5 5 0 1 0 9 0 4.5 5 0 1 0-9 0M85 87a4.5 5 0 1 0 9 0 4.5 5 0 1 0-9 0"/>
+    <path fill="none" stroke-width="4.5" d="M52 99Q57 106 62 99 67 106 72 99"/>
+    <path fill="#F68B68" stroke="none" d="M21 42 22 30 34 40ZM106 20 115 10 119 24Z"/>
+  </g>
 </svg>

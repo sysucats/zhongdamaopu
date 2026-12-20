@@ -131,7 +131,7 @@
               <view class="status-title">指定猫猫</view>
             </view>
             <view class="chip {{form.rule.filter ? 'active' : ''}}" bindtap="openCatSelect" disabled="{{ruleLocked}}" aria-role="button" aria-label="选择猫猫">{{form.rule.filter ? filterCatName || '已选择' : '选择猫猫'}}</view>
-            <text class="iconfont icon-close clear-cat" wx:if="{{form.rule.filter && !ruleLocked}}" bindtap="clearFilterCat" aria-role="button" aria-label="取消指定猫猫"></text>
+            <text class="iconfont icon-x clear-cat" wx:if="{{form.rule.filter && !ruleLocked}}" bindtap="clearFilterCat" aria-role="button" aria-label="取消指定猫猫"></text>
           </view>
         </view>
         <view class="field-hint rule-preview" wx:if="{{ruleDescription}}">规则：{{ruleDescription}}</view>

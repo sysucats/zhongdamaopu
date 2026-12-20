@@ -1,4 +1,5 @@
 <!-- 猫乐园：顶部公告 / 科普两个入口，下面是各个小游戏 -->
+<import src="../public/template/rankBlock.wxml" />
 <view class="park-page">
   <view class="entry-row">
     <view
@@ -25,14 +26,14 @@
       hover-class="entry-card--press"
       hover-stay-time="70"
       aria-role="button"
-      aria-label="查看科普"
+      aria-label="查看知识"
     >
       <view class="entry-sheen"></view>
       <view class="entry-icon-wrap">
         <view class="iconfont icon-bulb entry-icon"></view>
       </view>
       <view class="entry-body">
-        <text class="entry-title">科普</text>
+        <text class="entry-title">知识</text>
         <text class="entry-sub">流浪猫小知识</text>
       </view>
     </view>
@@ -40,7 +41,7 @@
 
   <view class="section-row">
     <text class="section-title">小游戏</text>
-    <text class="section-note">{{games.length}} 个玩法</text>
+    <text class="section-note">{{games.length}} 个游戏</text>
   </view>
 
   <view class="game-grid">
@@ -62,6 +63,8 @@
       <view class="game-best">{{item.statValue === '还没玩过' ? item.statValue : item.statLabel + ' ' + item.statValue}}</view>
     </view>
   </view>
+
+  <template is="rank-block" data="{{title: '综合排行榜', scope: '全部游戏', type: 'total', loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
 
   <!-- 底tab占位 -->
   <view class="tab-bar-spacer"></view>

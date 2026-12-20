@@ -539,7 +539,7 @@ Page({
   onShareAppMessage() {
     return {
       title: share_text,
-      imageUrl: '/pages/public/images/recognize/share_cover.jpg'
+      imageUrl: '/pages/packageA/pages/images/recognize/share_cover.jpg'
     };
   },
   onShareTimeline: function () {

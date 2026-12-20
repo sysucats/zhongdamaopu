@@ -3,16 +3,26 @@
   "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsCloud 云函数）",
   "private": true,
   "scripts": {
+    "prepare": "node -e \"const git=a=>require('child_process').execSync('git config '+a,{stdio:'ignore'});try{git('core.hooksPath')}catch{try{git('core.hooksPath .githooks')}catch{}}\"",
     "build:npm": "node maintenance/scripts/buildNpm.mjs",
+    "share:scan": "node maintenance/scripts/scanSharePages.mjs",
+    "share:watch": "node --watch-path=miniprogram/app.json --watch-path=miniprogram/pages --watch-path=miniprogram/custom-tab-bar/tab.js maintenance/scripts/scanSharePages.mjs",
+    "prepreview": "npm run share:scan",
     "preview": "node maintenance/scripts/preview.mjs",
+    "preupload": "npm run share:scan",
     "upload": "node maintenance/scripts/upload.mjs",
     "deploy": "node maintenance/scripts/deploy.mjs",
     "test:cloud": "node maintenance/test-cloud/run.mjs",
     "login": "node maintenance/scripts/login.mjs",
     "release": "node wb_code/release.mjs",
-    "release:check": "node wb_code/release.mjs --check"
+    "release:check": "node wb_code/release.mjs --check",
+    "icons": "node maintenance/scripts/icons.mjs",
+    "icons:check": "node maintenance/scripts/icons.mjs --check"
   },
   "devDependencies": {
+    "@tabler/icons": "3.59.0",
+    "@tabler/icons-webfont": "3.59.0",
+    "fonteditor-core": "2.6.3",
     "miniprogram-ci": "^2.1.48"
   }
 }

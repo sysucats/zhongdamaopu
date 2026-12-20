@@ -49,7 +49,7 @@
     </view>
 
     <view class="card-actions" wx:if="{{item.status === 'pending' || item.status === 'reviewing'}}">
-      <button class="form-button compact with-icon danger reject-action" bindtap="openReview" data-action="reject" data-index="{{index}}" disabled="{{submitting}}"><text class="iconfont icon-close"></text><text>拒绝</text></button>
+      <button class="form-button compact with-icon danger reject-action" bindtap="openReview" data-action="reject" data-index="{{index}}" disabled="{{submitting}}"><text class="iconfont icon-x"></text><text>拒绝</text></button>
       <button class="form-button compact with-icon" bindtap="openReview" data-action="{{item.status === 'pending' ? 'processing' : 'note'}}" data-index="{{index}}" disabled="{{submitting}}"><text class="iconfont icon-edit"></text><text>{{item.status === 'pending' ? '开始审核' : '记录进度'}}</text></button>
       <button class="form-button compact with-icon primary" bindtap="openReview" data-action="approve" data-index="{{index}}" disabled="{{submitting}}"><text class="iconfont icon-check"></text><text>通过</text></button>
     </view>

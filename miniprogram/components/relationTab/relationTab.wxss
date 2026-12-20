@@ -301,8 +301,6 @@
 .relaCard-right .iconfont {
   font-size: 26rpx;
   color: var(--color-gray-dark);
-  display: inline-block;
-  transform: rotate(90deg);
 }
 
 @keyframes flash {

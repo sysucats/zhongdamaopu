@@ -1,0 +1,81 @@
+<view wx:if="{{loading}}" class="form-state">正在加载分享封面…</view>
+<no-auth wx:elif="{{!auth}}" tip-text="{{tipText}}" />
+<view wx:elif="{{loadError}}" class="form-state">
+  <view>封面配置加载失败</view>
+  <button class="form-button retry-button" bindtap="reload">重新加载</button>
+</view>
+<view wx:else class="form-page">
+  <view class="search">
+    <search-bar value="{{keyword}}" placeholder="搜索页面名称或路径" maxlength="{{80}}" bind:input="search" />
+  </view>
+
+  <view wx:if="{{unscanned && !keyword}}" class="stale-note">
+    有 {{unscanned}} 个页面增删后还没扫描，列表可能不全。在仓库根目录运行 npm run share:scan 后重新编译。
+  </view>
+
+  <!-- 全站默认封面和下面的页面行同一种交互：整行可点，右侧缩略图 + 箭头 -->
+  <view wx:if="{{!keyword}}" class="form-section">
+    <view class="page-row press-row" data-route="{{defaultPage.route}}" bindtap="edit" hover-class="press-row-hover" aria-role="button">
+      <view class="page-main">
+        <view class="status-copy">
+          <view class="page-name">{{defaultPage.name}}</view>
+          <view class="page-sub wrap">页面没有专属封面和内容图时，分享都用这张</view>
+        </view>
+        <image wx:if="{{covers[defaultPage.route]}}" class="image-thumb chat-cover" src="{{covers[defaultPage.route]}}" mode="aspectFill" />
+        <text wx:else class="page-sub">未设置</text>
+        <view class="picker-arrow"></view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:for="{{groups}}" wx:key="name" wx:for-item="group" class="form-section">
+    <view class="section-title">{{group.name}}</view>
+    <view wx:for="{{group.rows}}" wx:key="route" class="page-row press-row" data-route="{{item.route}}" bindtap="edit" hover-class="press-row-hover" aria-role="button">
+      <!-- 子页只缩进不画连线；分割线随文字一起缩进，和 iOS 设置的分组列表一致 -->
+      <view class="page-main" style="{{item.depth ? 'margin-left: calc(var(--space-lg) * ' + item.depth + ')' : ''}}">
+        <view class="status-copy">
+          <view class="page-name">{{item.name}}</view>
+          <view wx:if="{{keyword}}" class="page-sub">{{item.route}}</view>
+          <view wx:elif="{{item.hint}}" class="page-sub">{{item.hint}}</view>
+        </view>
+        <image wx:if="{{item.url}}" class="image-thumb chat-cover" src="{{item.url}}" mode="aspectFill" lazy-load />
+        <text wx:elif="{{item.label}}" class="page-sub">{{item.label}}</text>
+        <view class="picker-arrow"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{keyword && !groups.length}}" class="form-state">没找到匹配的页面</view>
+
+  <popup show="{{editing}}" footer="{{true}}" close-on-mask="{{!busy}}" bind:close="close" style="--popup-background: var(--color-surface);">
+    <popup-header slot="header" title="{{selected.name}}" busy="{{busy}}" bind:close="close" />
+    <view class="preview-pair" wx:if="{{draft || current}}">
+      <view>
+        <image class="image-thumb chat-cover" mode="aspectFill" src="{{draft || current}}" bindtap="preview" aria-label="预览原图" />
+        <view class="content-note">聊天 · 5∶4</view>
+      </view>
+      <view>
+        <image class="image-thumb" mode="aspectFill" src="{{draft || current}}" bindtap="preview" aria-label="预览原图" />
+        <view class="content-note">朋友圈 · 1∶1</view>
+      </view>
+    </view>
+    <view wx:else class="image-upload" hover-class="pressed" bindtap="choose" aria-role="button">
+      <text class="iconfont icon-photo-plus upload-icon"></text>
+      <view class="upload-label">从相册选择封面</view>
+    </view>
+    <view class="notes">
+      <view wx:if="{{!draft && !covers[selected.route]}}" class="content-note">{{description}}</view>
+      <view class="content-note">PNG 或 JPG，横版 5∶4，建议 1000 × 800 像素，最大 {{maxSizeText}}</view>
+      <view class="form-error" wx:if="{{error}}">{{error}}</view>
+    </view>
+    <view slot="footer" class="form-actions" wx:if="{{draft || current}}">
+      <block wx:if="{{draft}}">
+        <button class="form-button" disabled="{{busy}}" bindtap="choose">重新选择</button>
+        <button class="form-button primary" disabled="{{busy}}" loading="{{busy}}" bindtap="save">保存封面</button>
+      </block>
+      <block wx:else>
+        <button wx:if="{{covers[selected.route]}}" class="form-button" disabled="{{busy}}" bindtap="reset">{{selected.route === defaultPage.route ? '移除封面' : '恢复默认'}}</button>
+        <button class="form-button primary" disabled="{{busy}}" bindtap="choose">{{covers[selected.route] ? '更换封面' : '选择图片'}}</button>
+      </block>
+    </view>
+  </popup>
+</view>

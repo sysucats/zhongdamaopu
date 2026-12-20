@@ -55,7 +55,6 @@ Page({
     timeLeft: LIMIT_SECONDS,
     timePercent: 100,
     // 成绩榜（开始页与结算页内联展示）
-    rankType: 'best', // best | total
     rankList: [],
     rankLoading: false,
     rankError: false,
@@ -256,8 +255,9 @@ Page({
     const apply = () => this.startGame(mode);
     if (this.data.status === 'playing' && (this.data.qIndex > 1 || this.data.score > 0)) {
       wx.showModal({
-        title: '切换模式？',
-        content: '当前这局会重新开始。',
+        title: '重新开始？',
+        content: '本局将不被记录',
+        cancelText: '取消',
         confirmText: '重新开始',
         success: (res) => { if (res.confirm) apply(); },
       });
@@ -535,12 +535,14 @@ Page({
       const res = await gameOp({ op: 'ranks', mode });
       if (seq !== this.jsData.rankSeq) return;
       if (!res || !res.ok) throw new Error((res && res.errMsg) || '榜单加载失败');
-      const all = res[this.data.rankType] || [];
+      const all = res.best || [];
       const mine = res.mine || null;
       // 页面上只铺前十，自己不在前十时单独补一行
       const list = all.slice(0, 10).map((item) => Object.assign({}, item, {
+        // 限时赛只报答对几题，闯关报答到第几题；后面跟本局用时
         roundsText: item.rounds
-          ? `${item.rounds} 题` + (item.seconds > 0 ? `·${formatClock(item.seconds * 1000)}` : '')
+          ? `${mode === 'sprint' ? (item.correct || 0) : item.rounds} 题`
+            + (item.seconds > 0 ? `·${formatClock(item.seconds * 1000)}` : '')
           : '',
       }));
       // 最佳分只认云端这一份，本地不留副本
@@ -559,12 +561,6 @@ Page({
       console.warn('[guess] 榜单加载失败', e);
       this.setData({ rankList: [], myRank: null, rankLoading: false, rankError: true });
     }
-  },
-
-  onRankType(e) {
-    const type = (e.currentTarget.dataset || {}).type;
-    if (type !== 'best' && type !== 'total') return;
-    this.setData({ rankType: type }, () => this.loadRank());
   },
 
   onShareAppMessage() {

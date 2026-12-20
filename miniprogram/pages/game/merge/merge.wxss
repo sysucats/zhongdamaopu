@@ -1,5 +1,5 @@
 /* pages/game/merge/merge.wxss */
-@import "../rankBlock.wxss";
+@import "../../public/wxss/rankBlock.wxss";
 @import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);
@@ -9,6 +9,32 @@ page {
   min-height: 100vh;
   box-sizing: border-box;
   padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+/* 上传成功后的「已保存」：顶层轻提示，淡入后自动淡出 */
+.save-tip {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 20rpx);
+  left: 50%;
+  z-index: 30;
+  padding: 10rpx 28rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  box-shadow: 0 8rpx 24rpx rgba(146, 64, 14, 0.22);
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-primary-text);
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translate(-50%, -8rpx) scale(0.94);
+  transition: opacity 220ms ease, transform 220ms ease;
+  pointer-events: none;
+}
+
+.save-tip.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
 }
 
 /* ---------- 统计 ---------- */
@@ -255,8 +281,10 @@ page {
   text-align: center;
 }
 
+/* 选中的目标：白底不保留了，改成主色底 + 深色字，深色等级的浅字在这里也能看清 */
 .cat-preview-item.is-target .cat-preview-no {
   background-color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .change-cats {

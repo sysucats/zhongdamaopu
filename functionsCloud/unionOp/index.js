@@ -21,6 +21,7 @@ const vaccineOpHandler = require('./vaccineOp.js')
 const manageRelationRulesHandler = require('./manageRelationRules.js')
 const initVaccineTypesHandler = require('./initVaccineTypes.js')
 const getURLHandler = require('./getURL.js')
+const shareCoverHandler = require('./shareCover.js')
 const getTempCOSHandler = require('./getTempCOS.js')
 const getAccessTokenHandler = require('./getAccessToken.js')
 const deleteFilesHandler = require('./deleteFiles.js')
@@ -74,7 +75,10 @@ const {
 //       读取时现算不落库
 // v1.41 徽章抽取概率改存 setting.badge_weights（默认 S1/A9/B30/C60）：新增 getBadgeProbs（公开只读，
 //       返回实际生效的概率）和 setBadgeWeights（管理员 ≥2 保存，合计 100、无徽章等级须为 0），getBadge 读同一份配置
-const FUNCTION_VERSION = 'v1.41'
+// v1.42 gameOp 新增合成咪无限模式 mode=mergeInf；长局 rounds / seconds 上限放宽
+// v1.43 gameOp ranks 支持 mode=total 只取跨游戏总得分榜（猫乐园页用），并返回榜外的 totalMine 排名
+// v1.44 gameOp ranks 单局最高榜补回 correct（答对题数），猜猫限时赛榜单展示答对几题
+const FUNCTION_VERSION = 'v1.45'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -99,6 +103,7 @@ const actionMap = {
     manageRelationRules: manageRelationRulesHandler,
     initVaccineTypes: initVaccineTypesHandler,
     getURL: getURLHandler,
+    shareCover: shareCoverHandler,
     getTempCOS: getTempCOSHandler,
     getAccessToken: getAccessTokenHandler,
     deleteFiles: deleteFilesHandler,
@@ -221,7 +226,8 @@ exports.main = async (event, context) => {
     // 它们只读中心、不写库。
     const publicFriendLink = action === 'friendLinkOp' &&
         PUBLIC_FRIENDLINK_OPS[String(args.op || '')] === true
-    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !publicFriendLink) {
+    const publicShareCover = action === 'shareCover' && args.op === 'get'
+    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !publicFriendLink && !publicShareCover) {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 

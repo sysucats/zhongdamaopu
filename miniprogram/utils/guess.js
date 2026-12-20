@@ -11,9 +11,6 @@ const CAT_MAX = 5000;
 const PHOTO_PAGE = 1000;
 const PHOTO_MAX = 5000;
 
-// 拼图专用：本地排除名单，避免同一台设备反复抽到构图不好的照片
-const PUZZLE_BAD_KEY = 'catPuzzleExcludedPhotos';
-
 let poolCache = null;
 let poolLoading = null;
 let puzzlePoolCache = null;
@@ -115,25 +112,15 @@ async function loadPool() {
   }, []);
 }
 
-function getExcludedPuzzlePhotos() {
-  try {
-    const value = wx.getStorageSync(PUZZLE_BAD_KEY);
-    return Array.isArray(value) ? value : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-// 拼图题库：只用 best 精选封面照，构图更稳；本机标为“不适合”的照片直接跳过。
+// 拼图题库：只用 best 精选封面照，构图更稳。
 async function loadPuzzlePool() {
   const named = await loadNamedCats();
   if (!named.length) return [];
   const photoMap = await loadPhotos(true);
-  const excluded = getExcludedPuzzlePhotos();
   return named.reduce((pool, cat) => {
     const path = photoMap.get(cat._id);
     // 拼图只用在册猫的照片，纪念性质的题目不进拼图
-    if (path && !cat.to_star && excluded.indexOf(path) < 0) {
+    if (path && !cat.to_star) {
       pool.push({ catId: cat._id, name: catName(cat), photoPath: path });
     }
     return pool;
@@ -156,19 +143,15 @@ async function getPuzzlePool(force) {
   return puzzlePoolCache;
 }
 
-// 把当前照片加入本机排除名单，下次起不再抽到；返回是否真的新增
-function excludePuzzlePhoto(path) {
-  if (!path) return false;
+// 好友分享指定的猫：按 catId 找它那张拼图
+async function getPuzzleCat(catId) {
+  if (!catId) return null;
   try {
-    const list = getExcludedPuzzlePhotos();
-    if (list.indexOf(path) >= 0) return false;
-    list.push(path);
-    wx.setStorageSync(PUZZLE_BAD_KEY, list);
-    puzzlePoolCache = null;
-    return true;
+    const pool = await getPuzzlePool(false);
+    return pool.find(item => item.catId === catId) || null;
   } catch (e) {
-    console.warn('[guess] 保存拼图排除照片失败', e);
-    return false;
+    console.warn('[guess] 读取分享的拼图照片失败', e);
+    return null;
   }
 }
 
@@ -214,4 +197,4 @@ function resetSignCache() {
   signedCache.clear();
 }
 
-export { catName, getPool, getPuzzlePool, excludePuzzlePhoto, makeQuestion, memoryNote, signPhoto, resetSignCache };
+export { catName, getPool, getPuzzlePool, getPuzzleCat, makeQuestion, memoryNote, signPhoto, resetSignCache };

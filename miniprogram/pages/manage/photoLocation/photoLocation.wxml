@@ -44,7 +44,7 @@
           <view class="loc-date">{{p.date}}</view>
           <view class="loc-note">{{p.photographer ? '摄影：' + p.photographer : '没有坐标'}}</view>
         </view>
-        <button class="loc-more" hover-class="loc-more-hover" data-id="{{p._id}}" data-cat="{{g.cat_id}}" data-from="missing" bindtap="openSheet" aria-label="更多操作"><text class="iconfont icon-ellipsis"></text></button>
+        <button class="loc-more" hover-class="loc-more-hover" data-id="{{p._id}}" data-cat="{{g.cat_id}}" data-from="missing" bindtap="openSheet" aria-label="更多操作"><text class="iconfont icon-dots"></text></button>
       </view>
     </view>
   </block>
@@ -84,7 +84,7 @@
           </view>
           <view class="loc-note" wx:elif="{{mode === 'all'}}">{{p.coordText}}</view>
         </view>
-        <button class="loc-more" hover-class="loc-more-hover" data-id="{{p._id}}" data-cat="{{g.cat_id}}" bindtap="openSheet" aria-label="更多操作"><text class="iconfont icon-ellipsis"></text></button>
+        <button class="loc-more" hover-class="loc-more-hover" data-id="{{p._id}}" data-cat="{{g.cat_id}}" bindtap="openSheet" aria-label="更多操作"><text class="iconfont icon-dots"></text></button>
       </view>
     </view>
   </block>
@@ -94,14 +94,14 @@
     <popup-header slot="header" title="{{sheet.title}}" bind:close="closeSheet" />
     <view class="sheet" wx:if="{{sheet}}">
       <image wx:if="{{sheet.thumb}}" class="sheet-photo" src="{{sheet.thumb}}" mode="aspectFill" bindtap="previewSheetPhoto"></image>
-      <view class="sheet-row" hover-class="sheet-row-hover" data-action="fix" bindtap="onSheetAction">
+      <view class="sheet-row press-row" hover-class="press-row-hover" data-action="fix" bindtap="onSheetAction">
         <text class="iconfont icon-current-location"></text><text>{{sheet.missing ? '在地图上补位置' : '在地图上修正'}}</text>
       </view>
-      <view class="sheet-row" hover-class="sheet-row-hover" wx:if="{{sheet.canSnap}}" data-action="snap" bindtap="onSheetAction">
+      <view class="sheet-row press-row" hover-class="press-row-hover" wx:if="{{sheet.canSnap}}" data-action="snap" bindtap="onSheetAction">
         <text class="iconfont icon-map-pin"></text><text>移到同一聚集点</text><text class="sheet-row-extra">约 {{sheet.snapText}}</text>
       </view>
-      <view class="sheet-row danger" hover-class="sheet-row-hover" wx:if="{{!sheet.missing}}" data-action="clear" bindtap="onSheetAction">
-        <text class="iconfont icon-delete"></text><text>清除定位</text>
+      <view class="sheet-row danger press-row" hover-class="press-row-hover" wx:if="{{!sheet.missing}}" data-action="clear" bindtap="onSheetAction">
+        <text class="iconfont icon-map-pin-off"></text><text>清除定位</text>
       </view>
     </view>
   </popup>

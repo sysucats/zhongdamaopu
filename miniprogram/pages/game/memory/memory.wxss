@@ -1,5 +1,5 @@
 /* pages/game/memory/memory.wxss */
-@import "../rankBlock.wxss";
+@import "../../public/wxss/rankBlock.wxss";
 @import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);

@@ -1,0 +1,24 @@
+#!/bin/sh
+# 提交前自动刷新分享封面的页面清单（npm install 时由 prepare 脚本启用本目录）。
+#
+# 只在这次提交动到页面注册、页面代码或扫描规则时才扫描；清单有变化就一并加入这次提交。
+# 扫描失败（比如还没 npm install）只提示、不拦提交：管理页还有过期提示兜底。
+
+GENERATED=miniprogram/pages/manage/shareCovers/sharePages.generated.js
+
+git diff --cached --name-only --diff-filter=ACMRD | grep -Eq \
+  '^miniprogram/(app\.json|custom-tab-bar/tab\.js|pages/.+\.(js|json))$|^maintenance/scripts/scanSharePages\.mjs$' \
+  || exit 0
+
+if ! output=$(node maintenance/scripts/scanSharePages.mjs 2>&1); then
+  echo "[分享封面] 扫描失败，清单未更新：$(echo "$output" | grep -m1 -E 'Error|错误' || echo '原因见 npm run share:scan')" >&2
+  echo "[分享封面] 装好依赖后运行 npm run share:scan，再把清单提交上去。" >&2
+  exit 0
+fi
+echo "$output"
+
+# 清单和暂存区不一致（含首次生成、尚未跟踪），说明这次改动让清单变了
+if [ -n "$(git status --porcelain -- "$GENERATED")" ]; then
+  git add -- "$GENERATED"
+  echo "[分享封面] 页面清单已更新，并加入本次提交。"
+fi

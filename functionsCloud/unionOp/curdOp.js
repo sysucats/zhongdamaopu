@@ -6,6 +6,7 @@ const { createInternalCtx, reviveDates } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
+const { DOC_ID: SHARE_COVERS_ID } = require('./shareCover.js')
 // 操作对应collection需要的等级
 const permissionNeed = {
     "add": {
@@ -136,6 +137,11 @@ module.exports = async (ctx) => {
     }
     const item_id = ctx.args?.item_id;
     var data = reviveDates(ctx.args?.data);
+    if (collection === 'setting') {
+        const reserved = operation === 'add' ? data?._id === SHARE_COVERS_ID
+            : typeof item_id !== 'string' || item_id === SHARE_COVERS_ID;
+        if (reserved) return { ok: false, errMsg: 'invalid setting target' };
+    }
 
     if (collection === 'user' && operation === 'update') {
         return updateUser(ctx, data || {}, item_id);

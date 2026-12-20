@@ -6,8 +6,6 @@ import { signCosUrl } from "./common";
 import config from "../config";
 import api from "./cloudApi";
 
-const app = getApp();
-
 const UserTypes = {
   manager: "manager",
   invited: "invited",
@@ -63,7 +61,7 @@ async function getUserInfo(openid, options) {
   }
 
   // 重新获取
-  const { result } = await app.cloud.db.collection('user').findOne({ openid: openid });
+  const { result } = await getApp().cloud.db.collection('user').findOne({ openid: openid });
   if (!result) {
     console.log("user " + openid + " not existed.");
     return null;
@@ -98,7 +96,7 @@ async function getUserInfoMulti(openids, cacheOptions, retMap) {
 
   // 请求没有的
   if (not_found.length) {
-    var { result: db_res } = await app.cloud.db.collection('user').find({ openid: { $in: not_found } });
+    var { result: db_res } = await getApp().cloud.db.collection('user').find({ openid: { $in: not_found } });
     const score = record => Number(Boolean(record?.userInfo?.nickName)) * 2 + Number(Boolean(record?.userInfo?.avatarUrl));
     for (var user of db_res) {
       const previous = res[user.openid];
@@ -136,6 +134,56 @@ function isAuditMode(accessCtrl) {
   return !(accessCtrl.auditMode === false || accessCtrl.auditMode === "false");
 }
 
+// 自动版本匹配开关（历史数据里可能是字符串 "true"）
+function isAutoVersionMatch(accessCtrl) {
+  return accessCtrl.autoVersion === true || accessCtrl.autoVersion === "true";
+}
+
+// 当前是否非正式版小程序：审核 / 体验 / 开发 / 预览都算非正式版。
+// 开发者工具（方便本地开发）和读不到运行环境的旧基础库（避免误伤线上老设备）按正式版处理。
+function isNonReleaseBuild() {
+  try {
+    if (typeof wx.getDeviceInfo === "function") {
+      if (wx.getDeviceInfo().platform === "devtools") return false;
+    } else if (wx.getSystemInfoSync().platform === "devtools") {
+      return false;
+    }
+    const info = (wx.getAccountInfoSync && wx.getAccountInfoSync().miniProgram) || {};
+    if (!info.envVersion) return false;
+    return info.envVersion !== "release";
+  } catch (e) {
+    return false;
+  }
+}
+
+// 受限版本是否作用于当前版本（ctrlVersion 为空或 "*" 表示不限版本）
+function isVersionControlled(accessCtrl) {
+  if (isAutoVersionMatch(accessCtrl)) {
+    // 自动版本匹配：只按运行环境判断，不再看 ctrlVersion（两者互斥）
+    return isNonReleaseBuild();
+  }
+  const ctrlVersion = accessCtrl.ctrlVersion == null || accessCtrl.ctrlVersion === ""
+    ? "*"
+    : accessCtrl.ctrlVersion;
+  return ctrlVersion == "*" || ctrlVersion == config.app_version;
+}
+
+// 取当前用户，失败（未登录/弱网）按无用户处理，不阻断权限判定
+async function currentUserSafe() {
+  try {
+    return await getUser();
+  } catch (e) {
+    return null;
+  }
+}
+
+// 受限白名单：存的是用户 openid（与微信绑定，不随 user 文档 _id 变化），逗号分隔
+function isInWhiteList(accessCtrl, user) {
+  const list = toList(accessCtrl.whiteList);
+  if (!list.length) return false;
+  return !!(user && user.openid && list.includes(user.openid));
+}
+
 async function _checkFuncEnable(funcName) {
   // 对特定人群、特地版本进行控制
   let accessCtrl = await getGlobalSettings("accessCtrl");
@@ -146,29 +194,47 @@ async function _checkFuncEnable(funcName) {
     return false;
   }
 
-  const { app_version } = config;
-  const ctrlVersion = accessCtrl.ctrlVersion == null || accessCtrl.ctrlVersion === ""
-    ? "*"
-    : accessCtrl.ctrlVersion;
-  if (ctrlVersion != "*" && ctrlVersion != app_version) {
+  if (!isVersionControlled(accessCtrl)) {
     // 版本不匹配，限制不生效（审核模式也一样：只收紧指定的那个版本）
     return true;
   }
 
-  const user = await getUser();
-  const role = roleOf(user);
-
-  // 简便审核模式（未配置时按开启处理）：审核期受限功能对所有人隐藏，管理员也不例外，
-  // 要先用「关于页 → 页面设置」关掉才恢复。关掉后按下方的版本、人群与功能配置判定。
-  if (isAuditMode(accessCtrl)) {
+  // 简便审核模式（未配置时按开启处理）：审核期受限功能对所有人隐藏，管理员也不例外；
+  // 白名单用户例外，不受内容管理限制。白名单为空时保持原来的短路，不查用户。
+  const auditOn = isAuditMode(accessCtrl);
+  const whiteList = toList(accessCtrl.whiteList);
+  if (auditOn && !whiteList.length) {
     return false;
   }
 
+  const user = await currentUserSafe();
+  if (isInWhiteList(accessCtrl, user)) {
+    return true;
+  }
+  if (auditOn) {
+    return false;
+  }
+
+  const role = roleOf(user);
   if (!toList(accessCtrl.ctrlUser).includes(role)) {
     // 不在受限人群里
     return true;
   }
   return !toList(accessCtrl.limitedFunc).includes(funcName);
+}
+
+// 功能是否对所有人关闭：审核模式（命中受限版本）或完全禁用（白名单用户不受限制）。
+// 页面级守卫用它决定「整页跳首页」：只有功能整体关闭才隐藏整页；
+// 按人群受限的日常模式下页面仍可进（展示受限提示、隐藏局部按钮），由 checkCanXxx 控制。
+async function isFuncClosed(funcName) {
+  const accessCtrl = await getGlobalSettings("accessCtrl");
+  if (!accessCtrl) return false;
+  if (toList(accessCtrl.disabledFunc).includes(funcName)) return true;
+  if (!isVersionControlled(accessCtrl)) return false;
+  if (!isAuditMode(accessCtrl)) return false;
+  const whiteList = toList(accessCtrl.whiteList);
+  if (!whiteList.length) return true;
+  return !isInWhiteList(accessCtrl, await currentUserSafe());
 }
 
 // 能否上传照片
@@ -331,6 +397,8 @@ async function fillUserInfo(items, openidKey, userInfoKey, cacheOptions) {
 module.exports = {
   UserTypes,
   FuncTypes,
+  checkFuncEnable: _checkFuncEnable,
+  isFuncClosed,
   getUser,
   getUserInfo,
   getUserInfoMulti,

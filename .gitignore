@@ -63,3 +63,9 @@ release-notes-*.md
 functionsCloud/testRunner/
 functionsCloud/migrate/secret.js
 .secrets/
+
+# 图标目录页（npm run icons 生成，内嵌全量字体，体积大）
+maintenance/icons/
+
+# Miora 画布设计快照（非项目代码，不入库）
+*.miora

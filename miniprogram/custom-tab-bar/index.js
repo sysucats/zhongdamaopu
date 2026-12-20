@@ -1,10 +1,11 @@
-import { getGlobalSettings, getCurrentPath, normalizeTabOrder } from "../utils/page";
-import { sleep } from "../utils/utils";
-import { checkCanFullTabBar, checkCanJoy } from "../utils/user";
+import { getGlobalSettings } from "../utils/page";
+import { getVisibleTabOrder, ALL_TABS } from "../utils/tabBar";
 import tab from "./tab";
 
+// 配置读取超过这个时间还没结果，先把默认底栏显示出来，避免首次打开长时间空白
+const SHOW_TIMEOUT = 1500;
+
 function getTabBarList() {
-  console.log(tab);
   var list = [];
   for (var key in tab) {
     list.push(tab[key]);
@@ -12,79 +13,68 @@ function getTabBarList() {
   return list;
 }
 
-function isTabPath(path) {
-  for (var key in tab) {
-    if (tab[key]["pagePath"] === path) {
-      return true;
-    }
-  }
-  return false;
-}
-
 Component({
   data: {
     list: getTabBarList(),
-    activePath: null
+    activePath: null,
+    showTabBar: false
   },
-  async created() {
-    const currentPath = getCurrentPath();
-    if (!currentPath) {
-      await sleep(100);
+  created() {
+    this._showTimer = setTimeout(() => {
+      this._showTimer = null;
+      this.setData({ showTabBar: true });
+    }, SHOW_TIMEOUT);
+    this.init();
+  },
+  detached() {
+    if (this._showTimer) {
+      clearTimeout(this._showTimer);
+      this._showTimer = null;
     }
-    const settings = await this.getSettings();
-    if (!settings) {
-      console.log("no settings (demo/offline mode), using default tabs");
-      const defaultList = getTabBarList();
-      this.setData({
-        list: defaultList,
-        showTabBar: true,
-      });
-      wx.setStorageSync('tabBarOrder', Object.keys(tab));
-      return;
-    }
-    const fullTab = normalizeTabOrder(settings.fullTab).split(',');
-    const ctrlTab = new Map(normalizeTabOrder(settings.ctrlTab).split(',').map(i => [i, true]));
-    var minTab = fullTab.filter(x => ctrlTab.get(x) === undefined);
-    // console.log("tabBar", ctrlTab, minTab, fullTab);
-    // 根据用户类型来确定底Tab
-    var order = minTab;
-    const [canFullTab, canJoy] = await Promise.all([checkCanFullTabBar(), checkCanJoy()]);
-    if (canFullTab || !order) {
-      order = fullTab;
-    }
-    // 猫乐园单独判一次：审核模式下全部隐藏，不依赖 ctrlTab 有没有配 joy
-    if (!canJoy) {
-      order = order.filter(k => k !== "joy");
-    }
-
-    if (!order && isTabPath(currentPath)) {
-      console.log("no order");
-      wx.showModal({
-        title: 'TabBar错误002',
-        content: `请重进小程序。当前页面：${currentPath}`,
-        showCancel: false
-      });
-      return;
-    }
-
-    // 存起来其他地方可以查看
-    wx.setStorageSync('tabBarOrder', order)
-    
-    // 重新排序list
-    var newList = [];
-    for (const key of order) {
-      const item = tab[key.trim()];
-      if (!item) {
-        continue;
-      }
-      newList.push(item);
-    }
-    this.setData({
-      list: newList,
-      showTabBar: true,
-    });
   },
   methods: {
+    applyList(list) {
+      if (this._showTimer) {
+        clearTimeout(this._showTimer);
+        this._showTimer = null;
+      }
+      this.setData({
+        list: list && list.length ? list : getTabBarList(),
+        showTabBar: true,
+      });
+    },
+
+    async init() {
+      try {
+        const settings = await this.getSettings();
+        if (!settings) {
+          console.log("no settings (demo/offline mode), using default tabs");
+          wx.setStorageSync('tabBarOrder', ALL_TABS);
+          this.applyList(getTabBarList());
+          return;
+        }
+        // 与页面守卫同一份可见 tab 判定
+        var order = (await getVisibleTabOrder(settings)) || ALL_TABS;
+
+        // 存起来其他地方可以查看
+        wx.setStorageSync('tabBarOrder', order);
+
+        // 重新排序list
+        var newList = [];
+        for (const key of order) {
+          const item = tab[key.trim()];
+          if (!item) {
+            continue;
+          }
+          newList.push(item);
+        }
+        this.applyList(newList);
+      } catch (e) {
+        console.warn("初始化底栏失败，使用默认列表:", e);
+        this.applyList(getTabBarList());
+      }
+    },
+
     async switchTab(e) {
       const {path} = e.currentTarget.dataset;
       if (path == this.data.activePath) {
@@ -94,17 +84,15 @@ Component({
       const url = `/${path}`;
       wx.switchTab({url});
     },
-    
-    // 带有重试机制的读取设置
+
+    // 读取底栏配置：网络抖动由 getGlobalSettings 内部重试，仍失败则返回空配置用默认列表
     async getSettings() {
-      let maxTry = 3;
-      let res = undefined;
-      while (res === undefined && maxTry > 0) {
-        res = await getGlobalSettings("tabBarCtrl");
-        maxTry --;
-        await sleep(300);
+      try {
+        return await getGlobalSettings("tabBarCtrl");
+      } catch (e) {
+        console.warn("读取 tabBar 配置失败:", e);
+        return undefined;
       }
-      return res;
     },
   }
 })

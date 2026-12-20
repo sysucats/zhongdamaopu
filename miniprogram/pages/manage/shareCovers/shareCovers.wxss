@@ -1,0 +1,93 @@
+@import "/pages/public/wxss/form.wxss";
+@import "/pages/public/wxss/pressRow.wxss";
+
+/* 没有底部保存栏，不用给 .form-page 预留底部留白 */
+.form-page {
+  padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
+}
+
+/* 搜索框跟着列表一起滚走，不吸顶、不加底色，和猫咪管理等页面一致 */
+.search {
+  margin-bottom: var(--space-md);
+}
+
+/* 开发提示：和 .form-section 同宽的浅色说明，不抢列表的视觉 */
+.stale-note {
+  margin-bottom: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-gray-normal);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+}
+
+.chat-cover {
+  flex: none;
+  aspect-ratio: 5 / 4;
+  width: calc(var(--space-sm) * 5);
+}
+
+/* 页面行：点击态用公共的 .press-row（pressRow.wxss）——灰底左右比内容各宽 --space-sm、带圆角，
+   只换底色不缩放。上下留白交给 .page-main，灰底正好落在两条分割线之间。 */
+.page-row {
+  display: flex;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.page-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: calc(var(--space-section) + var(--space-sm));
+  padding: var(--space-xs) 0;
+  border-top: 1rpx solid var(--color-gray-light);
+}
+
+.section-title + .page-row .page-main,
+.page-row:first-child .page-main {
+  border-top: none;
+}
+
+.page-name {
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+
+.page-sub {
+  flex: none;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
+
+.status-copy .page-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-copy .page-sub.wrap {
+  white-space: normal;
+}
+
+.preview-pair {
+  display: grid;
+  grid-template-columns: 5fr 4fr;
+  gap: var(--space-md);
+  text-align: center;
+}
+
+.preview-pair .image-thumb {
+  width: 100%;
+  margin-bottom: var(--space-xs);
+}
+
+.notes {
+  margin-top: var(--space-md);
+  text-align: center;
+}

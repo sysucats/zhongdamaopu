@@ -4,6 +4,17 @@ import { ensureCos } from './utils/common';
 import eventBus from './utils/eventBus';
 import { createMockCloud } from './utils/demo';
 import { createCloud } from './utils/cloud/index';
+import { applyShareCovers } from './utils/shareCovers';
+import { applyPageAccess } from './utils/pageAccess';
+
+// 在页面注册时统一处理已有分享回调，并挂上整页访问守卫（审核模式/功能关闭时跳首页）。
+// 共享回调先包、访问守卫后包：守卫在外层，被拦下的页面不会触发 onShow 里的额外请求。
+const nativePage = Page;
+Page = function (options) {
+  applyShareCovers(options);
+  applyPageAccess(options);
+  return nativePage(options);
+};
 
 let cloud;
 let demoMode = false;
@@ -37,6 +48,9 @@ if (demoMode) {
 
 App({
   async onLaunch() {
+    // 先清过期缓存再初始化，避免清掉本次启动刚写入的设置/登录态缓存
+    this.clearCache();
+
     if (!demoMode) {
       try {
         this.cos = await ensureCos();
@@ -46,7 +60,6 @@ App({
     }
 
     checkUpdateVersion();
-    this.clearCache();
 
     this.globalData = {
       version: app_version,

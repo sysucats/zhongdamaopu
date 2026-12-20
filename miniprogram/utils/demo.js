@@ -146,6 +146,8 @@ const MOCK_SETTINGS = {
       ctrlTab: ''
     },
     accessCtrl: {
+      autoVersion: false,
+      whiteList: '',
       ctrlUser: '',
       ctrlVersion: '*',
       disabledFunc: '',

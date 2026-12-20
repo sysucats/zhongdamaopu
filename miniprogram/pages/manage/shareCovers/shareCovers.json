@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "分享封面",
+  "usingComponents": {
+    "no-auth": "/components/noAuth/noAuth",
+    "search-bar": "/components/searchBar/searchBar",
+    "popup": "/components/popup/popup",
+    "popup-header": "/components/popupHeader/popupHeader"
+  }
+}

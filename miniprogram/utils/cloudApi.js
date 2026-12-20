@@ -381,12 +381,12 @@ async function gameOp(options) {
     openid: openid,
     unionAction: "gameOp",
   })).result;
-  // 只有 ranks 返回的 best/total 是榜单数组，需要重新签头像；
-  // submit 返回的 best 是单个成绩对象、myBest 无 best——直接原样返回，
-  // 否则 signRankList 对对象调 .map 会抛 TypeError，被各游戏 try/catch 吞掉后「当前最佳」不再刷新。
-  if (!result || result.ok === false || options.op !== 'ranks' || !Array.isArray(result.best)) return result;
-  const [best, total] = await Promise.all([signRankList(result.best), signRankList(result.total)]);
-  return { ...result, best, total };
+  if (!result || result.ok === false) return result;
+  // ranks 的 best/total 是榜单数组要补签名头像；submit 的 best 是单个对象，直接返回
+  const patch = {};
+  if (Array.isArray(result.best)) patch.best = await signRankList(result.best);
+  if (Array.isArray(result.total)) patch.total = await signRankList(result.total);
+  return Object.keys(patch).length ? { ...result, ...patch } : result;
 }
 
 // 识别猫脸

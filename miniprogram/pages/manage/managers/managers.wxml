@@ -18,7 +18,7 @@
     <scroll-view class="management-list" scroll-y="true" enable-back-to-top="true" bindscrolltolower="scrollToReload">
       <view class="list-content">
         <view class="user-row" wx:for="{{users}}" wx:key="_id">
-          <view class="user-edit-target" data-index="{{index}}" bindtap="openUserEditor" hover-class="user-edit-hover">
+          <view class="user-edit-target press-row" data-index="{{index}}" bindtap="openUserEditor" hover-class="press-row-hover">
             <image class="context-avatar" src="{{item.userInfo.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
             <view class="context-copy">
               <view class="user-name">{{item.userInfo.nickName || '匿名用户'}}</view>
@@ -48,7 +48,7 @@
           </view>
           <view class="field-hint">申请理由</view>
           <text class="review-content" selectable="{{true}}">{{item.mapAccess.applyReason}}</text>
-          <view class="card-actions"><button class="form-button compact with-icon danger" data-index="{{index}}" bindtap="rejectApplication"><text class="iconfont icon-close"></text><text>拒绝</text></button><button class="form-button compact with-icon primary" data-index="{{index}}" bindtap="approveApplication"><text class="iconfont icon-check"></text><text>通过</text></button></view>
+          <view class="card-actions"><button class="form-button compact with-icon danger" data-index="{{index}}" bindtap="rejectApplication"><text class="iconfont icon-x"></text><text>拒绝</text></button><button class="form-button compact with-icon primary" data-index="{{index}}" bindtap="approveApplication"><text class="iconfont icon-check"></text><text>通过</text></button></view>
         </view>
         <view class="management-loading" wx:if="{{appsLoading}}">加载中...</view>
       </view>

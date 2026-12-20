@@ -62,10 +62,22 @@ const tabBarTypes = getTabBarTypes();
 module.exports = {
   accessCtrl: {
     tip: "对不同人群进行访问控制",
+    autoVersion: {
+      type: "bool",
+      label: "自动版本匹配",
+      tip: "会自动匹配非正式版小程序，进行内容管理和内容限制",
+      default: false
+    },
     ctrlVersion: {
       type: "text",
       tip: "受限版本（“*”表示全部版本，或输入具体版本号）",
       default: "*"
+    },
+    whiteList: {
+      type: "whitelist",
+      label: "受限白名单",
+      tip: "匹配白名单内的用户将不会受到内容管理限制",
+      default: ""
     },
     auditMode: {
       type: "bool",
