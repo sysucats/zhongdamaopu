@@ -164,6 +164,13 @@ Page({
       this.reloadCatRating()
     ]);
 
+    // 通知猫详情页刷新评分；直接打开本页（如从分享进入）时没有来源页，通道上没有 emit
+    if (this.data.cat.rating) {
+      this.getOpenerEventChannel().emit?.('ratingUpdated', {
+        ...this.data.cat.rating,
+        catRatings: this.data.catRatings,
+      });
+    }
     wx.hideLoading();
 
     wx.showToast({

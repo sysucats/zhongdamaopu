@@ -482,6 +482,10 @@ Page({
   bindRating() {
     wx.navigateTo({
       url: '/pages/genealogy/detailCat/ratingDetail/ratingDetail?cat_id=' + this.data.cat._id,
+      events: {
+        // 评分页提交后把新的评分传回来，返回时不用重新进页面
+        ratingUpdated: rating => this.setData({ 'cat.rating': rating }),
+      },
     });
   },
 
