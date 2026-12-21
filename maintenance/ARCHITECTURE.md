@@ -74,10 +74,12 @@ maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见�
 
 所有页面在 `app.js` 注册时由 `applyShareCovers` 统一补上 `onShareAppMessage` 和 `onShareTimeline`：新增页面只要在 `app.json` 注册就能分享给好友和朋友圈，不用写分享回调。需要自定义标题或参数时照常在 `Page({...})` 里写这两个回调，`app.js` 会沿用页面返回值、套上封面，并把好友分享 `path` 里的参数转成朋友圈的 `query`。
 
-管理页的页面清单 `miniprogram/pages/manage/shareCovers/sharePages.generated.js` 按 `app.json` 里的全部页面生成，由 `npm run share:scan` 输出；开发者工具编译时不会自动跑，靠下面几道保证不过期：
+页面清单 `miniprogram/utils/sharePages.generated.js` 按 `app.json` 里的全部页面生成，由 `npm run share:scan` 输出；开发者工具编译时不会自动跑，靠下面几道保证不过期：
 - **提交钩子（主力）**：`npm install` 时 `prepare` 脚本把 git 钩子目录指到 `.githooks/`（已自己配过 `core.hooksPath` 的不改，需要的话手动把扫描接进自己的钩子）。提交里动到 `app.json`、页面 js/json、底栏配置或扫描脚本时，`pre-commit` 自动重新扫描，清单有变化就加进同一次提交。扫描失败只提示、不拦提交；
 - `npm run preview` / `npm run upload` 会先扫描；本地调试想实时看到新页面，开着 `npm run share:watch`；
 - 兜底：页面有增删而清单没更新时，分享封面页顶部会提示重新扫描。
+
+页面编号：云端按编号存封面（`setting` 集合 `share_covers` 文档的 `covers.<编号>`），不按路径存。编号由扫描随机生成、写在清单的 `pageIds` 里，之后不再变。页面挪目录时，扫描先看 git 认出的重命名、再按文件名唯一匹配，让新路径沿用旧编号，已设的封面不用重传。都没认出来时，扫描会提示，那张封面出现在分享封面页的「失效的封面」里，可以关联到别的页面或删除。
 
 归组规则：按目录挂到对应底栏分组，其余归「其他」；父页是上级目录里的同名页或 index 页。packageA 这类分包内部又套一层 `pages/` 的，按去掉分包前缀后的路径归组（`pages/packageA/pages/info/badge` 挂在「关于」下）。页面名称优先取 `navigationBarTitleText`，只有需要备用名称或特殊图源说明时才编辑扫描脚本里的 `details`。
 
