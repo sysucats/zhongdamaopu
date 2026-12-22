@@ -1,6 +1,6 @@
 import { formatDate } from "../../../utils/utils";
 import { checkAuth } from "../../../utils/user";
-import { confirmDiscard } from "../../../utils/popup";
+import { confirmDiscard, setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 
 const app = getApp();
@@ -32,6 +32,7 @@ Page({
     draftText: '',
     editorError: '',
     saving: false,
+    dirty: false,
   },
 
   async onLoad() {
@@ -83,17 +84,13 @@ Page({
 
   updateDraftGuard() {
     const current = { month: this.data.draftMonth, text: this.data.draftText };
-    if (JSON.stringify(current) !== JSON.stringify(this._initialDraft)) {
-      wx.enableAlertBeforeUnload?.({ message: '投喂记录尚未保存。' });
-    } else {
-      wx.disableAlertBeforeUnload?.();
-    }
+    setUnsaved(this, JSON.stringify(current) !== JSON.stringify(this._initialDraft));
   },
 
   resetEditor() {
     this._initialDraft = null;
     this.setData({ editingIndex: -1, draftMonth: '', draftText: '', editorError: '' });
-    wx.disableAlertBeforeUnload?.();
+    setUnsaved(this, false);
   },
 
   async cancelEdit() {

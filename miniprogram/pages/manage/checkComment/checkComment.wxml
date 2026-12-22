@@ -37,7 +37,7 @@
 
   <view class='fixed-action-bar'>
     <button class='form-button' bindtap="requestSubscribeMessage">订阅通知</button>
-    <button class='form-button primary' bindtap="bindCheckMulti" disabled="{{reviewing}}" loading="{{reviewing}}">批量审核</button>
+    <button class='form-button primary' bindtap="bindCheckMulti" disabled="{{reviewing || !hasMarked}}" loading="{{reviewing}}">批量审核</button>
   </view>
 
   </block>

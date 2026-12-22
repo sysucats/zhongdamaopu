@@ -3,6 +3,7 @@ import { checkAuth, getUserInfoMulti } from "../../../utils/user";
 import { getGlobalSettings, normalizeTabOrder } from "../../../utils/page";
 import { removeCacheItem } from "../../../utils/cache";
 import { signCosUrl } from "../../../utils/common";
+import { confirmDiscard, markSaved, syncUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 import desc from "./desc";
 
@@ -36,6 +37,11 @@ function buildPickerQuery(keyword) {
   return conditions.length === 1 ? conditions[0] : { $and: conditions };
 }
 
+// 白名单在弹窗里单独保存，不算本页的未保存内容
+function formValue(settings) {
+  return { ...settings, accessCtrl: { ...settings.accessCtrl, whiteList: undefined } };
+}
+
 Page({
   /**
    * 页面的初始数据
@@ -56,6 +62,7 @@ Page({
     pickerHasMore: false,
     pickerLoading: false,
     pickerSaving: false,
+    dirty: false,
   },
 
   /**
@@ -168,6 +175,7 @@ Page({
       settingGroups: this.buildGroups(settings, auditOn, autoVersionOn),
       desc
     });
+    markSaved(this, formValue(settings));
     await this.loadWhiteListUsers(parseOpenids(accessCtrl.whiteList));
 
     // 补过默认值就写回一次，免得每次进页面都补（auditMode 这类新字段靠这一步落库）
@@ -205,6 +213,7 @@ Page({
     this.setData({
       [`settings.${i}.${j}`]: value
     });
+    syncUnsaved(this, formValue(this.data.settings));
   },
 
   // 获取checkBox输入
@@ -214,6 +223,7 @@ Page({
     this.setData({
       [`settings.${i}.${j}`]: value.join(",")
     });
+    syncUnsaved(this, formValue(this.data.settings));
   },
 
   // 获取switch输入
@@ -234,11 +244,13 @@ Page({
         autoVersionOn,
         settingGroups: this.buildGroups(settings, auditOn, autoVersionOn),
       });
+      syncUnsaved(this, formValue(settings));
       return;
     }
     this.setData({
       [`settings.${i}.${j}`]: value
     });
+    syncUnsaved(this, formValue(this.data.settings));
   },
 
   // 检查设置类型有效
@@ -411,8 +423,9 @@ Page({
     this.loadPickerUsers(true);
   },
 
-  closeWhiteListPicker() {
+  async closeWhiteListPicker() {
     if (this.data.pickerSaving) return;
+    if (!await confirmDiscard(this, false, this.data.pickerDirty)) return;
     clearTimeout(this._pickerSearchTimer);
     this._pickerSeq = (this._pickerSeq || 0) + 1;
     this.setData({ showWhiteListPicker: false, pickerLoading: false });

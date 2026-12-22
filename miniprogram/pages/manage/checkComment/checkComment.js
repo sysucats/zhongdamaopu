@@ -15,6 +15,7 @@ import {
 import {
   formatDate
 } from "../../../utils/utils";
+import { setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 const app = getApp();
 Page({
@@ -24,6 +25,8 @@ Page({
    */
   data: {
     campus_list: {},
+    // 当前校区有没有选好还没提交的
+    hasMarked: false,
     mode: 'pending',
     pendingCount: 0,
     historyList: [],
@@ -184,6 +187,7 @@ Page({
     this.setData({
       active_campus: campus
     });
+    this.syncMarks();
   },
 
   // 标记审核
@@ -200,6 +204,7 @@ Page({
     this.setData({
       [`campus_list.${active_campus}[${index}].mark`]: mark_type
     });
+    this.syncMarks();
   },
 
   openBigPhoto(e) {
@@ -217,6 +222,14 @@ Page({
     wx.navigateTo({
       url: '/pages/genealogy/detailCat/detailCat?cat_id=' + cat_id,
     })
+  },
+
+  // 选好还没提交的：当前校区有才能点批量审核，任一校区有就在离开前问一句
+  syncMarks() {
+    const { campus_list, active_campus } = this.data;
+    const marked = list => (list || []).some(item => item.mark);
+    this.setData({ hasMarked: marked(campus_list[active_campus]) });
+    setUnsaved(this, Object.values(campus_list).some(marked));
   },
 
   // 确定处理
@@ -279,6 +292,7 @@ Page({
       const completed = new Set(results.filter(item => item.status === 'fulfilled').map(item => item.value));
       this.setData({ [`campus_list.${campus}`]: comments.filter(item => !completed.has(item._id)),
         pendingCount: Math.max(0, this.data.pendingCount - completed.size) });
+      this.syncMarks();
       wx.showToast({ title: completed.size === marked.length ? '审核完成' : '部分失败，请重试', icon: 'none' });
     } catch (error) {
       wx.showToast({ title: '审核失败，请重试', icon: 'none' });

@@ -1,4 +1,5 @@
 import { checkAuth } from '../../../utils/user';
+import { confirmDiscard } from '../../../utils/popup';
 import {
   DEFAULT_SHARE_COVER,
   MAX_SHARE_COVER_BYTES,
@@ -119,8 +120,9 @@ Page({
     });
   },
 
-  close() {
-    if (!this.data.busy) this.setData({ editing: false });
+  async close() {
+    if (this.data.busy) return;
+    if (await confirmDiscard(this, '', this.data.draft)) this.setData({ editing: false });
   },
 
   preview() {

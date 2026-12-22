@@ -3,6 +3,7 @@ import { uploadFile, signCosUrl } from "../../../../utils/common";
 import { generateUUID } from "../../../../utils/utils";
 import { clearAchievementCache, materialPillStyle, describeRule } from "../../../../utils/achievement";
 
+import { markSaved, setUnsaved, syncUnsaved } from "../../../../utils/popup";
 import { watchGeneration, stopGenerationWatch } from "../generationProgress";
 
 const app = getApp();
@@ -121,6 +122,9 @@ Page({
     saving: false,
     deleting: false,
     uploading: false,
+    dirty: false,
+    // 上次素材没生成完：内容没改也允许再保存一次
+    needsAssets: false,
   },
 
   async onLoad(options) {
@@ -154,6 +158,7 @@ Page({
         this.updatePill();
         // 手选过颜色：直接展开自定义
         if (form.color) this.setCustomColor(form.color);
+        markSaved(this, this.formValue());
         await this.loadPreviews({ image: form.image });
         return;
       }
@@ -176,11 +181,13 @@ Page({
         originalStatus: current?.status || '',
         statusOptions: STATUS_OPTIONS.map(item => ({ ...item, disabled: !statusAllowed(current?.status, item.key, current?.holders || 0) })),
         generation: current?.generation || null,
+        needsAssets: Boolean(current?.needsAssets),
         ruleLocked: Boolean(current && (current.status === 'active' || current.holders > 0)),
         metricIndex: Math.max(0, metricOptions.findIndex(item => item.key === form.rule.metric)),
         materialIndex: Math.max(0, materialOptions.findIndex(item => item.key === form.materialKey)),
       });
       this.updateDerived();
+      markSaved(this, this.formValue());
       this.loadFilterCatName();
       await this.loadPreviews({ frontImage: form.frontImage, backImage: form.backImage });
     } catch (error) {
@@ -189,6 +196,13 @@ Page({
       this.setData({ loading: false });
     }
   },
+
+  formValue() {
+    const { form } = this.data;
+    return form.rule ? { ...form, rule: ruleForSave(form.rule) } : form;
+  },
+
+  syncDirty() { syncUnsaved(this, this.formValue()); },
 
   onUnload() { stopGenerationWatch(this); },
 
@@ -205,6 +219,7 @@ Page({
     if (this.data.ruleLocked && field === 'rule.count') return;
     this.setData({ [`form.${field}`]: e.detail.value, formError: '' });
     if (field === 'rule.count') this.updateDerived();
+    this.syncDirty();
   },
 
   // 名称文字色：空串 = 自动取色
@@ -217,6 +232,7 @@ Page({
   updatePill() {
     const { form, autoColor } = this.data;
     this.setData({ pillStyle: materialPillStyle(form.color || autoColor) });
+    this.syncDirty();
   },
 
   // 自定义颜色：从当前颜色（或自动色）起步
@@ -277,10 +293,12 @@ Page({
       selectedMaterial,
       backPending: !original?.backImage || form.frontImage !== original.frontImage || form.materialKey !== original.materialKey || selectedMaterial?.image !== original.backMaterialImage,
     });
+    this.syncDirty();
   },
 
   pickSeries(e) {
     this.setData({ 'form.series': e.currentTarget.dataset.series });
+    this.syncDirty();
   },
 
   onPick(e) {
@@ -380,6 +398,7 @@ Page({
     const status = e.currentTarget.dataset.status;
     if (!statusAllowed(this.data.originalStatus, status, this.data.holders)) return;
     this.setData({ 'form.status': status, formError: '' });
+    this.syncDirty();
   },
 
   async chooseImage(e) {
@@ -401,6 +420,7 @@ Page({
       if (this.data.mode === 'material') this.setData({ imageChanged: this.data.form.image !== this.data.originalImage });
       this.setData({ formError: '' });
       if (this.data.mode === 'badge') this.updateDerived();
+      this.syncDirty();
     } catch (error) {
       if (error?.errMsg?.includes('cancel')) return;
       wx.showToast({ title: error.message || '上传失败', icon: 'none' });
@@ -460,6 +480,7 @@ Page({
       stopGenerationWatch(this);
       this.setData({ generation: { label: '保存完成', status: 'complete' } });
       clearAchievementCache();
+      setUnsaved(this, false);
       if (mode === 'material' && (regenerated || failed)) {
         await new Promise(resolve => wx.showModal({
           title: '材质已保存',
@@ -494,6 +515,7 @@ Page({
     try {
       await callCatalog('deleteBadge', { key: this.data.form.key });
       clearAchievementCache();
+      setUnsaved(this, false);
       wx.showToast({ title: '已删除', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 500);
     } catch (error) {

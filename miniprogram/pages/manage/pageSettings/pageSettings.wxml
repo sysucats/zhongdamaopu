@@ -40,7 +40,7 @@ module.exports.indexOf = indexOf;
       </view>
     </view>
     <view class="save-bar">
-      <button class="form-button primary save-button" bindtap="uploadSetting">提交</button>
+      <button class="form-button primary save-button" bindtap="uploadSetting" disabled="{{!dirty}}">提交</button>
     </view>
   </view>
 

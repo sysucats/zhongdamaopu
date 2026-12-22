@@ -30,7 +30,7 @@
     <view class="field-hint">多少天后兑换码失效，为0表示永久有效</view>
   </view>
   <view class="save-bar">
-    <button class="form-button primary save-button" bindtap="clickSubmit">提交</button>
+    <button class="form-button primary save-button" bindtap="clickSubmit" loading="{{saving}}" disabled="{{saving || !dirty}}">提交</button>
   </view>
 </view>
 <no-auth wx:else tip-text="{{tipText}}"></no-auth>

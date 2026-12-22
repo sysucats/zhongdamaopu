@@ -5,6 +5,7 @@
 // 小程序端不持有中心密钥，也不用配 request 合法域名。
 
 import { checkAuth } from "../../../utils/user";
+import { setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 import { uploadFile, signCosUrl, downloadFile, formatCount } from "../../../utils/common";
 import { mpcode_img } from "../../../config";
@@ -1504,8 +1505,7 @@ Page({
 
   // 拖动排序、开关、chip、滑杆、增删友链、改资料之后都调一次
   syncDirty() {
-    const dirty = saveSnapshot(this.data) !== this._snapshot;
-    if (dirty !== this.data.dirty) this.setData({ dirty });
+    setUnsaved(this, saveSnapshot(this.data) !== this._snapshot);
   },
 
   async save({ silent = false, requireName = false } = {}) {
