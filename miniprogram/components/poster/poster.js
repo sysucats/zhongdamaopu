@@ -206,7 +206,7 @@ Component({
             // 海报配置
             const { text_cfg, coverImg } = this.properties;
             if (coverImg && !coverImg.userInfo) {
-                coverImg.userInfo = (await getUserInfo(coverImg._openid)).userInfo;
+                coverImg.userInfo = (await getUserInfo(coverImg._openid))?.userInfo;
             }
             // 领养状态 未知 时，显示 持续流浪中
             const adopt_desc = (cat.adopt === undefined || cat.adopt === null) ? "持续流浪中" : this.properties.adopt_desc[cat.adopt];

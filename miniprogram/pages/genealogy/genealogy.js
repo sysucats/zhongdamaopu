@@ -278,7 +278,7 @@ Page({
     if (!photo) return;
     
     if (!photo.userInfo) {
-      photo.userInfo = (await getUserInfo(photo._openid)).userInfo;
+      photo.userInfo = (await getUserInfo(photo._openid))?.userInfo;
     }
     
     const commentCount = await getCatCommentCount(cat._id);

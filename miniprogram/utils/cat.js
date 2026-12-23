@@ -62,8 +62,8 @@ async function getAvatar(ids, options) {
   }
 }
 
-// 头像只用到这几个字段，其余字段不必查回来
-const AVATAR_PHOTO_PROJECTION = { _id: 1, cat_id: 1, photo_id: 1, photo_compressed: 1 };
+// 头像只用到这几个字段，其余字段不必查回来（photographer 和 _openid 用来署名）
+const AVATAR_PHOTO_PROJECTION = { _id: 1, cat_id: 1, photo_id: 1, photo_compressed: 1, photographer: 1, _openid: 1 };
 // 一只猫最多从这么多张精选里随机挑
 const BEST_PHOTO_POOL = 100;
 
