@@ -152,6 +152,12 @@ page {
   --shadow-float: 0 12rpx 24rpx rgba(0, 0, 0, 0.15);
   --shadow-modal: 0 20rpx 60rpx rgba(0, 0, 0, 0.25);
 
+  /* 动效：曲线和时长。 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-fast: 200ms;
+  --duration-sheet: 400ms;
+
   /* 细分割线（弹窗分隔、缩放条）。 */
   --color-divider: #d5d5d6;
 

@@ -25,4 +25,4 @@
 
 </view>
 
-<poster id="posterComponent" cat="{{cat}}" coverImg="{{photos[current]}}" style="z-index: 9999;"></poster>
+<poster id="posterComponent" cat="{{cat}}" coverImg="{{photos[current]}}" picked style="z-index: 9999;"></poster>
