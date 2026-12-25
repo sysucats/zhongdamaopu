@@ -373,6 +373,23 @@ async function gameOp(options) {
   return Object.keys(patch).length ? { ...result, ...patch } : result;
 }
 
+// 猫谱侦探：每日委托 / 提交猜测 / 今日榜与统计
+// 榜单头像与 gameOp 一致，出榜时按 COS 规则现签；题目与候选照片由页面用 signPhoto 签
+async function detectiveOp(options) {
+  const app = getApp();
+  const openid = await getCurrentUserOpenid();
+  const result = (await app.cloud.function.invoke('unionOp', {
+    ...options,
+    openid: openid,
+    unionAction: "detectiveOp",
+  })).result;
+  if (!result || result.ok === false) return result;
+  if (Array.isArray(result.list)) {
+    return { ...result, list: await signRankList(result.list) };
+  }
+  return result;
+}
+
 // 识别猫脸
 // 图片识别是耗时操作，SDK transport 默认 timeout 仅 5s 不够用，
 // 这里临时调大到 30s，调用结束恢复原值，避免影响其他云函数调用。
@@ -425,5 +442,6 @@ module.exports = {
   getTempCOS,
   catFace,
   gameOp,
+  detectiveOp,
   getCurrentUserOpenid
 };

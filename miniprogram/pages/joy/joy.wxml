@@ -1,6 +1,6 @@
 <!-- 猫乐园：顶部公告 / 科普两个入口，下面是各个小游戏 -->
 <import src="../public/template/rankBlock.wxml" />
-<view class="park-page">
+<view class="park-page" wx:if="{{accessReady}}">
   <view class="entry-row">
     <view
       class="entry-card entry-card-news"
@@ -60,7 +60,7 @@
       <image class="game-icon" src="{{item.icon}}"></image>
       <text class="game-title">{{item.title}}</text>
       <text class="game-desc">{{item.desc}}</text>
-      <view class="game-best">{{item.statValue === '还没玩过' ? item.statValue : item.statLabel + ' ' + item.statValue}}</view>
+      <view class="game-best">{{item.id === 'detective' ? item.statValue : (item.statValue === '还没玩过' ? item.statValue : item.statLabel + ' ' + item.statValue)}}</view>
     </view>
   </view>
 

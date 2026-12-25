@@ -36,6 +36,7 @@ const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
 const achievementHandler = require('./achievement.js')
 const friendLinkOpHandler = require('./friendLinkOp.js')
 const gameOpHandler = require('./gameOp.js')
+const detectiveOpHandler = require('./detectiveOp.js')
 
 // ===== 支付宝云迁移新增 =====
 const authHandler = require('./auth.js')
@@ -76,7 +77,11 @@ const {
 // v1.42 gameOp 新增合成咪无限模式 mode=mergeInf；长局 rounds / seconds 上限放宽
 // v1.43 gameOp ranks 支持 mode=total 只取跨游戏总得分榜（猫乐园页用），并返回榜外的 totalMine 排名
 // v1.44 gameOp ranks 单局最高榜补回 correct（答对题数），猜猫限时赛榜单展示答对几题
-const FUNCTION_VERSION = 'v1.45'
+// v1.52 侦探把「校区」加回比较维度（笔记表多一列），候选/搜索/答案都带校区
+// v1.51 侦探新增 op=rebuild（重建今日题目：删当天快照/分块/全部进度后按最新规则重出，开发测试用）
+// v1.50 侦探出题池不再按校区拆分，全校所有校区的猫同池；候选分块并行读取
+// v1.49 侦探新增 op=search（候选快照内搜猫，带已排除标记）与「领养」比较维度；v1.48 新增 op=reset 重答；v1.47 起只返回笔记表数据，不再下发提示（v1.46 新增 detectiveOp）
+const FUNCTION_VERSION = 'v1.52'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -116,6 +121,7 @@ const actionMap = {
     achievement: achievementHandler,
     friendLinkOp: friendLinkOpHandler,
     gameOp: gameOpHandler,
+    detectiveOp: detectiveOpHandler,
     // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
     dbOp: dbOpHandler,
 }
@@ -136,6 +142,8 @@ const PUBLIC_ACTIONS = {
     getAchievementRank: true,
     // 榜单只读公开；gameOp 里的写成绩仍会校验 ctx.openid
     gameOp: true,
+    // 猫谱侦探可未登录预览与看榜；today 不写库、guess 在 handler 内强制校验 ctx.openid
+    detectiveOp: true,
     getBadgeProbs: true,
     getTempCOS: true,
     getURL: true,

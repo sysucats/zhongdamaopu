@@ -15,7 +15,8 @@
         "guess/guess",
         "puzzle/puzzle",
         "memory/memory",
-        "merge/merge"
+        "merge/merge",
+        "detective/detective"
       ]
     },
     {
