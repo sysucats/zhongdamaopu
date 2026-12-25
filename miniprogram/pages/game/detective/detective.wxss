@@ -1,5 +1,4 @@
 /* pages/game/detective/detective.wxss —— 猫谱侦探：沿用 gameKit 的按钮/状态页与 rankBlock 的榜单行 */
-@import "../../public/wxss/rankBlock.wxss";
 @import "../gameKit.wxss";
 
 page {
@@ -88,6 +87,64 @@ page {
   font-size: 26rpx;
   line-height: 1.6;
   color: var(--color-text-secondary);
+}
+
+/* 每日固定的模糊片段。图片仍由原始照片签名地址渲染，不落地保存裁剪图。 */
+.initial-clue {
+  margin: 24rpx 0 8rpx;
+  padding: 20rpx;
+  border-radius: 24rpx;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-hairline);
+}
+
+.initial-clue-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  margin-bottom: 14rpx;
+}
+
+.initial-clue-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.initial-clue-note,
+.initial-clue-caption {
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+}
+
+.initial-clue-grid {
+  width: 420rpx;
+  height: 420rpx;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 4rpx;
+  border-radius: 18rpx;
+  background: var(--color-gray-normal);
+  overflow: hidden;
+}
+
+.initial-clue-cell {
+  width: 100%;
+  height: 100%;
+  background-color: #e6e6e6;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  filter: grayscale(1) blur(0rpx);
+}
+
+.initial-clue-cell.is-clue {
+  background-color: var(--color-gray-normal);
+}
+
+.initial-clue-caption {
+  margin-top: 12rpx;
 }
 
 /* ---------- 侦探笔记表格 ---------- */
@@ -208,7 +265,7 @@ page {
   align-items: center;
   gap: 6rpx;
   padding: 8rpx 18rpx;
-  border-radius: var(--radius-pill);
+  border-radius: 20rpx;
   background-color: var(--color-surface);
   border: 2rpx solid var(--color-border);
   font-size: 22rpx;

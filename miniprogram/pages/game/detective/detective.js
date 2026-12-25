@@ -52,6 +52,30 @@ function buildClueRows(history, hidden) {
   }));
 }
 
+function initialClueStyle(clue, photoUrl) {
+  if (!clue || !photoUrl) return '';
+  const grid = Math.max(1, Math.min(20, Number(clue.grid) || 5));
+  const index = Math.max(0, Math.min(grid * grid - 1, Number(clue.index) || 0));
+  const col = index % grid;
+  const row = Math.floor(index / grid);
+  const radius = Math.max(2, Math.min(18, Number(clue.blur && clue.blur.radius) || 8));
+  const px = grid === 1 ? 50 : (col / (grid - 1)) * 100;
+  const py = grid === 1 ? 50 : (row / (grid - 1)) * 100;
+  return `background-image: url("${photoUrl}"); background-size: ${grid * 100}% ${grid * 100}%; background-position: ${px}% ${py}%; filter: blur(${radius}rpx);`;
+}
+
+function buildInitialClueCells(clue, photoUrl) {
+  if (!clue || !photoUrl) return [];
+  const grid = Math.max(1, Math.min(20, Number(clue.grid) || 5));
+  const selected = new Set((Array.isArray(clue.indices) ? clue.indices : [clue.index])
+    .map((index) => Number(index)).filter((index) => Number.isInteger(index) && index >= 0 && index < grid * grid));
+  const cells = [];
+  for (let index = 0; index < grid * grid; index += 1) {
+    cells.push({ index, selected: selected.has(index), style: selected.has(index) ? initialClueStyle({ ...clue, index }, photoUrl) : '' });
+  }
+  return cells;
+}
+
 function buildRankView(res) {
   if (!res) return null;
   const mine = res.mine || null;
@@ -119,6 +143,7 @@ Page({
     answer: null,
     solvedTimeLabel: "",
     pausedReason: "",
+    initialClue: null,
     streakDays: 0,
     // 榜单
     showRank: false,
@@ -126,6 +151,8 @@ Page({
     rankError: false,
     rankData: null,
     rankView: null,
+    rankRows: [],
+    rankMine: null,
     // 搜索
     searchKeyword: "",
     searched: false,
@@ -282,6 +309,22 @@ Page({
       answer = { ...answer, photoUrl };
     }
 
+    let initialClue = state.initialClue || null;
+    const clueCandidate = initialClue && initialClue.photoId
+      ? rawCandidates.find((c) => c.photoId === initialClue.photoId || c.avatarPath === initialClue.photoId)
+      : null;
+    const cluePath = initialClue && initialClue.photoPath
+      ? initialClue.photoPath
+      : (clueCandidate && clueCandidate.avatarPath);
+    if (initialClue && cluePath) {
+      try {
+        const clueUrl = await signPhoto(cluePath);
+        initialClue = { ...initialClue, photoUrl: clueUrl, cells: buildInitialClueCells(initialClue, clueUrl) };
+      } catch (e) {
+        initialClue = null;
+      }
+    }
+
     if (token !== this.jsData.applySeq) return;
 
     this.jsData.candidates = candidates;
@@ -347,6 +390,7 @@ Page({
       answer,
       solvedTimeLabel: state.solvedTimeLabel || "",
       pausedReason: state.pausedReason || "",
+      initialClue,
     };
     if (opts.changedDay) {
       patch.rankData = null;
@@ -632,9 +676,22 @@ Page({
       if (seq !== this.jsData.rankSeq) return;
       if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
       const view = buildRankView(res);
+      const rankRows = (view && view.list ? view.list : []).map((item) => ({
+        ...item,
+        metaText: item.timeLabel || "",
+        scoreText: `${item.steps || 0} 步`,
+      }));
+      const rankMine = view && view.myText ? {
+        rank: res.mine && res.mine.rank ? res.mine.rank : "",
+        label: view.myText,
+        scoreText: view.mineSteps !== "" ? `${view.mineSteps} 步${view.mineTime ? ` · ${view.mineTime}` : ""}` : "",
+        showAlways: true,
+      } : null;
       this.setData({
         rankData: res,
         rankView: view,
+        rankRows,
+        rankMine,
         rankLoading: false,
         rankError: false,
         streakDays: view && view.personal ? view.personal.streakDays : 0,

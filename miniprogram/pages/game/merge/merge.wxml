@@ -1,6 +1,5 @@
 <!-- pages/game/merge/merge.wxml -->
-<import src="../../public/template/rankBlock.wxml" />
-<view class="merge-page" wx:if="{{accessReady}}">
+<view class="merge-page game-page" wx:if="{{accessReady}}">
 
   <view wx:if="{{status === 'playing' || status === 'result'}}" class="save-tip {{saveTip ? 'show' : ''}}">已保存</view>
 
@@ -61,7 +60,7 @@
 
     <view class="ready-best">当前模式最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
-    <template is="rank-block" data="{{scope: selectedTarget === 0 ? '无尽' : 'Lv.' + selectedTarget, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <game-rank scope="{{selectedTarget === 0 ? '无尽' : 'Lv.' + selectedTarget}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
   </view>
 
   <block wx:else>

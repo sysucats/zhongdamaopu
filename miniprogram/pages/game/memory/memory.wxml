@@ -1,6 +1,5 @@
 <!-- pages/game/memory/memory.wxml -->
-<import src="../../public/template/rankBlock.wxml" />
-<view class="memory-page" wx:if="{{accessReady}}">
+<view class="memory-page game-page" wx:if="{{accessReady}}">
 
   <!-- 开始页：先选模式 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">
@@ -26,7 +25,7 @@
 
     <view class="ready-best">当前模式最佳：{{best ? best.score + ' 分' : '还没玩过'}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
-    <template is="rank-block" data="{{scope: selectedPairs + ' 对', loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <game-rank scope="{{selectedPairs + ' 对'}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
   </view>
 
   <view wx:elif="{{status === 'loading'}}" class="state-box">

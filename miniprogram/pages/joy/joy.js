@@ -3,9 +3,18 @@ import { text as text_cfg } from "../../config";
 import { showTab } from "../../utils/page";
 import { gameOp, detectiveOp } from "../../utils/cloudApi";
 
-// 四个小游戏都在 pages/game 分包里，成绩存在云端 game_record。
+// 六个小游戏都在 pages/game 分包里，成绩存在云端 game_record。
 // modes 列出该游戏的全部模式，取其中最高的一局展示。
 const GAMES = [
+  {
+    id: "eagleEye",
+    title: "火眼金睛",
+    desc: "换个角度，还认得它吗？",
+    icon: "/pages/public/images/info/btn/eagleEye.svg",
+    path: "/pages/game/eagleEye/eagleEye",
+    modes: ["eye10Random", "eye10Colour", "eye60Random", "eye60Colour"],
+    statLabel: "最高分",
+  },
   {
     id: "guess",
     title: "猜猜我是谁",
@@ -130,7 +139,7 @@ Page({
     }
   },
 
-  // 四个游戏共用一张综合排行榜，铺在卡片下面
+  // 六个游戏共用一张综合排行榜，铺在卡片下面
   async loadTotalRank() {
     const jsData = this.jsData || (this.jsData = {});
     const seq = (jsData.rankSeq || 0) + 1;

@@ -1,6 +1,5 @@
 <!-- pages/game/guess/guess.wxml -->
-<import src="../../public/template/rankBlock.wxml" />
-<view class="guess-page" wx:if="{{accessReady}}">
+<view class="guess-page game-page" wx:if="{{accessReady}}">
 
   <!-- 模式切换：答题中/结算时可切，会提示重开 -->
   <view wx:if="{{status === 'playing' || status === 'result'}}" class="difficulty">
@@ -43,7 +42,7 @@
     <view class="ready-best">当前模式最佳：{{readyBest}}</view>
     <button class="primary-btn ready-start" bindtap="startFromReady">开始游戏</button>
 
-    <template is="rank-block" data="{{scope: modeLabel, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <game-rank scope="{{modeLabel}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
   </view>
 
   <!-- 加载题库 -->
@@ -163,7 +162,7 @@
     </view>
     <button class="primary-btn result-btn" bindtap="retry">再玩一局</button>
 
-    <template is="rank-block" data="{{scope: modeLabel, loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+    <game-rank scope="{{modeLabel}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
   </block>
 
 </view>

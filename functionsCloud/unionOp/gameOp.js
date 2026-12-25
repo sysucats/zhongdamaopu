@@ -40,6 +40,10 @@ const MODES = {
   merge8: true,
   merge10: true,
   mergeInf: true,
+  eye10Random: true,
+  eye10Colour: true,
+  eye60Random: true,
+  eye60Colour: true,
 }
 
 async function ensureCollection(ctx) {
@@ -87,11 +91,16 @@ async function submit(ctx) {
   const mode = String(ctx.args.mode || '')
   if (!MODES[mode]) return { ok: false, errMsg: 'invalid mode' }
 
+  const isEye10 = mode === 'eye10Random' || mode === 'eye10Colour'
+  const isEye60 = mode === 'eye60Random' || mode === 'eye60Colour'
   const score = Math.round(Number(ctx.args.score) || 0)
   if (!(score > 0) || score > FULL_SCORE) return { ok: false, errMsg: 'invalid score' }
   // rounds 统一表示本局步数 / 翻牌次数 / 题数，上限给无限模式的长局留足
-  const rounds = Math.max(1, Math.min(9999, Math.round(Number(ctx.args.rounds) || 0)))
+  const rawRounds = Math.round(Number(ctx.args.rounds) || 0)
+  if (isEye10 && rawRounds !== 10) return { ok: false, errMsg: 'invalid eye10 rounds' }
+  const rounds = Math.max(1, Math.min(9999, rawRounds))
   const correct = Math.max(0, Math.min(rounds, Math.round(Number(ctx.args.correct) || 0)))
+  if ((isEye10 || isEye60) && score > Math.min(FULL_SCORE, correct * (isEye10 ? 100 : 50))) return { ok: false, errMsg: 'invalid eye score' }
   const seconds = Math.max(0, Math.min(36000, Math.round((Number(ctx.args.seconds) || 0) * 100) / 100))
   // 无尽模式带 runId：同一局反复上传覆盖同一条记录，不新增场次
   const runId = mode === 'mergeInf' && typeof ctx.args.runId === 'string'

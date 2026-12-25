@@ -1,5 +1,4 @@
 /* pages/game/guess/guess.wxss */
-@import "../../public/wxss/rankBlock.wxss";
 @import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);

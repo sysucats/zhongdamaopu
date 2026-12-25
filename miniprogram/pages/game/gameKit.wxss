@@ -1,4 +1,4 @@
-/* pages/game/gameKit.wxss —— 四个小游戏共用的骨架：状态页、标题、选项、按钮、开始页 */
+/* pages/game/gameKit.wxss —— 六个小游戏共用的骨架：状态页、标题、选项、按钮、开始页 */
 
 /* ---------- 状态页 ---------- */
 .state-box {
@@ -132,7 +132,7 @@
   height: 88rpx;
   margin: 0;
   padding: 0 24rpx;
-  border-radius: var(--radius-pill);
+  border-radius: 20rpx;
   font-size: var(--font-size-section);
   font-weight: 500;
   line-height: 1;
@@ -261,3 +261,94 @@
     transition-duration: 1ms;
   }
 }
+
+/* ---------- 六款小游戏统一视觉层 ---------- */
+.game-page,
+.guess-page,
+.puzzle-page,
+.memory-page,
+.merge-page,
+.detective-page,
+.eye-page {
+  color: var(--color-text-main);
+}
+
+.ready-page,
+.game-panel {
+  border-radius: 28rpx;
+}
+
+.ready-card,
+.game-panel {
+  box-shadow: 0 8rpx 22rpx rgba(92, 61, 20, 0.08);
+}
+
+.ready-card-title,
+.head-title {
+  color: #3f2d1d;
+}
+
+.ready-card-desc,
+.head-sub {
+  color: #806f5d;
+}
+
+.primary-btn {
+  background: #f5bd21;
+  color: #493015;
+  box-shadow: 0 5rpx 12rpx rgba(208, 151, 17, 0.18);
+}
+
+.primary-btn:active {
+  background: #e8ad10;
+}
+
+.state-box {
+  padding: 48rpx 32rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.result-card {
+  border: 1rpx solid rgba(176, 133, 60, 0.12);
+  box-shadow: 0 8rpx 24rpx rgba(92, 61, 20, 0.08);
+}
+
+.difficulty-item.active {
+  background: #f5bd21;
+  border-color: #f5bd21;
+  color: #493015;
+}
+
+.game-feedback {
+  box-sizing: border-box;
+  margin: 20rpx 0;
+  padding: 22rpx 26rpx;
+  border-radius: 20rpx;
+  background: #fffdf7;
+  border: 1rpx solid rgba(176, 133, 60, 0.16);
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.game-feedback.is-good { color: #258653; }
+.game-feedback.is-bad { color: #c9574d; }
+
+.game-result-actions {
+  margin-top: 28rpx;
+}
+
+/* 高优先级共享皮肤，确保六款游戏在局外、局内、结算都保持同一层级 */
+.game-page .ready-card {
+  border-radius: 24rpx;
+  border-color: rgba(176, 133, 60, 0.2);
+  background: #fffdf8;
+  box-shadow: 0 6rpx 18rpx rgba(92, 61, 20, 0.06);
+}
+.game-page .ready-card.active { border-color: var(--color-primary); background: #fff9e6; }
+.game-page .primary-btn { min-height: 84rpx; border-radius: 20rpx; background: #f5bd21; color: #493015; box-shadow: 0 5rpx 12rpx rgba(208, 151, 17, 0.16); }
+.game-page .state-box { min-height: 62vh; background: transparent; }
+.game-page .result-card { border-radius: 28rpx; background: #fffdf8; box-shadow: 0 8rpx 24rpx rgba(92, 61, 20, 0.08); }
+.game-page .difficulty-item { border-color: rgba(176, 133, 60, 0.2); background: #fffdf8; }
+.game-page .difficulty-item.active { background: #f5bd21; border-color: #f5bd21; color: #493015; }

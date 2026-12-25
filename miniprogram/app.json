@@ -16,7 +16,8 @@
         "puzzle/puzzle",
         "memory/memory",
         "merge/merge",
-        "detective/detective"
+        "detective/detective",
+        "eagleEye/eagleEye"
       ]
     },
     {

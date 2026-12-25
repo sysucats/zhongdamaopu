@@ -1,5 +1,4 @@
 <!-- 猫乐园：顶部公告 / 科普两个入口，下面是各个小游戏 -->
-<import src="../public/template/rankBlock.wxml" />
 <view class="park-page" wx:if="{{accessReady}}">
   <view class="entry-row">
     <view
@@ -64,7 +63,7 @@
     </view>
   </view>
 
-  <template is="rank-block" data="{{title: '综合排行榜', scope: '全部游戏', type: 'total', loading: rankLoading, error: rankError, list: rankList, mine: myRank}}" />
+  <game-rank title="综合排行榜" scope="全部游戏" type="total" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
 
   <!-- 底tab占位 -->
   <view class="tab-bar-spacer"></view>

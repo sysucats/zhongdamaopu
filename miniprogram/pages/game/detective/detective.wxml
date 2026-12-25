@@ -1,5 +1,5 @@
 <!-- pages/game/detective/detective.wxml —— 猫谱侦探：每日委托 / 推理笔记 / 揭晓 -->
-<view class="detective-page" wx:if="{{accessReady}}">
+<view class="detective-page game-page" wx:if="{{accessReady}}">
 
   <!-- 加载中 -->
   <view wx:if="{{status === 'loading'}}" class="state-box">
@@ -46,6 +46,12 @@
 
       <view wx:if="{{status === 'ready'}}" class="intro">从全校猫咪里找出今天的答案，猜错会逐项告诉你校区、区域、花色、性别、领养哪项相同。</view>
 
+      <view wx:if="{{status === 'ready' && initialClue && initialClue.photoUrl}}" class="initial-clue">
+        <view class="initial-clue-head"><text class="initial-clue-title">初始线索</text><text class="initial-clue-note">5×5 网格 · 随机碎片</text></view>
+        <view class="initial-clue-grid"><view wx:for="{{initialClue.cells}}" wx:key="index" class="initial-clue-cell {{item.selected ? 'is-clue' : ''}}" style="{{item.style}}"></view></view>
+        <view class="initial-clue-caption">随机显示 {{initialClue.count || 5}} 个模糊碎片，再开始排查</view>
+      </view>
+
       <!-- 侦探笔记：每次猜测一行，✓ 相同 × 不同 -->
       <view wx:elif="{{history.length}}" class="note-table">
         <view class="nt-row nt-head">
@@ -84,7 +90,7 @@
       <view class="section-head cand-head">
         <view class="cand-title">
           <text class="section-title">{{searched ? '搜索到 ' + searchTotal + ' 只' : (status === 'ready' ? '选一只猫' : '还剩 ' + remainingCount + ' 只')}}</text>
-          <text wx:if="{{!searched}}" class="cand-note">并非所有选项</text>
+          <text wx:if="{{!searched}}" class="cand-note">有{{totalCandidates}}只候选猫</text>
         </view>
         <view wx:if="{{!searched && hasMoreBatches}}" class="section-tools">
           <view
@@ -240,28 +246,7 @@
         </view>
       </view>
       <scroll-view scroll-y class="sheet-scroll">
-        <view wx:if="{{rankLoading}}" class="rank-state">正在读榜单…</view>
-        <view wx:elif="{{rankError}}" class="rank-state" bindtap="loadRanks">榜单暂时打不开，点此重试</view>
-        <view wx:elif="{{!rankView || !rankView.list.length}}" class="rank-state">今天还没有人破案</view>
-        <view wx:else class="rank-rows">
-          <view
-            wx:for="{{rankView.list}}"
-            wx:key="rank"
-            class="rank-row {{item.isMe ? 'me' : ''}}"
-          >
-            <text class="rank-no {{item.rank <= 3 ? 'top' : ''}}">{{item.rank}}</text>
-            <image wx:if="{{item.avatarUrl}}" class="rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-            <view wx:else class="rank-avatar rank-avatar-empty">猫</view>
-            <text class="rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
-            <text class="rank-meta">{{item.timeLabel}}</text>
-            <text class="rank-score">{{item.steps}} 步</text>
-          </view>
-        </view>
-
-        <view wx:if="{{rankView && rankView.myText}}" class="rank-mine">
-          <text class="rank-mine-name">{{rankView.myText}}</text>
-          <text wx:if="{{rankView.mineTime}}" class="rank-score">{{rankView.mineSteps}} 步 · {{rankView.mineTime}}</text>
-        </view>
+        <game-rank title="今日破案榜" scope="{{rankView ? rankView.rule : ''}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankRows}}" mine="{{rankMine}}" empty-text="今天还没有人破案" />
 
         <view wx:if="{{rankView && !rankLoading && !rankError}}" class="rank-summary">
           <view class="sum-cell">

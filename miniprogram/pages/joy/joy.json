@@ -1,4 +1,6 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "game-rank": "/components/gameRank/gameRank"
+  },
   "navigationBarTitleText": "猫乐园"
 }

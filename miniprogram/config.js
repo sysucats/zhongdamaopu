@@ -187,6 +187,7 @@ module.exports = {
       desc_memory: "翻牌找出同一只猫",
       desc_merge: "同级相遇合成更高",
       desc_detective: "每日一题推理找猫",
+      desc_eagleEye: "换个角度，还认得它吗？",
     },
     // 特邀用户，pages/inviteUser/inviteUser
     inviteUser: {

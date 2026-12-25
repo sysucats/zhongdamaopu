@@ -24,7 +24,8 @@ const WAIT_READY_TRIES = 15
 const SEARCH_LIMIT = 30
 
 function dailyDocId(dayKey) {
-  return `detective_daily_${dayKey}`
+  // 候选池规则版本。切换候选资格后使用新快照，避免继续读取旧的每日题目。
+  return `detective_daily_${dayKey}_v4`
 }
 
 function runDocId(dayKey, openid) {
@@ -71,9 +72,6 @@ async function loadCats(ctx) {
     const res = await ctx.cloud.db.collection('cat').find(
       {
         deleted: { $ne: 1 },
-        adopt: { $ne: 1 },
-        to_star: { $ne: true },
-        missing: { $ne: true },
       },
       {
         projection: {
@@ -101,6 +99,7 @@ async function loadPhotoRefs(ctx) {
     {
       $group: {
         _id: '$cat_id',
+      photoDocId: { $first: '$_id' },
         compressed: { $first: '$photo_compressed' },
         photoId: { $first: '$photo_id' },
       },
@@ -116,6 +115,7 @@ async function loadPhotoRefs(ctx) {
       const photoId = row.photoId === 'deleted' ? '' : (row.photoId || '')
       if (!compressed && !photoId) return
       map.set(row._id, {
+        photoId: row.photoDocId || row.photoId || '',
         avatarPath: compressed || photoId,
         photoPath: photoId || compressed,
       })
@@ -149,6 +149,7 @@ async function buildPool(ctx) {
       fields,
       avatarPath: photo.avatarPath,
       photoPath: photo.photoPath,
+      photoId: photo.photoId,
       characteristics: typeof cat.characteristics === 'string' ? cat.characteristics : '',
       habit: typeof cat.habit === 'string' ? cat.habit : '',
       tutorial: typeof cat.tutorial === 'string' ? cat.tutorial : '',
@@ -156,6 +157,80 @@ async function buildPool(ctx) {
   })
   pool.sort((a, b) => String(a.id).localeCompare(String(b.id)))
   return pool
+}
+
+// 初始模糊线索只保存元数据，不生成或上传裁剪图片。
+// 日期和答案照片 ID 共同决定片段，写入 daily 快照后所有用户保持一致。
+function clueSeed(text) {
+  let hash = 2166136261
+  String(text || '').split('').forEach((ch) => {
+    hash ^= ch.charCodeAt(0)
+    hash = Math.imul(hash, 16777619)
+  })
+  return hash >>> 0
+}
+
+function initialClueOf(dayKey, answer) {
+  if (!answer) return null
+  const seed = clueSeed(`${dayKey}|${answer.photoId || answer.photoPath || answer.id}`)
+  const grid = 5
+  const count = 5
+  let state = seed || 1
+  const indices = []
+  while (indices.length < count) {
+    state = Math.imul(state ^ (state >>> 16), 2246822519) >>> 0
+    const index = state % (grid * grid)
+    if (!indices.includes(index)) indices.push(index)
+  }
+  return {
+    photoId: answer.photoId || answer.photoPath || '',
+    grid,
+    count,
+    indices,
+    blur: { type: 'css', radius: 8 },
+  }
+}
+
+function publicClue(clue) {
+  if (!clue) return null
+  return {
+    photoId: clue.photoId || '',
+    grid: Math.max(1, Math.min(20, Number(clue.grid) || 5)),
+    count: Math.max(1, Math.min(400, Number(clue.count) || (Array.isArray(clue.indices) ? clue.indices.length : 5))),
+    indices: Array.isArray(clue.indices)
+      ? clue.indices.map((index) => Math.max(0, Number(index) || 0))
+      : [Math.max(0, Number(clue.index) || 0)],
+    blur: { type: 'css', radius: Number(clue.blur && clue.blur.radius) || 8 },
+  }
+}
+
+async function ensureInitialClue(ctx, daily) {
+  if (!daily || daily.insufficient) return daily
+  if (daily.initialClue) {
+    const safeClue = publicClue(daily.initialClue)
+    const hadExtraFields = daily.initialClue.photoPath || daily.initialClue.answerId
+    daily.initialClue = safeClue
+    if (hadExtraFields) {
+      try {
+        await ctx.cloud.db.collection(COLLECTION).updateOne(
+          { _id: daily._id },
+          { $set: { initialClue: safeClue } }
+        )
+      } catch (e) { /* 清理失败不影响本次读取 */ }
+    }
+    return daily
+  }
+  const answer = core.candidateById(daily, daily.answerId)
+  const clue = initialClueOf(daily.dayKey, answer)
+  if (!clue) return daily
+  daily.initialClue = publicClue(clue)
+  try {
+    await ctx.cloud.db.collection(COLLECTION).updateOne(
+      { _id: daily._id, initialClue: { $exists: false } },
+      { $set: { initialClue: daily.initialClue } }
+    )
+  } catch (e) { /* 写入失败时仍使用同一确定性配置 */ }
+  return daily
 }
 
 // ---------- 每日快照 ----------
@@ -173,6 +248,7 @@ async function readDaily(ctx, dailyId) {
     answerId: meta.answerId || '',
     insufficient: !!meta.insufficient,
     candidateCount: meta.candidateCount || 0,
+    initialClue: publicClue(meta.initialClue),
     paused: !!meta.paused,
     pausedReason: meta.pausedReason || '',
     candidates: [],
@@ -204,7 +280,7 @@ async function waitDailyReady(ctx, dailyId) {
 async function ensureDaily(ctx, dayKey, tz) {
   const dailyId = dailyDocId(dayKey)
   const existing = await readDaily(ctx, dailyId)
-  if (existing && !existing.building) return existing.daily
+  if (existing && !existing.building) return ensureInitialClue(ctx, existing.daily)
   if (existing && existing.building) return waitDailyReady(ctx, dailyId)
 
   const pool = await buildPool(ctx)
@@ -249,6 +325,7 @@ async function ensureDaily(ctx, dayKey, tz) {
     campus: picked.campus,
     answerId: picked.answerId,
     candidateCount: picked.candidates.length,
+    initialClue: initialClueOf(dayKey, picked.candidates.find((c) => c.id === picked.answerId)),
     chunkCount: chunks.length,
     createdAt: now,
   }
@@ -272,7 +349,7 @@ async function ensureDaily(ctx, dayKey, tz) {
   return Object.assign({}, meta, { ready: true, candidates: picked.candidates, paused: false })
 }
 
-// 撤回 / 隐藏的资料立即停止展示：任一候选不再是公开在册状态就暂停当天题，不另发第二题
+// 撤回 / 隐藏的资料立即停止展示。领养、去喵星、走失状态仍属于候选猫，不在这里排除。
 async function checkIntegrity(ctx, daily) {
   if (!daily || daily.insufficient || daily.paused) return daily
   const ids = (daily.candidates || []).map((c) => c.id)
@@ -290,7 +367,7 @@ async function checkIntegrity(ctx, daily) {
   const alive = new Set()
   rows.forEach((c) => {
     if (!c) return
-    if (c.deleted === 1 || c.adopt === 1 || c.to_star === true || c.missing === true) return
+    if (c.deleted === 1) return
     alive.add(c._id)
   })
   const broken = ids.some((id) => !alive.has(id))
@@ -410,6 +487,12 @@ async function buildState(ctx, daily, run, openid) {
     attemptsLeft: Math.max(0, core.MAX_ATTEMPTS - attemptsUsed),
     version: run ? (Number(run.version) || 0) : 0,
     totalCandidates: daily.candidateCount || 0,
+    // 初始线索只在尚未作答的状态返回，避免作答后继续暴露答案照片标识。
+    initialClue: guesses.length
+      ? null
+      : (daily.initialClue
+        ? Object.assign(publicClue(daily.initialClue), { photoPath: answerCat.avatarPath || answerCat.photoPath || '' })
+        : null),
     remainingCount: remaining.length,
     candidates: remaining.map(publicCandidate),
     history,
