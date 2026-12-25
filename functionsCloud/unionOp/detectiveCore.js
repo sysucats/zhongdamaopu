@@ -118,7 +118,7 @@ function profileKeyOf(cat, fields) {
 // ---------- 出题池筛选 ----------
 // pool 里每条：{ id, name, names[], campus, fields:{campus,area,colour,gender,adopt}, avatarPath, photoPath, characteristics, habit, tutorial, order }
 // 返回：{ insufficient:true } 或 { insufficient:false, fields, campus:'', answerId, candidates:[...] }
-function selectDaily(pool, dayKey) {
+function selectDaily(pool, dayKey, seedKey) {
   const list = (Array.isArray(pool) ? pool : []).filter((c) => c && c.id && c.name)
   if (list.length < 2) return { insufficient: true, reason: '今日题库不足' }
 
@@ -157,7 +157,7 @@ function selectDaily(pool, dayKey) {
       const validAnswers = subset.filter((c) => comboCnt.get(profileKeyOf(c, enabled)) <= MAX_SAME_PROFILE)
       if (!validAnswers.length) continue
 
-      const rng = mulberry32(hashSeed(String(dayKey)))
+      const rng = mulberry32(hashSeed(String(seedKey || dayKey)))
       const sortedAnswers = validAnswers.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)))
       const picked = sortedAnswers[Math.floor(rng() * sortedAnswers.length)]
       const candidates = shuffleWithRng(

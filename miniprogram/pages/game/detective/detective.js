@@ -6,6 +6,7 @@ import { shareTo } from "../../../utils/utils";
 
 const BATCH_SIZE = 6;
 const SHARE_IMAGE = "/pages/public/images/game/detective-share.png";
+// 基础遮罩固定为右上角形状，后续可通过 CSS transform 旋转或镜像复用。
 // 开发 / 体验 / 预览版才出现「重答」入口，正式版不显示
 function isDevEnv() {
   try {
@@ -54,14 +55,14 @@ function buildClueRows(history, hidden) {
 
 function initialClueStyle(clue, photoUrl) {
   if (!clue || !photoUrl) return '';
-  const grid = Math.max(1, Math.min(20, Number(clue.grid) || 5));
+  const grid = 3;
   const index = Math.max(0, Math.min(grid * grid - 1, Number(clue.index) || 0));
   const col = index % grid;
   const row = Math.floor(index / grid);
   const radius = Math.max(2, Math.min(18, Number(clue.blur && clue.blur.radius) || 8));
-  const px = grid === 1 ? 50 : (col / (grid - 1)) * 100;
-  const py = grid === 1 ? 50 : (row / (grid - 1)) * 100;
-  return `background-image: url("${photoUrl}"); background-size: ${grid * 100}% ${grid * 100}%; background-position: ${px}% ${py}%; filter: blur(${radius}rpx);`;
+  const px = col / 2 * 100;
+  const py = row / 1 * 100;
+  return `background-image: url("${photoUrl}"); background-size: 300% 200%; background-position: ${px}% ${py}%; filter: blur(${radius}rpx);`;
 }
 
 function buildInitialClueCells(clue, photoUrl) {
@@ -144,6 +145,8 @@ Page({
     solvedTimeLabel: "",
     pausedReason: "",
     initialClue: null,
+    clueReady: false,
+    clueCollapsed: false,
     streakDays: 0,
     // 榜单
     showRank: false,
@@ -310,6 +313,7 @@ Page({
     }
 
     let initialClue = state.initialClue || null;
+    this.setData({ clueReady: false });
     const clueCandidate = initialClue && initialClue.photoId
       ? rawCandidates.find((c) => c.photoId === initialClue.photoId || c.avatarPath === initialClue.photoId)
       : null;
@@ -319,7 +323,14 @@ Page({
     if (initialClue && cluePath) {
       try {
         const clueUrl = await signPhoto(cluePath);
-        initialClue = { ...initialClue, photoUrl: clueUrl, cells: buildInitialClueCells(initialClue, clueUrl) };
+        initialClue = {
+          ...initialClue,
+          photoUrl: clueUrl,
+          maskUrl: '/pages/game/detective/torn-mask.png',
+          maskRotation: Number(initialClue.rotation) || 0,
+          maskStyle: '',
+          cells: buildInitialClueCells(initialClue, clueUrl),
+        };
       } catch (e) {
         initialClue = null;
       }
@@ -404,6 +415,14 @@ Page({
     if (status === "result") {
       this.loadRanks();
     }
+  },
+
+  onInitialClueMaskLoad() {
+    this.setData({ clueReady: true });
+  },
+
+  toggleClueCollapsed() {
+    this.setData({ clueCollapsed: !this.data.clueCollapsed });
   },
 
   // ---------- 选猫 / 换一批 / 搜索 ----------

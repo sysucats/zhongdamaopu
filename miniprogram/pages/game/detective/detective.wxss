@@ -101,9 +101,12 @@ page {
 .initial-clue-head {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 12rpx;
   margin-bottom: 14rpx;
 }
+.initial-clue-head-main { display: flex; align-items: baseline; gap: 12rpx; min-width: 0; }
+.clue-toggle { flex-shrink: 0; padding: 6rpx 14rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-pill); color: var(--color-text-secondary); font-size: 22rpx; line-height: 1.2; }
 
 .initial-clue-title {
   font-size: 28rpx;
@@ -129,6 +132,26 @@ page {
   background: var(--color-gray-normal);
   overflow: hidden;
 }
+
+.torn-photo-grid {
+  position: relative;
+  width: 420rpx;
+  height: 420rpx;
+  margin: 10rpx auto 2rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #fff;
+}
+.torn-photo-base, .torn-photo-mask { position: absolute; left: 0; top: 0; display: block; width: 420rpx; height: 420rpx; }
+.torn-photo-base { filter: blur(3rpx); }
+.torn-photo-base { opacity: 0; transition: opacity 260ms ease; }
+.torn-photo-grid.clue-ready .torn-photo-base { opacity: 1; }
+.torn-photo-mask { z-index: 1; }
+.mask-rotate-0 { transform: rotate(0deg); }
+.mask-rotate-90 { transform: rotate(90deg); }
+.mask-rotate-180 { transform: rotate(180deg); }
+.mask-rotate-270 { transform: rotate(270deg); }
+.torn-photo-cell { min-width: 0; min-height: 0; background-color: #fffdf8; background-repeat: no-repeat; border: 8rpx solid #fffdf8; box-sizing: border-box; filter: drop-shadow(0 4rpx 2rpx rgba(74,61,50,.24)) drop-shadow(0 8rpx 8rpx rgba(74,61,50,.14)); clip-path: polygon(0 8%, 12% 4%, 24% 7%, 37% 3%, 50% 8%, 63% 4%, 76% 7%, 89% 3%, 100% 8%, 96% 92%, 82% 97%, 68% 93%, 54% 98%, 40% 94%, 26% 97%, 12% 92%, 3% 96%); }
 
 .initial-clue-cell {
   width: 100%;

@@ -47,9 +47,8 @@
       <view wx:if="{{status === 'ready'}}" class="intro">从全校猫咪里找出今天的答案，猜错会逐项告诉你校区、区域、花色、性别、领养哪项相同。</view>
 
       <view wx:if="{{status === 'ready' && initialClue && initialClue.photoUrl}}" class="initial-clue">
-        <view class="initial-clue-head"><text class="initial-clue-title">初始线索</text><text class="initial-clue-note">5×5 网格 · 随机碎片</text></view>
-        <view class="initial-clue-grid"><view wx:for="{{initialClue.cells}}" wx:key="index" class="initial-clue-cell {{item.selected ? 'is-clue' : ''}}" style="{{item.style}}"></view></view>
-        <view class="initial-clue-caption">随机显示 {{initialClue.count || 5}} 个模糊碎片，再开始排查</view>
+        <view class="initial-clue-head"><view class="initial-clue-head-main"><text class="initial-clue-title">初始线索</text><text class="initial-clue-note">一块撕下的照片</text></view><view class="clue-toggle" bindtap="toggleClueCollapsed">{{clueCollapsed ? '展开线索' : '收起线索'}}</view></view>
+        <block wx:if="{{!clueCollapsed}}"><view class="torn-photo-grid {{clueReady ? 'clue-ready' : ''}}"><image class="torn-photo-base" src="{{initialClue.photoUrl}}" mode="aspectFill"></image><image class="torn-photo-mask mask-rotate-{{initialClue.maskRotation}}" src="{{initialClue.maskUrl}}" mode="scaleToFill" bindload="onInitialClueMaskLoad"></image></view></block>
       </view>
 
       <!-- 侦探笔记：每次猜测一行，✓ 相同 × 不同 -->

@@ -170,11 +170,11 @@ function clueSeed(text) {
   return hash >>> 0
 }
 
-function initialClueOf(dayKey, answer) {
+function initialClueOf(dayKey, answer, rotationOverride) {
   if (!answer) return null
   const seed = clueSeed(`${dayKey}|${answer.photoId || answer.photoPath || answer.id}`)
-  const grid = 5
-  const count = 5
+  const grid = 3
+  const count = 6
   let state = seed || 1
   const indices = []
   while (indices.length < count) {
@@ -187,7 +187,10 @@ function initialClueOf(dayKey, answer) {
     grid,
     count,
     indices,
-    blur: { type: 'css', radius: 8 },
+    blur: { type: 'css', radius: 3 },
+    rotation: [0, 90, 180, 270].includes(rotationOverride)
+      ? rotationOverride
+      : [0, 90, 180, 270][seed % 4],
   }
 }
 
@@ -195,12 +198,11 @@ function publicClue(clue) {
   if (!clue) return null
   return {
     photoId: clue.photoId || '',
-    grid: Math.max(1, Math.min(20, Number(clue.grid) || 5)),
-    count: Math.max(1, Math.min(400, Number(clue.count) || (Array.isArray(clue.indices) ? clue.indices.length : 5))),
-    indices: Array.isArray(clue.indices)
-      ? clue.indices.map((index) => Math.max(0, Number(index) || 0))
-      : [Math.max(0, Number(clue.index) || 0)],
-    blur: { type: 'css', radius: Number(clue.blur && clue.blur.radius) || 8 },
+    grid: 3,
+    count: 6,
+    indices: [0, 1, 2, 3, 4, 5],
+    blur: { type: 'css', radius: 3 },
+    rotation: [0, 90, 180, 270].includes(Number(clue.rotation)) ? Number(clue.rotation) : 0,
   }
 }
 
@@ -284,7 +286,7 @@ async function ensureDaily(ctx, dayKey, tz) {
   if (existing && existing.building) return waitDailyReady(ctx, dailyId)
 
   const pool = await buildPool(ctx)
-  const picked = core.selectDaily(pool, dayKey)
+  const picked = core.selectDaily(pool, dayKey, ctx.rebuildSeed || dayKey)
   const col = ctx.cloud.db.collection(COLLECTION)
   const now = new Date()
 
@@ -325,7 +327,7 @@ async function ensureDaily(ctx, dayKey, tz) {
     campus: picked.campus,
     answerId: picked.answerId,
     candidateCount: picked.candidates.length,
-    initialClue: initialClueOf(dayKey, picked.candidates.find((c) => c.id === picked.answerId)),
+    initialClue: initialClueOf(dayKey, picked.candidates.find((c) => c.id === picked.answerId), ctx.clueRotation),
     chunkCount: chunks.length,
     createdAt: now,
   }
@@ -669,6 +671,8 @@ async function opRebuild(ctx) {
   const openid = ctx.openid
   if (!openid) return { ok: false, code: 'NEED_LOGIN', errMsg: 'not logged in', needLogin: true }
   const todayKey = core.dayKeyOf(new Date(), TZ)
+  ctx.rebuildSeed = `${todayKey}|rebuild|${Date.now()}|${Math.random()}`
+  ctx.clueRotation = [0, 90, 180, 270][Math.floor(Math.random() * 4)]
   const dailyId = dailyDocId(todayKey)
   const col = ctx.cloud.db.collection(COLLECTION)
   await col.deleteMany({ kind: KIND_CHUNK, dailyId })
