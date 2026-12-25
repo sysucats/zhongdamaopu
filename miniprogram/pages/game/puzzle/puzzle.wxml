@@ -1,6 +1,6 @@
 <!-- pages/game/puzzle/puzzle.wxml -->
 <import src="../../public/template/rankBlock.wxml" />
-<view class="puzzle-page">
+<view class="puzzle-page" wx:if="{{accessReady}}">
 
   <!-- 开始页：先选模式 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">

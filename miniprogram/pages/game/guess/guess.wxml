@@ -1,6 +1,6 @@
 <!-- pages/game/guess/guess.wxml -->
 <import src="../../public/template/rankBlock.wxml" />
-<view class="guess-page">
+<view class="guess-page" wx:if="{{accessReady}}">
 
   <!-- 模式切换：答题中/结算时可切，会提示重开 -->
   <view wx:if="{{status === 'playing' || status === 'result'}}" class="difficulty">

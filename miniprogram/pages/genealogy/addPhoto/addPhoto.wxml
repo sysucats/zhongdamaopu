@@ -12,7 +12,7 @@ module.exports = {
 };
 </wxs>
 
-<view class="form-page">
+<view class="form-page" wx:if="{{accessReady}}">
   <view class="form-section" wx:if="{{!canUpload}}">
     <view class="form-state">暂时无法上传，请联系管理员 TAT...</view>
     <button class="form-button primary" bindtap="goBackIndex">返回首页</button>

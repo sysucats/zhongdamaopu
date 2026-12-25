@@ -8,7 +8,7 @@
 <wxs src="./campus.wxs" module="camp" />
 
 <!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
-<view class='genealogy-root' style='{{navVars}}'>
+<view class='genealogy-root' style='{{navVars}}' wx:if="{{accessReady}}">
 
 <!-- 自定义导航栏：小程序名字靠左，和胶囊同一行 -->
 <view class='nav-bar'>

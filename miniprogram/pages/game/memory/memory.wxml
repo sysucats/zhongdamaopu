@@ -1,6 +1,6 @@
 <!-- pages/game/memory/memory.wxml -->
 <import src="../../public/template/rankBlock.wxml" />
-<view class="memory-page">
+<view class="memory-page" wx:if="{{accessReady}}">
 
   <!-- 开始页：先选模式 -->
   <view wx:if="{{status === 'ready'}}" class="ready-page">

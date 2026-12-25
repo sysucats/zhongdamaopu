@@ -1,5 +1,6 @@
 <!--pages/genealogy/commentBoard.wxml-->
 
+<block wx:if="{{accessReady}}">
 <scroll-view id="comment-list" scroll-y="true" bindscrolltolower='loadMoreComment' enable-back-to-top="true" bindscroll="bindCommentScroll" enable-flex="1">
   <!-- 猫猫名称 -->
   <view class='big-header'>
@@ -56,3 +57,4 @@
 <achievement-unlock id="achievement-unlock" />
 
 <modifyUserInfo show="{{showEdit}}" bind:close="closeEdit" bind:userInfoUpdated="onUserInfoUpdated" />
+</block>

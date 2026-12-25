@@ -9,10 +9,6 @@
   padding-bottom: max(16rpx, env(safe-area-inset-bottom));
 }
 
-.tab-bar.hidden {
-  opacity: 0;
-}
-
 .tab-bar-border {
   background-color: white;
   position: absolute;

@@ -1,4 +1,4 @@
-<view class="content-page">
+<view class="content-page" wx:if="{{accessReady}}">
   <view class="content-card">
     <view class="content-title">我的反馈</view>
     <view class="content-note">已提交 {{total}} 条反馈，点击猫猫名称可查看详情。</view>

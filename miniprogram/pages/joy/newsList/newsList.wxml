@@ -1,3 +1,4 @@
+<block wx:if="{{accessReady}}">
 <view class='loading' wx:if='{{updateRequest}}'>
   <image src='/pages/public/images/system/loading.gif'></image>
 </view>
@@ -27,3 +28,4 @@
   </view>
   <image mode='aspectFill' class='cover-image' wx:if='{{item.coverPath}}' src='{{item.coverPath}}'></image>
 </view>
+</block>

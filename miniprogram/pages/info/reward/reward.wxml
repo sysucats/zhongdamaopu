@@ -1,4 +1,4 @@
-<view class="content-page">
+<view class="content-page" wx:if="{{accessReady}}">
   <view class="content-card">
     <view class="content-title">{{text_cfg.reward.reward_tip_title}}</view>
     <view class="content-text"><text wx:if="{{canReward !== false}}">{{text_cfg.reward.reward_tip}}</text><text wx:else>暂时无法投喂！感谢您对本小程序的帮助与支持！

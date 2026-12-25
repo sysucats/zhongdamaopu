@@ -1,6 +1,6 @@
 <!-- pages/game/merge/merge.wxml -->
 <import src="../../public/template/rankBlock.wxml" />
-<view class="merge-page">
+<view class="merge-page" wx:if="{{accessReady}}">
 
   <view wx:if="{{status === 'playing' || status === 'result'}}" class="save-tip {{saveTip ? 'show' : ''}}">已保存</view>
 

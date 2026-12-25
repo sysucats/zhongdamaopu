@@ -1,4 +1,4 @@
-<view class="content-page">
+<view class="content-page" wx:if="{{accessReady}}">
 <!--pages/genealogy/detailCat/ratingDetail/ratingDetail.wxml-->
 <view class="content-card bd-block">
   <view class="content-title bd-title">{{cat.name}}（共{{cat.rating.count || 0}}人参评）</view>

@@ -1,4 +1,5 @@
 <!-- 频道切换：四格平分，共用一根滑动指示条 -->
+<block wx:if="{{accessReady}}">
 <view class="thread-list">
   <view class='thread-item {{threadsActive == index? "active": ""}}' bindtap='fClickThread' data-index='{{index}}' wx:for="{{threads}}" wx:key="*this" aria-role="tab" aria-selected="{{threadsActive == index}}">{{item}}</view>
   <view class="thread-indicator" style="left: calc({{(threadsActive + 0.5) * 100 / threads.length}}% - 14rpx);"></view>
@@ -106,3 +107,4 @@
 <view class="tab-bar-spacer"></view>
 
 <achievement-unlock id="achievement-unlock" />
+</block>

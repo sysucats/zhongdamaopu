@@ -2,76 +2,41 @@ import { getGlobalSettings } from "../utils/page";
 import { getVisibleTabOrder, ALL_TABS } from "../utils/tabBar";
 import tab from "./tab";
 
-// 配置读取超过这个时间还没结果，先把默认底栏显示出来，避免首次打开长时间空白
-const SHOW_TIMEOUT = 1500;
-
-function getTabBarList() {
-  var list = [];
-  for (var key in tab) {
-    list.push(tab[key]);
+function buildList(order) {
+  const list = [];
+  for (const key of order) {
+    const item = tab[key.trim()];
+    if (item) list.push(item);
   }
   return list;
 }
 
 Component({
   data: {
-    list: getTabBarList(),
-    activePath: null,
-    showTabBar: false
+    // 可见 Tab 判定完成前一个也不渲染，避免受限/审核模式下先露出全部底栏
+    list: [],
+    activePath: null
   },
   created() {
-    this._showTimer = setTimeout(() => {
-      this._showTimer = null;
-      this.setData({ showTabBar: true });
-    }, SHOW_TIMEOUT);
     this.init();
   },
-  detached() {
-    if (this._showTimer) {
-      clearTimeout(this._showTimer);
-      this._showTimer = null;
-    }
-  },
   methods: {
-    applyList(list) {
-      if (this._showTimer) {
-        clearTimeout(this._showTimer);
-        this._showTimer = null;
-      }
-      this.setData({
-        list: list && list.length ? list : getTabBarList(),
-        showTabBar: true,
-      });
-    },
-
     async init() {
       try {
         const settings = await this.getSettings();
         if (!settings) {
           console.log("no settings (demo/offline mode), using default tabs");
           wx.setStorageSync('tabBarOrder', ALL_TABS);
-          this.applyList(getTabBarList());
+          this.setData({ list: buildList(ALL_TABS) });
           return;
         }
         // 与页面守卫同一份可见 tab 判定
-        var order = (await getVisibleTabOrder(settings)) || ALL_TABS;
-
-        // 存起来其他地方可以查看
+        const order = (await getVisibleTabOrder(settings)) || ALL_TABS;
         wx.setStorageSync('tabBarOrder', order);
-
-        // 重新排序list
-        var newList = [];
-        for (const key of order) {
-          const item = tab[key.trim()];
-          if (!item) {
-            continue;
-          }
-          newList.push(item);
-        }
-        this.applyList(newList);
+        this.setData({ list: buildList(order) });
       } catch (e) {
         console.warn("初始化底栏失败，使用默认列表:", e);
-        this.applyList(getTabBarList());
+        this.setData({ list: buildList(ALL_TABS) });
       }
     },
 

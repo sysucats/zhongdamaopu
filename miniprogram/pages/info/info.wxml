@@ -1,5 +1,6 @@
 <!--miniprogram/pages/info/info.wxml-->
 <!-- <text>miniprogram/pages/info/info.wxml</text> -->
+<block wx:if="{{accessReady}}">
 <view class='mina-info'>
   <image src='{{logo_img}}' bindtap="showMpCode" show-menu-by-longpress="1"></image>
   <view class='title'>{{text_cfg.app_name}}</view>
@@ -123,3 +124,4 @@
 </popup>
 
 <achievement-unlock id="achievement-unlock" />
+</block>

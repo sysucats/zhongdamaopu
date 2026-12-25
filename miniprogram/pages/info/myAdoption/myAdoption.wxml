@@ -1,5 +1,5 @@
 <!-- 我的领养申请列表 -->
-<view class="page">
+<view class="page" wx:if="{{accessReady}}">
   <view class="empty" wx:if="{{!loading && list.length === 0}}">
     <view class="empty-text">还没有领养申请</view>
     <view class="empty-tip">在「寻找领养中」的猫猫主页可以申请领养</view>

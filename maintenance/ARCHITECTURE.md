@@ -99,6 +99,8 @@ maintenance/test-cloud/     # 云函数测试（npm run test:cloud，用法见�
 - 底栏 Tab 规则由 `custom-tab-bar/tab.js` 自动生成，不要手写进 `PAGE_RULES`。
 - 路由支持 `pages/game/*` 这种前缀通配；精确匹配优先。管理端页面（如 `pages/joy/createNews/createNews`）不跟功能开关走，不要列入。
 - 权限判定统一走 `utils/user.js` 的 `checkFuncEnable` / `isFuncClosed`，不要在页面里再写 `if (!await checkCanXxx()) wx.switchTab(...)`。
+- 判定前页面不渲染任何默认内容：`applyPageAccess` 给页面注入 `accessReady=false`，放行后才置 `true`；守卫页面的 WXML 根节点统一用 `wx:if="{{accessReady}}"` 门控（多根节点页面用 `<block wx:if="{{accessReady}}">` 包住），新增守卫页面别漏。`applyAdoption` 另有页面自己的 `ready`（等猫咪状态与历史申请查完再渲染表单）。自定义底栏初始 `list: []`，可见 Tab 判定完成后才渲染，审核模式下不会先露出全部底栏。
+- 改动后跑 `node wb_code/check-page-gate.mjs`，校验守卫路由与门控是否对得上。
 
 ### 审核模式 / 自动版本匹配 / 受限白名单
 
