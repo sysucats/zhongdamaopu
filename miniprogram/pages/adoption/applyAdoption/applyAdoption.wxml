@@ -1,5 +1,5 @@
 <!-- 领养申请表单 -->
-<view class="form-page">
+<view class="form-page" wx:if="{{ready}}">
   <view class="form-section cat-card" wx:if="{{cat.name}}">
     <image class="cat-avatar" src="{{avatarUrl}}" mode="aspectFill" />
     <view class="cat-info">

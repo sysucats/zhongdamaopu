@@ -6,6 +6,7 @@ import {
   getPageUserInfo,
   checkAuth
 } from "../../../utils/user";
+import { markSaved, setUnsaved, syncUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 import { text as text_cfg } from "../../../config";
 import { uploadFile } from "../../../utils/common"
@@ -37,6 +38,7 @@ Page({
     cats: [],
     maxCats: MAX_NEWS_CATS,
     showCatPicker: false,
+    dirty: false,
     buttons: [{
       id: 0,
       name: '领养',
@@ -69,7 +71,23 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
+    this._draft = {};
+    markSaved(this, this.draftValue());
     await checkAuth(this, 2);
+  },
+
+  // 文字框的内容不在 data 里，单独记一份；其余直接取 data
+  draftValue() {
+    const { buttons, modalButtons, cat_ids, cover, cover_path, photos, photos_path } = this.data;
+    return {
+      ...this._draft, type: buttons.map(b => b.checked), modal: modalButtons[1].checked, cat_ids,
+      cover: cover ? cover.path : cover_path, photos: photos.map(p => p.file.path).concat(photos_path),
+    };
+  },
+
+  syncDraft(patch) {
+    Object.assign(this._draft, patch);
+    syncUnsaved(this, this.draftValue());
   },
 
   onShow: async function () {
@@ -81,6 +99,7 @@ Page({
     this.setData({
       namelength: inputData.length
     })
+    this.syncDraft({ name: inputData });
   },
 
   bindInputTitle(e) {
@@ -88,6 +107,7 @@ Page({
     this.setData({
       titlelength: inputData.length
     })
+    this.syncDraft({ title: inputData });
   },
 
   bindInput(e) {
@@ -95,6 +115,7 @@ Page({
     this.setData({
       length: inputData.length
     })
+    this.syncDraft({ content: inputData });
   },
 
   getUInfo: function() {
@@ -136,6 +157,7 @@ Page({
     this.setData({
       photos: photos
     });
+    this.syncDraft();
     console.log("[chooseImg] -", this.data.photos);
   },
 
@@ -144,6 +166,7 @@ Page({
     const photos = this.data.photos.slice();
     photos.splice(Number(event.currentTarget.dataset.index), 1);
     this.setData({ photos });
+    this.syncDraft();
   },
 
   previewImg: function (event) {
@@ -177,11 +200,13 @@ Page({
         }
       });
     }
+    this.syncDraft();
     console.log("[chooseCover] -", this.data.photos);
   },
 
   deleteCover() {
     this.setData({ cover: 0 });
+    this.syncDraft();
   },
 
   async uploadAllImg() {
@@ -276,6 +301,7 @@ Page({
     this.setData({
       buttons: this.data.buttons
     })
+    this.syncDraft();
   },
 
   onModalSwitchChange(e) {
@@ -283,6 +309,7 @@ Page({
     this.setData({
       modalButtons: this.data.modalButtons.map(item => ({ ...item, checked: item.id === selectedId })),
     });
+    this.syncDraft();
   },
 
   openCatPicker() {
@@ -309,6 +336,7 @@ Page({
       cat_ids: this.data.cat_ids.concat(brief._id),
       cats: this.data.cats.concat(brief),
     });
+    this.syncDraft();
   },
 
   removeCat(e) {
@@ -317,6 +345,7 @@ Page({
       cat_ids: this.data.cat_ids.filter(x => x !== id),
       cats: this.data.cats.filter(c => c._id !== id),
     });
+    this.syncDraft();
   },
 
   async bindSubmit(e) {
@@ -370,16 +399,19 @@ Page({
       data: data
     });
     console.log("newOp(create) Result:", res);
-    if (res.ok) {
-      that.setData({
-        news_id: res.insertedId
-      });
-      wx.showToast({
-        title: '发布成功',
-        icon: 'success',
-        duration: 1000
-      });
+    if (!res || !res.ok) {
+      wx.showToast({ title: '发布失败，请重试', icon: 'none' });
+      return;
     }
+    setUnsaved(this, false);
+    that.setData({
+      news_id: res.insertedId
+    });
+    wx.showToast({
+      title: '发布成功',
+      icon: 'success',
+      duration: 1000
+    });
     // 让下层的详情页、列表页回来时重新拉取
     getCurrentPages().forEach(p => { p._newsDirty = true; });
     setTimeout(wx.navigateBack, 1000);

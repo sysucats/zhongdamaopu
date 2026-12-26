@@ -36,6 +36,7 @@ const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
 const achievementHandler = require('./achievement.js')
 const friendLinkOpHandler = require('./friendLinkOp.js')
 const gameOpHandler = require('./gameOp.js')
+const detectiveOpHandler = require('./detectiveOp.js')
 // 可选 MeowID 云端识猫：识别 / 配置 / 状态 / 同步
 const meowidHandler = require('./meowid.js')
 
@@ -78,7 +79,18 @@ const {
 // v1.42 gameOp 新增合成咪无限模式 mode=mergeInf；长局 rounds / seconds 上限放宽
 // v1.43 gameOp ranks 支持 mode=total 只取跨游戏总得分榜（猫乐园页用），并返回榜外的 totalMine 排名
 // v1.44 gameOp ranks 单局最高榜补回 correct（答对题数），猜猫限时赛榜单展示答对几题
-const FUNCTION_VERSION = 'v1.45'
+// v1.63 可选 MeowID 识猫（action=meowid：识别 / 配置 / 状态 / 同步 / 核实 / 档案异常管理）
+// v1.62 侦探：移除重答 / 重建今日题接口（op=reset、op=rebuild）
+// v1.61 侦探：新增 op=generate 供定时任务预生成当天题目，已存在直接返回不覆盖
+// v1.60 gameOp ranks(mode=total) 返回每个小游戏的游玩次数 playsByGame（按模式归并 + 侦探 run 数）
+// v1.59 侦探：历史记录累积已揭示的线索，后续猜测不再对已确认字段显示未知
+// v1.58 侦探：与答案相同的属性直接揭示，错误的属性随机揭示一条，其余保持未知
+// v1.57 侦探：结算态也返回初始线索（隐藏谜底时前端用线索碎片顶替答案照片）
+// v1.56 侦探：初始线索照片改为从答案猫的精选照片随机取一张（避开候选头像）
+// v1.55 侦探：候选/搜索下发花色、性别、领养；op=search 支持 filters（校区/区域、花色、性别、领养）过滤
+// v1.54 侦探：已排除的猫仍可提交猜测（扣一次机会、记反馈），仅拒绝已猜过的重复猫
+// v1.53 侦探：候选池始终下发全部候选（eliminated 标记已排除，真实剩余数看 remainingCount）；未结算前持续下发 initialClue
+const FUNCTION_VERSION = 'v1.63'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -118,6 +130,7 @@ const actionMap = {
     achievement: achievementHandler,
     friendLinkOp: friendLinkOpHandler,
     gameOp: gameOpHandler,
+    detectiveOp: detectiveOpHandler,
     // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
     dbOp: dbOpHandler,
     // 可选 MeowID 云端识猫（search / saveConfig / status / syncAll / syncNext）
@@ -140,6 +153,8 @@ const PUBLIC_ACTIONS = {
     getAchievementRank: true,
     // 榜单只读公开；gameOp 里的写成绩仍会校验 ctx.openid
     gameOp: true,
+    // 猫谱侦探可未登录预览与看榜；today 不写库、guess 在 handler 内强制校验 ctx.openid
+    detectiveOp: true,
     getBadgeProbs: true,
     getTempCOS: true,
     getURL: true,

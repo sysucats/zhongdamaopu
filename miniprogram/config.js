@@ -6,7 +6,7 @@
 
 module.exports = {
   // 版本号
-  app_version: "v2.3.4",
+  app_version: "v2.5.0",
   // 小程序appid
   app_id: "wx5bd705b2bc91c73b",
 
@@ -186,6 +186,8 @@ module.exports = {
       desc_puzzle: "交换碎片拼回原样",
       desc_memory: "翻牌找出同一只猫",
       desc_merge: "同级相遇合成更高",
+      desc_detective: "每日一题推理找猫",
+      desc_eagleEye: "换个角度，还认得它吗？",
     },
     // 特邀用户，pages/inviteUser/inviteUser
     inviteUser: {

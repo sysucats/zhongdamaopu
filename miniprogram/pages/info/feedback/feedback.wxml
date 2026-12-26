@@ -1,4 +1,4 @@
-<view class="feedback-page">
+<view class="feedback-page" wx:if="{{accessReady}}">
   <view class="feedback-card">
     <view class="card-heading">
       <view class="card-icon"><text class="iconfont icon-message-dots"></text></view>

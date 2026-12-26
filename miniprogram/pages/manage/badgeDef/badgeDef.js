@@ -4,6 +4,7 @@ import { levelOrderMap, roundRate } from "../../../utils/badge";
 import { clearAchievementCache, describeRule } from "../../../utils/achievement";
 import { generateUUID } from "../../../utils/utils";
 import { watchGeneration, stopGenerationWatch } from "./generationProgress";
+import { setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 const app = getApp();
 
@@ -56,6 +57,7 @@ Page({
     weightError: '',
     weightsDirty: false,
     savingWeights: false,
+    dirty: false,
   },
 
   jsData: {
@@ -131,7 +133,8 @@ Page({
       this.setData({
         materials,
         previewBadge,
-        thicknessMm: result.displaySettings?.thicknessMm ?? .6,
+        // 没保存的厚度不被重新加载盖掉
+        ...(this.data.thicknessMm === this.data.savedThicknessMm && { thicknessMm: result.displaySettings?.thicknessMm ?? .6 }),
         savedThicknessMm: result.displaySettings?.thicknessMm ?? .6,
         pendingBadges: badges.filter(badge => badge.needsAssets || !badge.model3dUrl || !badge.backImage || !badge.serialReady).map(badge => ({ key: badge.key, name: badge.name })),
         allBadges: badges.map(badge => ({ key: badge.key, name: badge.name, status: badge.status })),
@@ -157,17 +160,24 @@ Page({
     }
   },
 
+  // 抽取概率、立体厚度任一没保存，离开前都问一句
+  syncDirty() {
+    setUnsaved(this, this.data.weightsDirty || this.data.thicknessMm !== this.data.savedThicknessMm);
+  },
+
   onThicknessChange(e) {
     if (this.data.savingDisplaySettings) return;
     const value = Number(e.detail.value);
     if (!Number.isFinite(value)) return;
     this.setData({ thicknessMm: Math.max(0, Math.min(20, Math.round(value))) / 10 });
+    this.syncDirty();
   },
 
   stepThickness(e) {
     if (this.data.savingDisplaySettings) return;
     const next = Math.round((this.data.thicknessMm + Number(e.currentTarget.dataset.delta)) * 10);
     this.setData({ thicknessMm: Math.max(0, Math.min(20, next)) / 10 });
+    this.syncDirty();
   },
 
   async saveDisplaySettings() {
@@ -179,6 +189,7 @@ Page({
       });
       if (!result?.ok) throw new Error(result?.error || '保存失败');
       this.setData({ savedThicknessMm: result.displaySettings.thicknessMm });
+      this.syncDirty();
       clearAchievementCache();
       wx.showToast({ title: '已保存', icon: 'success' });
     } catch (error) {
@@ -396,6 +407,7 @@ Page({
       weightError,
       weightsDirty: weightLevels.some(level => values[level] !== savedRates[level]),
     });
+    this.syncDirty();
   },
 
   async saveWeights() {

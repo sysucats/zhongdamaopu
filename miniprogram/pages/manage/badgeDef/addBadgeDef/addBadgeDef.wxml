@@ -31,7 +31,7 @@
 
     <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
     <view class="save-bar">
-      <button class="form-button primary save-button" bindtap="clickUpload" loading="{{saving || choosingImage}}" disabled="{{saving || choosingImage}}">{{saving ? '保存中' : (isNew ? '添加徽章' : '保存修改')}}</button>
+      <button class="form-button primary save-button" bindtap="clickUpload" loading="{{saving || choosingImage}}" disabled="{{saving || choosingImage || !dirty}}">{{saving ? '保存中' : (isNew ? '添加徽章' : '保存修改')}}</button>
     </view>
   </view>
 </block>

@@ -1,5 +1,6 @@
 <!--pages/joy/detailNews/detailNews.wxml-->
 
+<block wx:if="{{accessReady}}">
 <view class='loading' wx:if='{{updateRequest}}'>
     <image src='/pages/public/images/system/loading.gif'></image>
 </view>
@@ -50,3 +51,4 @@
     </view>
 
 </view>
+</block>

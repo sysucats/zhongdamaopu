@@ -1,43 +1,52 @@
 import api from "./cloudApi";
-import { signCosUrl } from "../utils/common";
+import { signCosUrl } from "./common";
+
+// 档案只存 COS 原始地址，这里返回可直接展示/下载的签名地址
+async function requestMpCode(cat) {
+    cat.mpcode = await api.getMpCode({
+        _id: cat._id,
+        scene: 'toC=' + cat._no,
+        page: 'pages/genealogy/genealogy',
+        width: 500,
+    });
+    return cat.mpcode;
+}
+
+// 校验图片能否正常解码
+function checkMpCodeUsable(url) {
+    return new Promise((resolve) => {
+        wx.getImageInfo({
+            src: url,
+            success: () => resolve(true),
+            fail: () => resolve(false),
+        });
+    });
+}
 
 // 生成小程序码
 async function generateMpCode(cat) {
-    // 如果有就不用再生成了
-    if (cat.mpcode) {
-        return cat.mpcode;
+    // 没有就先生成一个
+    if (!cat.mpcode) {
+        await requestMpCode(cat);
     }
-
-    try {
-        // 如果目前没有，那就先生成一个
-        var res = await api.getMpCode({
-            _id: cat._id,
-            scene: 'toC=' + cat._no,
-            page: 'pages/genealogy/genealogy',
-            width: 500,
-        });
-        res = await signCosUrl(res);
-        cat.mpcode = res;
-        return cat.mpcode;
-    } catch (err) {
-        wx.showToast({
-            title: '生成小程序码失败',
-            icon: 'none'
-        });
-        throw err;
+    const signed = await signCosUrl(cat.mpcode);
+    if (await checkMpCodeUsable(signed)) {
+        return signed;
     }
+    // 历史坏图：清掉旧地址重新生成，云端会覆盖同一个 COS 对象并更新记录
+    cat.mpcode = '';
+    await requestMpCode(cat);
+    return signCosUrl(cat.mpcode, true);
 }
 
 // 展示
 async function showMpcode(cat) {
     try {
-        const mpcode = await generateMpCode(cat);
-        console.log(mpcode);
-        wx.previewImage({
-            urls: [await signCosUrl(mpcode)],
-        });
+        const url = await generateMpCode(cat);
+        wx.previewImage({ urls: [url] });
     } catch (err) {
-        console.log(err);
+        wx.showToast({ title: '小程序码加载失败', icon: 'none' });
+        console.error('[小程序码]', err);
     }
 }
 

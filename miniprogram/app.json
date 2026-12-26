@@ -15,7 +15,9 @@
         "guess/guess",
         "puzzle/puzzle",
         "memory/memory",
-        "merge/merge"
+        "merge/merge",
+        "detective/detective",
+        "eagleEye/eagleEye"
       ]
     },
     {
@@ -37,6 +39,7 @@
         "replyFeedback/replyFeedback",
         "rewards/rewards",
         "pageSettings/pageSettings",
+        "stickerManage/stickerManage",
         "shareCovers/shareCovers",
         "friendLinks/friendLinks",
         "badgeDef/badgeDef",

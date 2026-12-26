@@ -1,7 +1,11 @@
+import { pageIds } from './sharePages.generated';
+
 export const DEFAULT_SHARE_COVER = 'default';
 export const MAX_SHARE_COVER_BYTES = 512 * 1024;
 
+// 封面按页面编号存（编号见 sharePages.generated.js），页面挪目录后编号不变。
 let covers = {};
+let state = { covers, names: {}, legacy: [] };
 let loadedAt;
 let request;
 
@@ -24,18 +28,20 @@ async function callShareCover(options, timeout) {
   }
 }
 
+// 返回 { covers: 编号 → 图片地址, names: 编号 → 上传时的页面名称, legacy: 尚未迁移的旧路径 }
 export function loadShareCovers({ fresh = false } = {}) {
   if (request && !fresh) return request;
   if (!fresh && loadedAt && Date.now() - loadedAt < 60 * 1000) {
-    return Promise.resolve(covers);
+    return Promise.resolve(state);
   }
 
   const reading = callShareCover({ op: 'get' }).then(result => {
     if (request === reading) {
-      covers = result.covers;
+      state = { covers: result.covers || {}, names: result.names || {}, legacy: result.legacy || [] };
+      covers = state.covers;
       loadedAt = Date.now();
     }
-    return covers;
+    return state;
   }).finally(() => {
     if (request === reading) request = undefined;
   });
@@ -43,17 +49,23 @@ export function loadShareCovers({ fresh = false } = {}) {
   return reading;
 }
 
-export async function saveShareCover(route, image) {
-  const { url } = await callShareCover({ op: image ? 'upload' : 'reset', route, image }, UPLOAD_TIMEOUT);
-  request = undefined;
-  covers = { ...covers };
-  if (url) covers[route] = url;
-  else delete covers[route];
-  return covers;
+// 以下几个只给超级管理员的封面管理页用，改完都要重新 loadShareCovers({ fresh: true })。
+export function saveShareCover(id, name, image) {
+  return callShareCover({ op: image ? 'upload' : 'reset', id, name, image }, UPLOAD_TIMEOUT);
 }
 
+export function moveShareCover(id, to, name) {
+  return callShareCover({ op: 'move', id, to, name });
+}
+
+// 早期按页面路径存的封面换成编号；pages 是「路径 → { id, name }」。
+export function migrateShareCovers(pages) {
+  return callShareCover({ op: 'migrate', pages });
+}
+
+// covers[route] 是云端还没迁移成编号时的旧格式，管理员打开一次封面管理页后就不会再有。
 export function getShareCover(route, fallback) {
-  return covers[route] ||
+  return covers[pageIds[route]] || covers[route] ||
     (fallback && !fallback.startsWith('/') ? fallback : '') ||
     covers[DEFAULT_SHARE_COVER] || fallback;
 }

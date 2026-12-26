@@ -316,15 +316,16 @@ Page({
     if (cat.rating) {
       cat.rating.catRatings = convertRatingList(cat.rating.scores);
     }
+    // 关系等补上猫名后再显示，免得失效的关系先闪一下空名字
     this.setData({
-      cat: cat
+      cat: { ...cat, relations: [] }
     });
 
     await Promise.all([
       this.reloadPhotos(),
       this.loadCommentCount(),
       this.loadFollowCount(),
-      this.loadRelations(),
+      this.loadRelations(cat.relations),
       this.reloadCatBadge(),
       this.getMedicalTimeline(cat._id),
     ]);
@@ -341,13 +342,8 @@ Page({
   },
 
   // 更新关系列表
-  async loadRelations() {
-    var cat = this.data.cat;
-    var relations = this.data.cat.relations;
-    console.log("[loadRelations] - ", cat);
-    if (!cat._id || !relations) {
-      return false;
-    }
+  async loadRelations(relations) {
+    if (!relations?.length) return;
 
     const ids = relations.map(r => r.cat_id);
     const [cats, avatars] = await Promise.all([
@@ -361,10 +357,8 @@ Page({
       }
     }
 
-    console.log("[loadRelations] - ", relations);
-
     this.setData({
-      "cat.relations": relations,
+      "cat.relations": relations.filter(r => r.cat),
     });
   },
 
@@ -488,6 +482,10 @@ Page({
   bindRating() {
     wx.navigateTo({
       url: '/pages/genealogy/detailCat/ratingDetail/ratingDetail?cat_id=' + this.data.cat._id,
+      events: {
+        // 评分页提交后把新的评分传回来，返回时不用重新进页面
+        ratingUpdated: rating => this.setData({ 'cat.rating': rating }),
+      },
     });
   },
 

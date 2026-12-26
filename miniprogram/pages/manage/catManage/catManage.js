@@ -1,6 +1,7 @@
 import { checkAuth } from "../../../utils/user";
 import { getAvatar, getCatItem } from "../../../utils/cat";
 import config from "../../../config";
+import { confirmDiscard, setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 const app = getApp();
 Page({
@@ -17,6 +18,7 @@ Page({
     catInfoTab: null, // 信息编辑组件实例
     isNewMode: false, // 新增模式标志
     hasShownInfoModal: false, // 是否已显示过添加猫咪的提示框
+    infoDirty: false, // 信息选项卡有没有没保存的修改
 
     text_cfg: config.text, // 文本配置
   },
@@ -56,8 +58,10 @@ Page({
   /**
    * 切换选项卡
    */
-  switchTab(e) {
+  async switchTab(e) {
     const tab = e.currentTarget.dataset.tab;
+    if (tab === this.data.activeTab) return;
+    if (!await this.confirmLeaveInfo()) return;
     this.setData({
       activeTab: tab,
       catInfoTab: this.selectComponent('#catInfoTab')
@@ -103,6 +107,19 @@ Page({
         });
       }
     }
+  },
+
+  // 切走信息选项卡、换一只猫都会丢掉没保存的修改，先问一句
+  async confirmLeaveInfo() {
+    if (!await confirmDiscard(this, false, this.data.infoDirty)) return false;
+    const infoTab = this.selectComponent('#catInfoTab');
+    if (infoTab) setUnsaved(infoTab, false);
+    return true;
+  },
+
+  onInfoDirtyChange(e) {
+    const { dirty } = e.detail;
+    if (dirty !== this.data.infoDirty) this.setData({ infoDirty: dirty });
   },
 
   /**
@@ -166,8 +183,9 @@ Page({
   /**
    * 选择搜索结果
    */
-  selectCat(e) {
+  async selectCat(e) {
     const catId = e.currentTarget.dataset.id;
+    if (!await this.confirmLeaveInfo()) return;
     console.log('选中猫咪ID:', catId);
     this.getCatById(catId);
     this.setData({
@@ -181,8 +199,8 @@ Page({
    * 生命周期函数--监听页面显示
    */
   onShow() {
-    // 如果有选中的猫咪，刷新数据
-    if (this.data.selectedCat) {
+    // 如果有选中的猫咪，刷新数据；正在改的时候不刷，免得盖掉
+    if (this.data.selectedCat && !this.data.infoDirty) {
       this.getCatById(this.data.selectedCat._id);
     }
   },
@@ -340,6 +358,7 @@ Page({
       this.addHaunt();
     } else if (activeTab === 'info') {
       if (this.data.selectedCat || this.data.isNewMode) {
+        if (!this.data.infoDirty) return;
         this.handleSaveCat();
       } else {
         this.handleCreateNewCat();

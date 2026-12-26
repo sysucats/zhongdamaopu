@@ -1,0 +1,19 @@
+.game-rank { margin-top: 44rpx; }
+.game-rank-head { margin: 0 4rpx 20rpx; display:flex; align-items:baseline; gap:12rpx; }
+.game-rank-title { font-size:30rpx; font-weight:600; letter-spacing:.5rpx; color:var(--color-text-main); }
+.game-rank-scope { min-width:0; font-size:22rpx; color:var(--color-text-muted); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.game-rank-state { padding:56rpx 0; text-align:center; font-size:24rpx; color:var(--color-text-muted); }
+.game-rank-rows { border-radius:24rpx; background:var(--color-surface); box-shadow:0 6rpx 18rpx rgba(92,61,20,.06); overflow:hidden; }
+.game-rank-row { display:flex; align-items:center; gap:16rpx; padding:18rpx 20rpx; }
+.game-rank-row + .game-rank-row { border-top:2rpx solid var(--color-border); }
+.game-rank-row.me { background:var(--color-primary-light); }
+.game-rank-no { flex-shrink:0; width:36rpx; font-size:24rpx; text-align:center; color:var(--color-text-muted); }
+.game-rank-no.top { color:var(--color-primary-text); font-weight:600; }
+.game-rank-avatar { flex-shrink:0; width:60rpx; height:60rpx; border-radius:50%; background:var(--color-gray-normal); }
+.game-rank-avatar-empty { display:flex; align-items:center; justify-content:center; font-size:22rpx; color:var(--color-text-muted); }
+.game-rank-name { flex:1; min-width:0; font-size:26rpx; color:var(--color-text-main); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.game-rank-meta { flex-shrink:0; font-size:22rpx; color:var(--color-text-muted); }
+.game-rank-score { flex-shrink:0; min-width:108rpx; text-align:right; font-size:26rpx; font-weight:600; color:var(--color-text-main); }
+.game-rank-mine { display:flex; align-items:center; gap:16rpx; margin-top:16rpx; padding:18rpx 20rpx; border-radius:24rpx; background:var(--color-primary-light); }
+.game-rank-mine-name { flex:1; min-width:0; font-size:24rpx; color:var(--color-primary-text); }
+.game-rank-mine .game-rank-no,.game-rank-mine .game-rank-score { color:var(--color-primary-text); }

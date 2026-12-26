@@ -1,4 +1,4 @@
-<view class="form-page">
+<view class="form-page" wx:if="{{accessReady}}">
   <form bindsubmit="bindSubmit" wx:if="{{canFeedback}}">
     <view class="form-section" wx:if="{{!isAuth}}">
       <profile-prompt context="为「{{cat ? cat.name : text_cfg.app_name}}」反馈信息" bind:edit="getUInfo" />

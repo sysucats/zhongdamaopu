@@ -1,0 +1,18 @@
+<view class="game-rank">
+  <view class="game-rank-head"><text class="game-rank-title">{{title}}</text><text wx:if="{{scope}}" class="game-rank-scope">{{scope}}</text></view>
+  <view wx:if="{{loading}}" class="game-rank-state">正在读榜单…</view>
+  <view wx:elif="{{error}}" class="game-rank-state">榜单暂时打不开，稍后再看</view>
+  <view wx:elif="{{!list || !list.length}}" class="game-rank-state">{{emptyText}}</view>
+  <view wx:else class="game-rank-rows">
+    <view wx:for="{{list}}" wx:key="rank" class="game-rank-row {{item.isMe ? 'me' : ''}}">
+      <text class="game-rank-no {{index < 3 ? 'top' : ''}}">{{index + 1}}</text>
+      <image wx:if="{{item.avatarUrl}}" class="game-rank-avatar" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+      <view wx:else class="game-rank-avatar game-rank-avatar-empty">猫</view>
+      <text class="game-rank-name">{{item.nickname}}{{item.isMe ? '（我）' : ''}}</text>
+      <text wx:if="{{type === 'total'}}" class="game-rank-meta">{{item.plays}} 个模式</text>
+      <text wx:elif="{{item.roundsText || item.metaText}}" class="game-rank-meta">{{item.roundsText || item.metaText}}</text>
+      <text class="game-rank-score">{{item.scoreText || (item.value + ' 分')}}</text>
+    </view>
+  </view>
+  <view wx:if="{{mine && (mine.showAlways || mine.rank > 10)}}" class="game-rank-mine"><text class="game-rank-no">{{mine.rank}}</text><text class="game-rank-mine-name">{{mine.label || '我的排名'}}</text><text class="game-rank-score">{{mine.scoreText || (mine.value + ' 分')}}</text></view>
+</view>

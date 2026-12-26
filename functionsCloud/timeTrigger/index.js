@@ -28,8 +28,10 @@
 //   v1.21 上报后按 display.autoFill 自动补充中心里活跃的友链到列表末尾（按 appid 去重，
 //         display.autoFillSkip 里的不补），只补不删
 //   v1.22 自动补充改默认开：display.displayV<2 的老记录按开处理，站长明确关过的才不补
+//   v1.23 新增独立定时入口 only=detective：每天预生成猫谱侦探当日题目（已生成则无影响）
 
 const countPhotoHandler = require('./countPhoto.js')
+const detectiveDailyHandler = require('./detectiveDaily.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
 const getPhotoRankHandler = require('./getPhotoRank.js')
 const getTempCOSHandler = require('./getTempCOS.js')
@@ -42,7 +44,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.22'
+const FUNCTION_VERSION = 'v1.23'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -94,6 +96,15 @@ exports.main = async (event, context) => {
     // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s
     if (args.only === 'hub') {
         return { hub: await hubReportHandler(ctx, FUNCTION_VERSION) }
+    }
+
+    // 每日 0 点后的独立触发器传 {"only": "detective"}：只预生成侦探题目
+    if (args.only === 'detective') {
+        try {
+            return { detective: await detectiveDailyHandler(ctx) }
+        } catch (e) {
+            return { detective: { ok: false, errMsg: 'detective failed: ' + (e && e.message) } }
+        }
     }
 
     const tasks = [

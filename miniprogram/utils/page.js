@@ -61,6 +61,12 @@ async function getGlobalSettings(key, options) {
   return res[key];
 }
 
+// 热度 = 浏览量 + 照片数 × 这个权重，配置在「图鉴列表」那组设置里。没配置或读取失败时用 10
+async function getPhotoPopWeight() {
+  const settings = await getGlobalSettings('genealogy').catch(() => undefined);
+  return Number(settings && settings.photoPopWeight) || 10;
+}
+
 // 获取当前页面路径
 function getCurrentPath() {
   const pages = getCurrentPages();
@@ -110,6 +116,7 @@ function normalizeTabOrder(value) {
 module.exports = {
   loadFilter,
   getGlobalSettings,
+  getPhotoPopWeight,
   showTab,
   getCurrentPath,
   toSettings,

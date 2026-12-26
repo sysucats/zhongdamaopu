@@ -54,6 +54,9 @@ async function getUser(options) {
 
 // 使用openid来读取用户信息
 async function getUserInfo(openid, options) {
+  // 空 openid 会让查询条件失效，随便返回一个用户，不能拿去查
+  if (!openid) return null;
+
   const key = `uinfo-${openid}`;
   var value = getCacheItem(key, options);
   if (value != undefined) {

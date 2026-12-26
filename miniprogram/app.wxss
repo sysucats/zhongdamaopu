@@ -39,8 +39,8 @@ page {
   --color-bg-subtle: #f8f8f8;
   /* 浅边框（列表分隔、卡片描边）。 */
   --color-border: #e5e5e5;
-  /* 自定义 tabBar 的实际高度，与 custom-tab-bar/index.wxss 保持一致：96rpx + 底部安全区（至少 16rpx） */
-  --tab-bar-height: calc(96rpx + max(16rpx, env(safe-area-inset-bottom)));
+  /* 自定义 tabBar 的占位高度，包含悬浮间距与底部安全区。 */
+  --tab-bar-height: calc(132rpx + max(0rpx, env(safe-area-inset-bottom)));
 
   /* 磨砂玻璃：浮在滚动内容上方的控件（搜索框等），半透明白 + 背景模糊 + 细描边。 */
   --glass-bg: rgba(255, 255, 255, 0.6);
@@ -152,6 +152,12 @@ page {
   --shadow-float: 0 12rpx 24rpx rgba(0, 0, 0, 0.15);
   --shadow-modal: 0 20rpx 60rpx rgba(0, 0, 0, 0.25);
 
+  /* 动效：曲线和时长。 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-fast: 200ms;
+  --duration-sheet: 400ms;
+
   /* 细分割线（弹窗分隔、缩放条）。 */
   --color-divider: #d5d5d6;
 
@@ -222,6 +228,7 @@ page {
 
 @import '/packages/weui/weui-wxss/dist/style/weui.wxss';
 @import "./pages/public/wxss/iconfont.wxss";
+@import "./pages/public/wxss/iconfont-sticker.wxss";
 
 /* tab 页底部占位：给自定义 tabBar 让出位置 */
 .tab-bar-spacer {

@@ -91,3 +91,13 @@
   margin-top: var(--space-md);
   text-align: center;
 }
+
+/* 「关联到页面」按钮包在 picker 里，picker 要和旁边的按钮一样平分底栏 */
+.link-picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.link-picker .form-button {
+  width: 100%;
+}

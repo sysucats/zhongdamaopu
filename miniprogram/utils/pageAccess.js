@@ -114,15 +114,22 @@ async function blockPage(page) {
   });
 }
 
+// 守卫判定完成前页面不渲染任何内容：applyPageAccess 给每个页面注入 accessReady=false，
+// 页面根节点用 wx:if="{{accessReady}}" 门控，放行后才由 runGuarded 置为 true。
+const READY_KEY = "accessReady";
+
 async function runGuarded(page, rule, run) {
   const allowed = await ensureChecked(page, rule);
   if (!allowed) {
+    if (page.data[READY_KEY]) page.setData({ [READY_KEY]: false });
     return blockPage(page);
   }
+  if (!page.data[READY_KEY]) page.setData({ [READY_KEY]: true });
   return run();
 }
 
 export function applyPageAccess(options) {
+  options.data = { [READY_KEY]: false, ...(options.data || {}) };
   for (const lifecycle of ["onLoad", "onShow"]) {
     const original = options[lifecycle];
     options[lifecycle] = function (...args) {

@@ -83,7 +83,10 @@ module.exports = async (ctx) => {
 
 
     const { result: sourceCat } = await db.collection('cat').findOne({ _id: sourceIdArg, deleted: { $ne: 1 } });
-    const { result: targetCat } = await db.collection('cat').findOne({ _id: targetIdArg, deleted: { $ne: 1 } });
+    // 软删除的猫仍可能有双向关系，仅解除关系时允许读取它。
+    const targetQuery = { _id: targetIdArg };
+    if (op !== 'remove') targetQuery.deleted = { $ne: 1 };
+    const { result: targetCat } = await db.collection('cat').findOne(targetQuery);
 
     if (!sourceCat || !targetCat) {
       return { result: false, msg: '猫咪ID无效，未找到对应记录' };

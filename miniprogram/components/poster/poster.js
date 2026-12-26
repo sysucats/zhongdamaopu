@@ -1,482 +1,328 @@
-// wx-canvas-2d - 2.0 使用文档 https://kiccer.github.io/wx-canvas-2d/
-let WxCanvas2d, Text, Image, Rect, SaveToAlbum, Debugger, canvas;
-try {
-  const wxCanvas2d = require('wx-canvas-2d');
-  WxCanvas2d = wxCanvas2d.WxCanvas2d;
-  Text = wxCanvas2d.Text;
-  Image = wxCanvas2d.Image;
-  Rect = wxCanvas2d.Rect;
-  SaveToAlbum = wxCanvas2d.SaveToAlbum;
-  Debugger = wxCanvas2d.Debugger;
-} catch (e) {
-  console.warn('wx-canvas-2d not available, poster feature disabled:', e.message);
-  WxCanvas2d = function () {};
-  WxCanvas2d.use = function () {};
-  Text = Image = Rect = SaveToAlbum = Debugger = function () {};
-  canvas = {};
-}
-import getTempFilePath from './extends/getTempFilePath';
+// 喵ID 卡：生成正反两面，弹层里预览、换照片、保存、分享。
+// 用法：给 cat 和 coverImg，然后调 startDrawing()。绘制在 card.js，毛色在 coat.js
 import config from "../../config";
-import { getUserInfo } from "../../utils/user";
+import { getCatCommentCount } from "../../utils/comment";
+import { downloadFile, signCosUrl } from "../../utils/common";
 import { generateMpCode } from "../../utils/mpcode";
-import { signCosUrl } from "../../utils/common";
+import { getPhotoPopWeight } from "../../utils/page";
+import { convertRatingList } from "../../utils/rating";
+import { getUserInfo } from "../../utils/user";
+import { drawCard, WIDTH, HEIGHT } from "./card";
+import palette from "./palette";
 
-if (WxCanvas2d.use) {
-  WxCanvas2d.use(SaveToAlbum)
-  WxCanvas2d.use(Debugger)
-  WxCanvas2d.use(getTempFilePath)
-}
-if (!canvas) canvas = new WxCanvas2d()
+const EXPORT_SCALE = 2;
+// 「换照片」在这么多张里轮换
+const PHOTO_POOL = 30;
+// cat.adopt 的取值，见 config.cat_status_adopt
+const ADOPTED = 1;
+
+const joinText = value => (Array.isArray(value) ? value.join('，') : value || '').trim();
 
 Component({
-    /**
-     * 组件的属性列表
-     */
-    properties: {
-        cat: {
-            type: Object,
-            value: null,
-            observer(newVal, oldVal) {
-                if (oldVal && oldVal !== newVal) {
-                    wx.removeStorageSync(`poster_${oldVal._id}_${this.data.coverImg?._id}`);
-                }
-            }
-        },
-        coverImg: {
-            type: Object,
-            value: null,
-            // 监听coverImg，换了一张图片就要清除之前的缓存
-            observer(newVal, oldVal) {
-                if (oldVal && (!newVal || oldVal._id !== newVal._id)) {
-                    wx.removeStorageSync(`poster_${this.data.cat?._id}_${oldVal._id}`);
-                }
-            }
-        },
-        adopt_desc: {
-            type: Object,
-            value: config.cat_status_adopt
-        },
-        text_cfg: {
-            type: Object,
-            value: config.text
-        },
+  properties: {
+    cat: { type: Object, value: null },
+    coverImg: { type: Object, value: null },
+    picked: Boolean,   // coverImg 是用户自己选的，不给换照片
+  },
+
+  data: {
+    show: false,
+    front: '',
+    back: '',
+    flipped: false,
+    changing: false,
+    canChange: false,
+  },
+
+  lifetimes: {
+    created() {
+      // 每次打开、换照片都加一，旧的异步结果回来时对不上就丢弃
+      this._task = 0;
+      this._files = {};
     },
-
-    /**
-     * 组件的初始数据
-     */
-    data: {
-        posterWidth: 650,       // 与poster.wxss中的canvas宽度一致
-        posterHeight: 1000,     // 与poster.wxss中的canvas高度一致
-        primaryColor: '',       // 主色调, 可与app.wxss中的--color-primary保持一致
-        fontColor: ''           // tag字体颜色
+    detached() {
+      this._task++;
     },
+  },
 
-    lifetimes: {
-        async attached() {
-            // 在组件实例进入页面节点树时执行
-            canvas.debugger = true // open debugger
-
-            // 颜色中介，如果需要自定义，请在 poster.wxml 中修改id为 color-thief 的view的color样式，建议保持与app.wxss中的--color-primary保持一致
-            // 如果需要进一步自定义，建议在app.wxss中新建颜色变量
-            const query = wx.createSelectorQuery().in(this);
-            query.select('#color-thief').fields({ computedStyle: ['color', 'backgroundColor'] }, res => {
-                this.setData({
-                    primaryColor: res.backgroundColor,
-                    fontColor: res.color
-                });
-            }).exec();
-
-            // 加载自定义字体 wx-canvas-2d默认为'sans-serif'
-            // wx.loadFontFace({
-            //     family: 'TencentSans',
-            //     source: 'url("https://h5app.qq.com/act/TEG/tencent_font_switch_w7w3/fonts/TencentSans-W3.woff2")',
-            //     scopes: ['webview', 'native'],
-            //     success: (res) => {
-            //         canvas.fontFamily = 'TencentSans'
-            //     },
-            //     fail: (res) => {
-            //         console.log(res)
-            //     },
-            //     complete: (res) => {
-            //         console.log(res.status)
-            //     }
-            // })
-
-            // 创建画布
-            setTimeout(() => {
-                canvas.create({
-                    query: '.poster-canvas', // 必传，canvas元素的查询条件
-                    rootWidth: 750, // 参考设备宽度 (即开发时UI设计稿的宽度，默认375，可改为750)
-                    bgColor: '#fff', // 背景色，默认透明
-                    component: this, // 自定义组件内需要传 this
-                    radius: 20 // 海报图圆角，如果不需要可不填
-                })
-            }, 200)
-        },
-
-        detached() {
-            // 在组件实例被从页面节点树移除时执行
+  methods: {
+    async startDrawing() {
+      const { cat, coverImg, picked } = this.data;
+      if (!cat || !cat._id) return;
+      const task = ++this._task;
+      this._queue = Promise.resolve();
+      this._photos = coverImg ? [coverImg] : [];
+      this._index = 0;
+      this._loadingPhotos = picked && coverImg ? null : this.loadPhotos(cat._id, task);
+      this.setData({ show: true, front: '', back: '', flipped: false, changing: false, canChange: false });
+      try {
+        // 没有封面的猫，等照片列表回来用第一张
+        if (!coverImg) await this._loadingPhotos;
+        if (task !== this._task) return;
+        if (!this._photos.length) {
+          this.close();
+          wx.showToast({ title: '还没有照片，先拍一张吧', icon: 'none' });
+          return;
         }
+        const [info, codeUrl] = await Promise.all([this.buildInfo(cat), generateMpCode(cat)]);
+        if (task !== this._task) return;
+        this._info = info;
+        this._codeUrl = codeUrl;
+        const front = await this.renderFront();
+        if (task !== this._task) return;
+        this.setData({ front });
+        const back = await this.render('back', info);
+        if (task === this._task) this.setData({ back });
+      } catch (err) {
+        console.error('[喵ID]', err);
+        if (task !== this._task) return;
+        this.close();
+        wx.showToast({ title: '生成失败，稍后再试', icon: 'none' });
+      }
     },
 
-    /**
-     * 组件的方法列表
-     */
-    methods: {
-        // 开始生成海报
-        async startDrawing() {
-            // 先检查平台, 其余平台个别会有问题，总体还ok随时删减支持设备
-            const { platform } = await wx.getSystemInfo();
-            if (!['ios', 'devtools', 'android', 'mac', 'ohos', 'windows'].includes(platform)) {
-                await wx.showModal({
-                    title: '暂不支持此平台',
-                    content: '请到手机端体验~(^・ω・^ )',
-                    mask: true,
-                    showCancel: false,
-                    confirmColor: '#222',
-                });
-                return false;
-            }
-            if (!this.properties.cat) return;
-            if (!this.properties.coverImg) {
-                wx.showToast({
-                  title: '缺少封面图片，可以在相册里点击照片生成哦',
-                  icon: 'none'
-                });
-                return;
-            }
+    // 可以换的照片：精选优先，没有精选就用最近的
+    async loadPhotos(cat_id, task) {
+      try {
+        const photo = getApp().cloud.db.collection('photo');
+        const options = {
+          projection: { _id: 1, photo_id: 1, photo_compressed: 1, photographer: 1, _openid: 1 },
+          sort: { mdate: -1 },
+          limit: PHOTO_POOL,
+        };
+        let { result } = await photo.find({ cat_id, verified: true, best: true }, options);
+        if (!result || !result.length) ({ result } = await photo.find({ cat_id, verified: true }, options));
+        if (task !== this._task) return;
+        const current = this._photos[0];
+        this._photos.push(...(result || []).filter(p => !current || p._id !== current._id));
+        this.setData({ canChange: this._photos.length > 1 });
+      } catch (err) {
+        console.warn('[喵ID] 照片列表加载失败', err);
+      }
+    },
 
-            wx.showLoading({ title: '生成ing...', mask: true });
-
-            const { cat, coverImg } = this.properties;
-            console.log('Cat:', cat);
-
-            // 检查缓存
-            // 使用正确的_id (确信)
-            if (this.checkCache(cat._id, coverImg._id)) {
-                wx.hideLoading();
-                return;
-            }
-            // 先有码
-            await generateMpCode(cat);
-            // 配置和尺寸
-            const drawingConfig = await this.drawingConfig(cat);
-
-            // 开始绘制
-            this.executeDrawing(drawingConfig)
-                .then(() => this.saveAndShareImage(cat._id, coverImg._id))
-                .catch(err => {
-                    wx.showToast({ title: '生成失败(×﹏×)', icon: 'error' });
-                    console.error(err);
-                });
+    async buildInfo(cat) {
+      const [notes, fans, weight] = await Promise.all([
+        cat.comment_count !== undefined ? cat.comment_count : getCatCommentCount(cat._id).catch(() => 0),
+        cat.follow_count !== undefined ? cat.follow_count : this.countFans(cat._id),
+        getPhotoPopWeight(),
+      ]);
+      const rawNo = cat._no || '';
+      const no = /^c[0-9]+$/.test(rawNo) ? rawNo.slice(1).padStart(3, '0') : rawNo;
+      const traits = joinText(cat.characteristics);
+      const habit = joinText(cat.habit);
+      const photos = cat.photo_count_total || 0;
+      const { genealogy, detail_cat } = config.text;
+      const adopt = config.cat_status_adopt[cat.adopt];
+      const rating = cat.rating && cat.rating.count && cat.rating.scores ? cat.rating : null;
+      return {
+        seed: cat._id,
+        no,
+        name: cat.name || '',
+        colour: cat.colour,
+        gender: cat.gender,
+        sterilized: !!cat.sterilized,
+        star: !!cat.to_star,
+        // 正面只标值得让人看到的状态；「未领养」「待绝育」是默认情况，不写，详情页里有
+        tag: cat.to_star ? genealogy.to_star_tip : (adopt === config.cat_status_adopt_target ? adopt : ''),
+        // 背面接在花色、地点后面
+        states: [cat.sterilized && detail_cat.sterilized_true, !cat.to_star && cat.adopt === ADOPTED && adopt].filter(Boolean),
+        facts: [cat.colour, cat.area].filter(Boolean).join('　'),
+        trait: (habit || traits).split(/[，。、；！\s]+/).filter(Boolean).slice(0, 2).join('，'),
+        intro: [traits, habit].filter(Boolean).map(t => t.replace(/\s*\n+\s*/g, '，').replace(/\s+/g, ' ').replace(/[，。！；\s]+$/, '') + '。').join(''),
+        rating: rating && {
+          avg: rating.avgScoreDisp || Number(rating.avgScore || 0).toFixed(1),
+          list: convertRatingList(rating.scores).sort((a, b) => (a.key < b.key ? -1 : 1)),
         },
+        photos,
+        notes,
+        fans,
+        heat: (cat.popularity || 0) + photos * weight,
+        appName: config.text.app_name,
+      };
+    },
 
-        // 检查缓存
-        checkCache(catId, coverId) {
-            // 检查缓存中是否有海报图片路径
-            const cachedPosterPath = wx.getStorageSync(`poster_${catId}_${coverId}`);
-            if (cachedPosterPath) {
-                wx.showShareImageMenu({
-                    path: cachedPosterPath,
-                    success: () => {
-                        wx.showToast({ title: '搞定(^・ω・^ )', icon: 'success' });
-                    },
-                    fail: (err) => {
-                        console.log(err);
-                    }
-                });
-                return true;
-            }
-            return false;
-        },
-        // 测量文本宽度
-        measureTextWidth(text, fontSize, fontWeight = '', fontFamily = canvas.fontFamily) {
-            const originalFont = canvas.ctx.font; // 保存原始字体样式
-            canvas.ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`; // 设置新的字体样式
+    async countFans(cat_id) {
+      try {
+        const { result } = await getApp().cloud.db.collection('user').count({ followCats: cat_id });
+        return result || 0;
+      } catch (err) {
+        console.warn('[喵ID] 粉丝数加载失败', err);
+        return 0;
+      }
+    },
 
-            const width = canvas.ctx.measureText(text).width; // 测量文本宽度
-            canvas.ctx.font = originalFont; // 恢复原始字体样式
-
-            return width;
-        },
-
-        // 海报配置
-        async drawingConfig(cat) {
-            // 海报配置
-            const { text_cfg, coverImg } = this.properties;
-            if (coverImg && !coverImg.userInfo) {
-                coverImg.userInfo = (await getUserInfo(coverImg._openid)).userInfo;
-            }
-            // 领养状态 未知 时，显示 持续流浪中
-            const adopt_desc = (cat.adopt === undefined || cat.adopt === null) ? "持续流浪中" : this.properties.adopt_desc[cat.adopt];
-            const sterilized = cat.sterilized ? text_cfg.detail_cat.sterilized_true : text_cfg.detail_cat.sterilized_false;
-            const to_star = text_cfg.genealogy.to_star_tip;
-
-            // photoPopWeight如何获取？
-            const photoPopWeight = 10;
-            const popularityScore = cat.popularity + (cat.photo_count_total ? cat.photo_count_total * photoPopWeight : 0);
-
-            const photographer = text_cfg.genealogy.photo_by_tip + (coverImg.photographer || (coverImg.userInfo ? coverImg.userInfo.nickName : text_cfg.genealogy.photo_by_unknow_tip));
-
-            // 有关尺寸
-            const coverHeight = 600;    // 封面高度
-            const coverWidth = 600;     // 封面宽度
-            const tagBgHeight = 30;     // 标签背景高度
-            // 字体大小
-            const name = 40;            // 名字
-            const name_width = 450;     // 名字最大宽度
-            const title = 28;           // app
-            const desc = 20;            // solgan、摄影师
-            const tag = 16;             // 标签
-            const lineHeight_n = 8;     // 行间距
-
-            // 测量文字宽度
-            const adoptDescWidth = this.measureTextWidth(adopt_desc, tag);
-            const sterilizedWidth = this.measureTextWidth(sterilized, tag);
-            const popularityScoreWidth = this.measureTextWidth(popularityScore, desc);
-            const to_starWidth = this.measureTextWidth(to_star, tag);
-            // 标签padding
-            const tagPadding = 7.5;
-
-            return {
-                text_cfg,
-                coverImg,
-                popularityScore,
-                adopt_desc,
-                sterilized,
-                to_star,
-                photographer,
-                coverHeight,
-                coverWidth,
-                tagBgHeight,
-                name,
-                name_width,
-                title,
-                desc,
-                tag,
-                lineHeight_n,
-                adoptDescWidth,
-                sterilizedWidth,
-                to_starWidth,
-                popularityScoreWidth,
-                tagPadding
-            };
-        },
-
-        // 执行绘制
-        async executeDrawing(config) {
-            const { text_cfg, coverImg, popularityScore, adopt_desc, sterilized, to_star, photographer, coverHeight, coverWidth, tagBgHeight, name, name_width, title, desc, tag, lineHeight_n, adoptDescWidth, sterilizedWidth, to_starWidth, popularityScoreWidth, tagPadding } = config;
-            const { cat } = this.properties;
-            // 标签的初始位置
-            let tagX = 50;
-
-            // 如果有性别，调整标签的位置
-            if (cat.gender) {
-                tagX += 50;
-            }
-
-            // 绘制海报
-            const series = [
-                // 大图
-                {
-                    type: Image,
-                    url: '/pages/public/images/card/poster_bg.png',
-                    x: 0,
-                    y: 0,
-                    width: 650,
-                    height: 1000,
-                    mode: 'aspectFill',
-                    zIndex: 999
-                }, {
-                    type: Image,
-                    url: coverImg.photo_compressed || coverImg.photo_id,
-                    x: 25,
-                    y: 25,
-                    width: coverWidth,
-                    height: coverHeight,
-                    mode: 'aspectFill'
-                },
-                // 摄影师
-                {
-                    type: Rect,
-                    x: 25,
-                    y: 595,
-                    width: coverWidth,
-                    height: 30,
-                    bgColor: 'rgba(34, 34, 34, 0.4)'
-                }, {
-                    type: Text,
-                    text: photographer,
-                    x: 25,
-                    y: 595,
-                    fontSize: desc,
-                    width: coverWidth,     // 名字最大宽度
-                    ellipsis: 1,    // 超出部分显示省略号
-                    lineHeight: 30,
-                    align: 'center',
-                    color: 'rgba(255, 255, 255, 0.4)'
-                },
-                // 猫猫信息
-                {
-                    type: Text,
-                    text: cat.name,
-                    flag: 'name',
-                    x: 50,
-                    y: 640,
-                    fontSize: name,
-                    lineHeight: name * 1.6,
-                    width: name_width,
-                    ellipsis: 1,    // 超出部分显示省略号
-                    color: '#222',
-                    fontWeight: 'bold'
-                }, {
-                    type: Image,
-                    url: '/pages/public/images/card/card/pop.png',
-                    x: this.data.posterWidth - tagPadding * 2 - popularityScoreWidth - 85,
-                    y: 657,
-                    height: 20,
-                    width: 35,
-                    mode: 'aspectFit'
-                }, {
-                    type: Text,
-                    text: popularityScore,
-                    x: 0 - tagPadding,
-                    y: 657.5,
-                    width: coverWidth,
-                    lineHeight: desc,
-                    align: 'right',
-                    fontSize: desc,
-                    color: '#222'
-                },
-                // 判断性别是否有记录,没有的话此时wx-canvas-2d debugger会报错，但不影响使用
-                cat.gender ? {
-                    type: Image,
-                    url: cat.gender === '公' ? '/pages/public/images/card/card/male.png'
-                        : cat.gender === '母' ? '/pages/public/images/card/card/female.png'
-                            : '/pages/public/images/card/card/cat.png',
-                    x: 50,
-                    y: 705,
-                    width: 30,
-                    height: 30
-                } : null,
-                // 领养 & 绝育 & 喵星的标签
-                {
-                    type: Rect,
-                    x: tagX,
-                    y: 705,
-                    width: adoptDescWidth + tagPadding * 2,
-                    height: tagBgHeight,
-                    bgColor: this.data.primaryColor,
-                    radius: tagBgHeight / 2
-                }, {
-                    type: Text,
-                    text: adopt_desc,
-                    x: tagX,
-                    y: 705 + tag / 2,
-                    width: adoptDescWidth + tagPadding * 2,
-                    fontSize: tag,
-                    ellipsis: 1,
-                    align: 'center',
-                    fontWeight: 'bold',
-                    color: this.data.fontColor
-                }, {
-                    type: Rect,
-                    x: tagX + 10 + adoptDescWidth + tagPadding * 2,
-                    y: 705,
-                    width: sterilizedWidth + tagPadding * 2,
-                    height: tagBgHeight,
-                    bgColor: this.data.primaryColor,
-                    radius: tagBgHeight / 2
-                }, {
-                    type: Text,
-                    text: sterilized,
-                    x: tagX + 10 + adoptDescWidth + tagPadding * 2,
-                    y: 705 + tag / 2,
-                    width: sterilizedWidth + tagPadding * 2,
-                    fontSize: tag,
-                    ellipsis: 1,
-                    align: 'center',
-                    fontWeight: 'bold',
-                    color: this.data.fontColor
-                },
-                cat.to_star ? {
-                    type: Rect,
-                    x: tagX + 20 + sterilizedWidth + tagPadding * 2 + adoptDescWidth + tagPadding * 2,
-                    y: 705,
-                    width: to_starWidth + tagPadding * 2,
-                    height: tagBgHeight,
-                    bgColor: '#888',
-                    radius: tagBgHeight / 2
-                } : null,
-                cat.to_star ? {
-                    type: Text,
-                    text: to_star,
-                    x: tagX + 20 + sterilizedWidth + tagPadding * 2 + adoptDescWidth + tagPadding * 2,
-                    y: 705 + tag / 2,
-                    width: to_starWidth + tagPadding * 2,
-                    fontSize: tag,
-                    ellipsis: 1,
-                    align: 'center',
-                    fontWeight: 'bold',
-                    color: '#fff'
-                } : null,
-                // 这里是分界线
-                {
-                    type: Text,
-                    text: text_cfg.app_name,
-                    x: 50,
-                    y: 790,
-                    fontSize: title,
-                    lineHeight: title * 1.8,
-                    color: '#222'
-                }, {
-                    type: Text,
-                    text: text_cfg.detail_cat.slogan1,
-                    x: 50,
-                    y: 790 + title * 1.8,
-                    fontSize: desc,
-                    lineHeight: desc + lineHeight_n,
-                    color: '#777'
-                }, {
-                    type: Text,
-                    text: text_cfg.detail_cat.slogan2,
-                    x: 50,
-                    y: 790 + title * 1.8 + desc + lineHeight_n,
-                    fontSize: desc,
-                    lineHeight: desc + lineHeight_n,
-                    color: '#777'
-                }, {
-                    type: Image,
-                    url: await signCosUrl(cat.mpcode),
-                    x: 480,
-                    y: 785,
-                    width: 120,
-                    height: 120,
-                    radius: 20
-                }
-            ]
-            // 过滤无效的元素
-            const validSeries = series.filter(item => item && item.type);
-            return canvas.draw({ series: validSeries }).then(() => {
-                wx.hideLoading();
-            });
-        },
-
-        // 保存并分享图片
-        async saveAndShareImage(catId, coverId) {
-            const url = await canvas.getTempFilePath({
-                destWidth: this.data.posterWidth,
-                destHeight: this.data.posterHeight,
-            });
-            // console.log(url);
-            wx.setStorageSync(`poster_${catId}_${coverId}`, url);
-            wx.showShareImageMenu({
-                path: url,
-                success: () => {
-                    wx.showToast({ title: '搞定(^・ω・^ )', icon: 'success' });
-                }
-            });
+    // 封面图只带地址，署名要回照片表查；优先照片上填的署名，其次上传者的昵称，都没有算匿名。查询失败返回空，不署名
+    async photographerOf(photo) {
+      if (photo.photographer) return photo.photographer;
+      const nickName = photo.userInfo && photo.userInfo.nickName;
+      if (nickName) return nickName;
+      try {
+        let record = photo;
+        if (!record._openid && record._id) {
+          ({ result: record } = await getApp().cloud.db.collection('photo').findOne({ _id: photo._id }));
         }
-    }
-})
+        if (!record) return '';
+        if (record.photographer) return record.photographer;
+        const user = record._openid && await getUserInfo(record._openid);
+        return (user && user.userInfo && user.userInfo.nickName) || config.text.genealogy.photo_by_unknow_tip;
+      } catch (err) {
+        console.warn('[喵ID] 拍摄者加载失败', err);
+        return '';
+      }
+    },
+
+    async renderFront() {
+      const photo = this._photos[this._index];
+      const [photoFile, codeFile, photographer] = await Promise.all([
+        this.photoFile(photo),
+        this.localFile(this._codeUrl),
+        this.photographerOf(photo),
+      ]);
+      const credit = photographer && config.text.genealogy.photo_by_tip + photographer;
+      return this.render('front', { ...this._info, credit }, { photo: photoFile, code: codeFile });
+    },
+
+    // 压缩图只有 500 像素，铺满卡片会糊，先用原图；原图拿不到再退回压缩图
+    async photoFile(photo) {
+      try {
+        return await this.localFile(await signCosUrl(photo.photo_id));
+      } catch (err) {
+        if (!photo.photo_compressed) throw err;
+        console.warn('[喵ID] 原图加载失败，改用压缩图', err);
+        return this.localFile(await signCosUrl(photo.photo_compressed));
+      }
+    },
+
+    // 同一地址本次页面内只下载一次；失败的不留，下次可重试
+    localFile(url) {
+      if (!this._files[url]) {
+        this._files[url] = downloadFile(url).then(res => {
+          if (!res.tempFilePath || (res.statusCode && res.statusCode !== 200)) throw new Error('图片下载失败 ' + res.statusCode);
+          return res.tempFilePath;
+        }).catch(err => {
+          delete this._files[url];
+          throw err;
+        });
+      }
+      return this._files[url];
+    },
+
+    // 正反两面共用一张画布，排队画
+    render(side, info, files = {}) {
+      const run = this._queue.then(async () => {
+        const canvas = await this.getCanvas();
+        const images = {};
+        await Promise.all(Object.keys(files).map(async key => {
+          images[key] = await this.loadImage(canvas, files[key]);
+        }));
+        drawCard(canvas, side, info, images);
+        const { tempFilePath } = await wx.canvasToTempFilePath({
+          canvas,
+          x: 0,
+          y: 0,
+          width: canvas.width,
+          height: canvas.height,
+          destWidth: canvas.width,
+          destHeight: canvas.height,
+          fileType: 'png',
+        });
+        return tempFilePath;
+      });
+      this._queue = run.catch(() => {});
+      return run;
+    },
+
+    getCanvas() {
+      if (this._canvas) return Promise.resolve(this._canvas);
+      return new Promise((resolve, reject) => {
+        this.createSelectorQuery().select('.card-canvas').node(res => {
+          if (!res || !res.node) {
+            reject(new Error('画布未就绪'));
+            return;
+          }
+          const canvas = res.node;
+          canvas.width = WIDTH * EXPORT_SCALE;
+          canvas.height = HEIGHT * EXPORT_SCALE;
+          this._canvas = canvas;
+          resolve(canvas);
+        }).exec();
+      });
+    },
+
+    loadImage(canvas, src) {
+      return new Promise((resolve, reject) => {
+        const image = canvas.createImage();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('图片加载失败 ' + src));
+        image.src = src;
+      });
+    },
+
+    flip() {
+      if (this.data.back) this.setData({ flipped: !this.data.flipped });
+    },
+
+    async changePhoto() {
+      if (this.data.changing || !this.data.front || !this.data.canChange) return;
+      const task = this._task;
+      const previous = this._index;
+      this._index = (previous + 1) % this._photos.length;
+      this.setData({ changing: true });
+      try {
+        const front = await this.renderFront();
+        if (task === this._task) this.setData({ front, changing: false });
+      } catch (err) {
+        console.error('[喵ID] 换照片失败', err);
+        if (task !== this._task) return;
+        this._index = previous;
+        this.setData({ changing: false });
+        wx.showToast({ title: '照片加载失败，稍后再试', icon: 'none' });
+      }
+    },
+
+    // 保存、分享都针对当前朝上的那一面
+    currentFile() {
+      if (this.data.changing) return '';
+      return this.data.flipped ? this.data.back : this.data.front;
+    },
+
+    save() {
+      const filePath = this.currentFile();
+      if (!filePath) return;
+      wx.saveImageToPhotosAlbum({
+        filePath,
+        success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
+        fail: err => {
+          if (/auth/.test(err.errMsg || '')) {
+            wx.showModal({
+              title: '需要相册权限',
+              content: '去设置里允许保存到相册',
+              confirmText: '去设置',
+              confirmColor: palette.confirm,
+              success: res => { if (res.confirm) wx.openSetting(); },
+            });
+          } else if (!/cancel/.test(err.errMsg || '')) {
+            wx.showToast({ title: '保存失败，稍后再试', icon: 'none' });
+          }
+        },
+      });
+    },
+
+    share() {
+      const path = this.currentFile();
+      if (!path) return;
+      wx.showShareImageMenu({
+        path,
+        fail: err => {
+          if (!/cancel/.test(err.errMsg || '')) wx.showToast({ title: '分享失败，可以先保存图片', icon: 'none' });
+        },
+      });
+    },
+
+    close() {
+      this._task++;
+      this.setData({ show: false });
+    },
+  },
+});

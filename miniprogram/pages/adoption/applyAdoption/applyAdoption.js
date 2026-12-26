@@ -30,6 +30,8 @@ function canResubmit(status) {
 
 Page({
   data: {
+    // 权限与可申请状态确认完之前不渲染页面内容
+    ready: false,
     cat: {},
     existing: null,
     form: {
@@ -80,6 +82,10 @@ Page({
 
     // 查询本人对该猫的历史申请：进行中则只展示状态，被拒才允许重新提交
     await this.loadMyApplication();
+
+    // 到这里才确认当前用户可申请、且没有进行中的申请，之前页面保持空白，
+    // 避免默认表单先于权限判定渲染出来
+    this.setData({ ready: true });
 
     // 预填昵称（被拒重交时已预填上次的称呼，则不覆盖）
     if (!this.data.form.applicant_name) {

@@ -63,12 +63,13 @@
                  is-new-cat="{{isNewMode && !selectedCat}}"
                  bind:catCreated="onCatCreated"
                  bind:catUpdated="onCatUpdated"
+                 bind:dirtyChange="onInfoDirtyChange"
                  bind:modeChange="onInfoTabModeChange"></cat-info-tab>
 
     <!-- 浮动添加按钮 -->
     <view class="floating-actions">
       <!-- 主按钮 -->
-      <view class="iconfont {{activeTab === 'info' && (selectedCat || isNewMode) ? 'icon-check' : 'icon-circle-plus'}} cat-manage-action"
+      <view class="iconfont {{activeTab === 'info' && (selectedCat || isNewMode) ? 'icon-check' : 'icon-circle-plus'}} cat-manage-action {{activeTab === 'info' && (selectedCat || isNewMode) && !infoDirty ? 'is-disabled' : ''}}"
             bindtap="handleActionButtonClick"></view>
     </view>
   </view>

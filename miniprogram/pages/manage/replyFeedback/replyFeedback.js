@@ -2,6 +2,7 @@
 import { formatDate } from "../../../utils/utils";
 import { sendReplyNotice } from "../../../utils/msg";
 import { checkAuth, getUserInfo } from "../../../utils/user";
+import { setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 
 const app = getApp();
@@ -14,6 +15,7 @@ Page({
     feedback: undefined,
     maxlength: 300,
     length: 0,
+    dirty: false,
   },
 
   /**
@@ -33,7 +35,7 @@ Page({
       _id: options.fb_id
     })
     if (!result.userInfo) {
-      result.userInfo = (await getUserInfo(result.openid)).userInfo;
+      result.userInfo = (await getUserInfo(result.openid))?.userInfo;
     }
 
     result.openDateStr = formatDate(result.openDate, "yyyy-MM-dd hh:mm:ss");
@@ -48,6 +50,7 @@ Page({
     this.setData({
       length: inputData.length
     })
+    setUnsaved(this, !!inputData.trim());
   },
 
   async bindReply(e) {
@@ -77,6 +80,8 @@ Page({
       console.log("[bindReply] - sendReplyNotice res", res);
       console.log("code:", res.apiResponse.errCode)
       const that = this;
+      // 下面不管成功失败都会自动返回，不用再拦
+      setUnsaved(this, false);
       if (res.apiResponse.errCode == 0) {
         // 记录一下回复的内容和时间
         await api.curdOp({

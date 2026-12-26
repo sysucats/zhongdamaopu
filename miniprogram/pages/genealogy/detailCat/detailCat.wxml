@@ -237,6 +237,9 @@
           </view>
         </scroll-view>
       </view>
+
+      <!-- 猫猫表情包（个性化：浏览/上传/保存，先审后发） -->
+      <stickerBoard catId="{{cat._id}}" isManager="{{is_manager}}" />
     </view>
   </view>
   <!-- info end -->

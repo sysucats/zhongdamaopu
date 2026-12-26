@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "火眼金睛",
+  "usingComponents": {
+    "game-rank": "/components/gameRank/gameRank"
+  }
+}

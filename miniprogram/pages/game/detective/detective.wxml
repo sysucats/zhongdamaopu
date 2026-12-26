@@ -1,0 +1,343 @@
+<!-- pages/game/detective/detective.wxml —— 猫谱侦探：每日委托 / 推理笔记 / 揭晓 -->
+<view class="detective-page game-page" wx:if="{{accessReady}}">
+
+  <!-- 加载中 -->
+  <view wx:if="{{status === 'loading'}}" class="state-box">
+    <image class="state-loading" src="/pages/public/images/system/loading.gif"></image>
+    <view class="state-text">正在拆开今天的委托…</view>
+  </view>
+
+  <!-- 加载失败 -->
+  <view wx:elif="{{status === 'error'}}" class="state-box">
+    <view class="state-title">委托书没拿到</view>
+    <view class="state-text">{{errorText || '请检查网络后再试'}}</view>
+    <button class="primary-btn state-btn" bindtap="retryLoad">再试一次</button>
+  </view>
+
+  <!-- 今日题库不足 -->
+  <view wx:elif="{{status === 'insufficient'}}" class="state-box">
+    <view class="state-title">今日题库不足</view>
+    <view class="state-text">今天的猫猫资料还不够出题，明天再来接新委托吧。</view>
+  </view>
+
+  <!-- 资料调整，今日暂停 -->
+  <view wx:elif="{{status === 'paused'}}" class="state-box">
+    <view class="state-title">今日委托已暂停</view>
+    <view class="state-text">{{pausedReason || '今日题目资料有调整，暂停开放，明天再来吧。'}}</view>
+  </view>
+
+  <!-- 开局 / 推理 -->
+  <block wx:elif="{{status === 'ready' || status === 'playing'}}">
+    <view class="page-body page-body--bar">
+      <view class="hero">
+        <view class="hero-line">
+          <text class="hero-title">猫谱侦探</text>
+          <view class="hero-pill">{{dateLabel}}</view>
+          <view class="rank-entry" bindtap="openRank" aria-role="button" aria-label="查看今日破案榜">
+            <text class="iconfont icon-receipt-yuan"></text>
+            <text>今日榜</text>
+            <text class="iconfont icon-chevron-right"></text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{status === 'ready'}}" class="intro">从全校猫咪里找出今天的谜底，猜错会揭晓更多线索。</view>
+
+      <view wx:if="{{initialClue && initialClue.photoUrl}}" class="initial-clue {{clueCollapsed ? 'is-collapsed' : ''}}">
+        <view class="initial-clue-head"><view class="initial-clue-head-main"><text class="initial-clue-title">初始线索</text><text class="initial-clue-note">一块撕下的照片</text></view><view class="clue-toggle" bindtap="toggleClueCollapsed">{{clueCollapsed ? '展开线索' : '收起线索'}}</view></view>
+        <block wx:if="{{!clueCollapsed}}"><view class="clue-piece clue-corner-{{initialClue.corner}} {{clueReady ? 'clue-ready' : ''}}"><view class="clue-canvas"><image class="torn-photo-base" src="{{initialClue.photoUrl}}" mode="aspectFill"></image><image class="torn-photo-mask mask-rotate-{{initialClue.maskRotation}}" src="{{initialClue.maskUrl}}" mode="scaleToFill" bindload="onInitialClueMaskLoad"></image></view></view></block>
+      </view>
+
+      <!-- 侦探笔记：每次猜测一行，对上的属性直接揭示，错的属性随机揭示一条 -->
+      <view wx:if="{{history.length}}" class="note-table">
+        <view class="nt-row nt-head">
+          <view class="nt-cell nt-cat">猫咪</view>
+          <view class="nt-cell" wx:for="{{fieldDefs}}" wx:key="key">{{item.label}}</view>
+        </view>
+        <view class="nt-row" wx:for="{{history}}" wx:key="step">
+          <view class="nt-cell nt-cat">{{item.name}}</view>
+          <view class="nt-cell" wx:for="{{item.marks}}" wx:for-item="m" wx:key="key">
+            <view class="mark {{m.state === 'ok' ? 'is-ok' : (m.state === 'wrong' ? 'is-wrong' : 'is-unknown')}}">
+              <text class="mark-sign">{{m.state === 'ok' ? '✓' : (m.state === 'wrong' ? '×' : '?')}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 候选猫：未搜索时展示随机一批，可换一批 -->
+      <view class="section-head cand-head">
+        <view class="cand-title">
+          <text class="section-title">{{searched ? '搜索到 ' + searchTotal + ' 只' : '选一只猫'}}</text>
+          <text wx:if="{{!searched}}" class="cand-note">还剩{{attemptsLeft}}次机会，{{remainingCount}}只候选猫</text>
+        </view>
+        <view wx:if="{{!searched && hasMoreBatches}}" class="section-tools">
+          <view
+            class="switch-btn"
+            bindtap="onBatch"
+            hover-class="switch-btn--press"
+            aria-role="button"
+            aria-label="换一批候选猫"
+          >
+            <text class="iconfont icon-refresh"></text>
+            <text>随机来一批</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 搜索框 + 筛选按钮同一行：搜索直接出结果，筛选作用于随机批次和搜索结果 -->
+      <view class="search-row">
+        <view class="search-box">
+          <text class="iconfont icon-search search-box-icon"></text>
+          <input
+            class="search-input"
+            value="{{searchKeyword}}"
+            placeholder="搜索猫名或昵称"
+            placeholder-class="search-ph"
+            confirm-type="search"
+            bindinput="onSearchInput"
+            bindconfirm="onSearchConfirm"
+          />
+          <view wx:if="{{searchKeyword}}" class="search-clear" catchtap="clearSearch" aria-role="button" aria-label="清空搜索">
+            <text class="iconfont icon-x"></text>
+          </view>
+        </view>
+        <view
+          class="filter-entry {{filtersShow ? 'is-open' : (filterActive ? 'is-active' : '')}}"
+          bindtap="onFilterToggle"
+          aria-role="button"
+          aria-label="筛选候选猫"
+        >
+          <text class="iconfont icon-arrows-sort"></text>
+          <text>筛选</text>
+          <view wx:if="{{filterCampusLabel}}" class="filter-entry-badge">{{filterCampusLabel}}</view>
+        </view>
+      </view>
+
+      <view class="cand-grid" wx:if="{{gridList.length}}">
+        <view
+          wx:for="{{gridList}}"
+          wx:key="id"
+          class="cand-card {{selectedId === item.id ? 'is-picked' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelect"
+          hover-class="cand-card--press"
+          aria-role="button"
+          aria-label="{{item.name}}"
+        >
+          <view class="cand-photo-wrap">
+            <image
+              wx:if="{{item.avatarUrl}}"
+              class="cand-photo"
+              src="{{item.avatarUrl}}"
+              mode="aspectFill"
+              data-index="{{index}}"
+              binderror="onAvatarError"
+            ></image>
+            <view wx:else class="cand-photo cand-photo-empty">{{item.avatarLetter}}</view>
+            <view wx:if="{{selectedId === item.id}}" class="cand-check">
+              <text class="iconfont icon-check"></text>
+            </view>
+          </view>
+          <view class="cand-name">{{item.name}}</view>
+          <view class="cand-addr">{{item.place}}</view>
+        </view>
+      </view>
+      <view wx:elif="{{searched}}" class="cand-empty">没有匹配的猫</view>
+      <view wx:else class="cand-empty">没有符合筛选条件的猫</view>
+    </view>
+
+    <!-- 底部操作栏：查看详情 / 猜这只猫 -->
+    <view class="bottom-bar">
+      <view class="actions">
+        <button class="ghost-btn" bindtap="viewSelectedProfile" disabled="{{!selectedId}}">查看详情</button>
+        <button
+          class="primary-btn"
+          bindtap="onSubmit"
+          disabled="{{!selectedId || submitting}}"
+          loading="{{submitting}}"
+        >猜这只猫</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 结算：破案 / 未破案 -->
+  <block wx:elif="{{status === 'result'}}">
+    <view class="page-body result-page">
+      <view class="hero result-hero">
+        <view class="hero-line">
+          <text class="hero-title">{{finalStatus === 'solved' ? '破案了！' : '这题没破案'}}</text>
+          <view class="hero-pill">{{dateLabel}}</view>
+        </view>
+      </view>
+
+      <view class="result-card">
+        <view class="result-main">
+          <view class="result-photo-wrap">
+            <image
+              wx:if="{{!answerHidden && answer && answer.photoUrl}}"
+              class="result-photo"
+              src="{{answer.photoUrl}}"
+              mode="aspectFill"
+              bindtap="previewAnswerPhoto"
+            ></image>
+            <view wx:elif="{{answerHidden && initialClue && initialClue.photoUrl}}" class="result-clue-piece clue-piece clue-corner-{{initialClue.corner}}"><view class="clue-canvas"><image class="torn-photo-base" src="{{initialClue.photoUrl}}" mode="aspectFill"></image><image class="torn-photo-mask mask-rotate-{{initialClue.maskRotation}}" src="{{initialClue.maskUrl}}" mode="scaleToFill"></image></view></view>
+            <view wx:elif="{{answerHidden}}" class="result-photo result-photo-empty result-photo-hidden">已隐藏谜底</view>
+            <view wx:else class="result-photo result-photo-empty">照片没加载出来</view>
+          </view>
+          <view class="result-info">
+            <view class="result-name-badge" bindtap="viewAnswerProfile">{{answerHidden ? '**' : answer.name}}</view>
+            <view wx:if="{{!answerHidden}}" class="result-attrs">
+              <text wx:if="{{answer.campus}}" class="attr-chip">{{answer.campus}}</text>
+              <text class="attr-chip">{{answer.area}}</text>
+              <text class="attr-chip">{{answer.colour}}</text>
+              <text class="attr-chip">{{answer.gender}}</text>
+              <text wx:if="{{answer.adopt}}" class="attr-chip">{{answer.adopt}}</text>
+            </view>
+            <view class="result-note" wx:if="{{finalStatus === 'failed'}}">答案揭示，明天再来挑战吧</view>
+            <view class="result-note" wx:else>在{{solvedTimeLabel}} 锁定答案</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 猜题过程线索表：只显示对错符号，不显示具体线索值；隐藏谜底时猫名打码 -->
+      <view wx:if="{{clueRows.length}}" class="note-table result-clue">
+        <view class="nt-row nt-head">
+          <view class="nt-cell nt-cat">猫咪</view>
+          <view class="nt-cell" wx:for="{{fieldDefs}}" wx:key="key">{{item.label}}</view>
+        </view>
+        <view class="nt-row" wx:for="{{clueRows}}" wx:key="step">
+          <view class="nt-cell nt-cat">{{item.name}}</view>
+          <view class="nt-cell" wx:for="{{item.marks}}" wx:for-item="m" wx:key="key">
+            <view class="mark {{m.state === 'ok' ? 'is-ok' : (m.state === 'wrong' ? 'is-wrong' : 'is-unknown')}}">
+              <text class="mark-sign">{{m.state === 'ok' ? '✓' : (m.state === 'wrong' ? '×' : '?')}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="result-stats-card">
+        <view class="rs-item">
+          <text class="rs-num">{{attemptsUsed}}</text>
+          <text class="rs-label">{{finalStatus === 'solved' ? '次猜中' : '次尝试'}}</text>
+        </view>
+        <view class="rs-divider"></view>
+        <view class="rs-item">
+          <text class="rs-label">连续破案</text>
+          <text class="rs-num">{{streakDays}}</text>
+          <text class="rs-label">天</text>
+        </view>
+      </view>
+
+      <view class="result-actions actions">
+        <button class="ghost-btn" bindtap="toggleAnswer">{{answerHidden ? '显示谜底' : '隐藏谜底'}}</button>
+        <button class="primary-btn" open-type="share">分享战绩</button>
+      </view>
+
+      <view class="result-rank-entry" bindtap="openRank" aria-role="button" aria-label="查看今日破案榜">
+        <text>查看今日破案榜</text>
+        <text class="iconfont icon-chevron-right"></text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 今日破案榜 -->
+  <view wx:if="{{showRank}}" class="sheet-mask" bindtap="closeRank">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-head">
+        <view class="sheet-head-text">
+          <view class="sheet-title">今日破案榜</view>
+          <view class="sheet-rule">{{rankView ? rankView.rule : '步数越少越靠前，同步数先破案者优先'}}</view>
+        </view>
+        <view class="sheet-close" bindtap="closeRank" aria-role="button" aria-label="关闭榜单">
+          <text class="iconfont icon-x"></text>
+        </view>
+      </view>
+      <scroll-view scroll-y class="sheet-scroll">
+        <game-rank title="今日破案榜" scope="{{rankView ? rankView.rule : ''}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankRows}}" mine="{{rankMine}}" empty-text="今天还没有人破案" />
+
+        <view wx:if="{{rankView && !rankLoading && !rankError}}" class="rank-summary">
+          <view class="sum-cell">
+            <text class="sum-num">{{rankView.participants}}</text>
+            <text class="sum-label">参与人数</text>
+          </view>
+          <view class="sum-cell">
+            <text class="sum-num">{{rankView.solved}}</text>
+            <text class="sum-label">破案人数</text>
+          </view>
+          <view class="sum-cell">
+            <text class="sum-num">{{rankView.rateText}}</text>
+            <text class="sum-label">破案率</text>
+          </view>
+          <view class="sum-cell">
+            <text class="sum-num">{{rankView.avgText}}</text>
+            <text class="sum-label">平均步数</text>
+          </view>
+        </view>
+
+        <view wx:if="{{rankView && rankView.personal}}" class="rank-personal">
+          <text>累计参与 {{rankView.personal.participationDays}} 天</text>
+          <text>累计破案 {{rankView.personal.solvedDays}} 天</text>
+          <text>连续破案 {{rankView.personal.streakDays}} 天</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 筛选面板：沿用首页的展开卡片，点蒙层/再点按钮放弃修改，点「完成」才应用 -->
+  <view class="filter-mask {{filtersShow ? 'show' : ''}}" catchtap="onFilterCancel" catchtouchmove="noop"></view>
+  <view
+    wx:if="{{filters.length}}"
+    class="filter-card {{filtersShow ? 'show' : ''}}"
+    style="{{filterTop ? '--filter-top: ' + filterTop + 'px;' : ''}}"
+    aria-hidden="{{!filtersShow}}"
+  >
+    <view class="filter-tabs">
+      <view
+        wx:for="{{filters}}"
+        wx:key="name"
+        class="filter-tab {{filtersSub == index ? 'active' : ''}}"
+        bindtap="onFilterTab"
+        data-index="{{index}}"
+        aria-role="tab"
+        aria-selected="{{filtersSub == index}}"
+      >
+        {{item.name}}<text class="filter-tab-count" wx:if="{{filtersTabCounts[index]}}">{{filtersTabCounts[index]}}</text>
+      </view>
+      <view class="filter-tab-indicator" style="left: calc({{(filtersSub + 0.5) * 100 / filters.length}}% - 14rpx);"></view>
+    </view>
+
+    <view class="filter-body-wrap" style="{{filterBodyH ? 'height: ' + filterBodyH + 'px;' : ''}}">
+      <scroll-view class="filter-body" scroll-y="{{filterBodyScroll}}">
+        <view class="filter-body-inner">
+          <block wx:for="{{filters[filtersSub].category}}" wx:key="name" wx:for-item="cat" wx:for-index="ci">
+            <!-- 第一项「全部 X」单独一行；校区把各校区放在同一行，选中后在下方展开区域 -->
+            <view class="filter-chip-row" wx:if="{{ci == 0}}">
+              <view class="filter-chip {{cat.all_active ? 'active' : ''}}" bindtap="onFilterPick" data-cat="{{0}}" aria-role="button" aria-selected="{{cat.all_active}}">{{cat.name}}</view>
+              <block wx:if="{{filters[filtersSub].cateKey}}">
+                <view wx:for="{{filters[filtersSub].category}}" wx:key="name" wx:for-item="campus" wx:for-index="ki" wx:if="{{ki > 0}}" class="filter-chip {{campusOn[ki] ? 'active' : ''}}" bindtap="onFilterPick" data-cat="{{ki}}" aria-role="button" aria-selected="{{campusOn[ki]}}">{{campus.name}}</view>
+              </block>
+              <block wx:elif="{{cat.items.length}}">
+                <view wx:for="{{cat.items}}" wx:key="name" class="filter-chip {{item.active ? 'active' : ''}}" bindtap="onFilterPick" data-cat="{{0}}" data-item="{{index}}" aria-role="button" aria-selected="{{item.active}}">{{item.name}}</view>
+              </block>
+            </view>
+            <view class="filter-group" wx:elif="{{cat.items.length && (!filters[filtersSub].cateKey || campusOn[ci])}}">
+              <view class="filter-group-title">
+                <text>{{cat.name}}</text>
+                <text class="filter-group-hint" wx:if="{{filters[filtersSub].cateKey}}">{{cat.all_active ? '不选区域即整个校区' : '已选部分区域'}}</text>
+              </view>
+              <view class="filter-chip-row">
+                <view wx:for="{{cat.items}}" wx:key="name" class="filter-chip {{item.active ? 'active' : ''}}" bindtap="onFilterPick" data-cat="{{ci}}" data-item="{{index}}" aria-role="button" aria-selected="{{item.active}}">{{item.name}}</view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="filter-actions">
+      <button class="ghost-btn filter-reset-btn" bindtap="onFilterReset">重置</button>
+      <button class="primary-btn filter-confirm-btn" bindtap="onFilterConfirm">完成</button>
+    </view>
+  </view>
+
+</view>

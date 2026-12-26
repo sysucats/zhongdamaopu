@@ -1,5 +1,4 @@
 /* pages/game/merge/merge.wxss */
-@import "../../public/wxss/rankBlock.wxss";
 @import "../gameKit.wxss";
 page {
   background-color: var(--color-bg-page);

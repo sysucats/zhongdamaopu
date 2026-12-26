@@ -5,7 +5,8 @@
     "popup": "/components/popup/popup",
     "poster": "/components/poster/poster",
     "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
-    "popup-header": "/components/popupHeader/popupHeader"
+    "popup-header": "/components/popupHeader/popupHeader",
+    "stickerBoard": "/components/stickerBoard/stickerBoard"
   },
   "navigationBarTitleText": "猫猫详情",
   "disableScroll": true

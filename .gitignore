@@ -36,6 +36,7 @@ badgeAssets/*
 functionsCloud/*.zip
 functionsCloud/**/*.zip
 wb_code/
+codex_code/
 
 # 部署 skill 的独立仓库（github.com/sysucats/mp-deploy-skill），本地克隆不入库
 maintenance/mp-deploy-skill/
@@ -69,3 +70,7 @@ maintenance/icons/
 
 # Miora 画布设计快照（非项目代码，不入库）
 *.miora
+
+# 猫谱侦探开发辅助：原始任务包与改动前备份不入库
+codex_code/taskpack/
+codex_code/_backup/

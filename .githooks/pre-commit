@@ -4,7 +4,7 @@
 # 只在这次提交动到页面注册、页面代码或扫描规则时才扫描；清单有变化就一并加入这次提交。
 # 扫描失败（比如还没 npm install）只提示、不拦提交：管理页还有过期提示兜底。
 
-GENERATED=miniprogram/pages/manage/shareCovers/sharePages.generated.js
+GENERATED=miniprogram/utils/sharePages.generated.js
 
 git diff --cached --name-only --diff-filter=ACMRD | grep -Eq \
   '^miniprogram/(app\.json|custom-tab-bar/tab\.js|pages/.+\.(js|json))$|^maintenance/scripts/scanSharePages\.mjs$' \
@@ -17,8 +17,8 @@ if ! output=$(node maintenance/scripts/scanSharePages.mjs 2>&1); then
 fi
 echo "$output"
 
-# 清单和暂存区不一致（含首次生成、尚未跟踪），说明这次改动让清单变了
-if [ -n "$(git status --porcelain -- "$GENERATED")" ]; then
+# 扫描后的清单和暂存区不一致（含首次生成、尚未跟踪），说明这次改动让清单变了；已经暂存好的不再重复提示
+if ! git diff --quiet -- "$GENERATED" || [ -z "$(git ls-files -- "$GENERATED")" ]; then
   git add -- "$GENERATED"
   echo "[分享封面] 页面清单已更新，并加入本次提交。"
 fi

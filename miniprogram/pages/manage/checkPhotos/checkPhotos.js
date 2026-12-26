@@ -5,6 +5,7 @@ import cache from "../../../utils/cache";
 import { signCosUrl } from "../../../utils/common";
 import { getCatItem } from "../../../utils/cat";
 import { formatDate } from "../../../utils/utils";
+import { setUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 // 个性化：MeowID 审核同步开关（识猫服务页模式判定）
 import { getGlobalSettings } from "../../../utils/page";
@@ -25,6 +26,8 @@ Page({
    */
   data: {
     campus_list: {},
+    // 当前校区有没有选好还没提交的
+    hasMarked: false,
     campus_counts: {},
     campusLoading: false,
     hasPhotos: false,
@@ -207,6 +210,7 @@ Page({
     this.setData({
       active_campus: campus
     });
+    this.syncMarks();
 
     // 未加载过的校区才触发加载
     if (!this.jsData.loadedCampus[campus]) {
@@ -427,6 +431,7 @@ Page({
     this.setData({
       [`campus_list.${active_campus}[${index}].mark`]: mark_type
     });
+    this.syncMarks();
 
     // 标记后自动滚动到下一张照片
     if (mark_type !== "") {
@@ -448,6 +453,14 @@ Page({
         });
       }
     }
+  },
+
+  // 选好还没提交的：当前校区有才能点批量审核，任一校区有就在离开前问一句
+  syncMarks() {
+    const { campus_list, active_campus } = this.data;
+    const marked = list => (list || []).some(item => item.mark);
+    this.setData({ hasMarked: marked(campus_list[active_campus]) });
+    setUnsaved(this, Object.values(campus_list).some(marked));
   },
 
   // 确定处理
@@ -643,6 +656,7 @@ Page({
       [`campus_counts.${active_campus}`]: newCount,
       pendingCount: Math.max(0, this.data.pendingCount - (this.data.campus_counts[active_campus] - newCount)),
     });
+    this.syncMarks();
 
     if (opFailCount > 0) {
       wx.showModal({ title: '部分处理失败', content: opFailCount + ' 张照片审核未完成，请检查网络后重试', showCancel: false });

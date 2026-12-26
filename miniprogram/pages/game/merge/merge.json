@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "合成咪"
+  "navigationBarTitleText": "合成咪",
+  "usingComponents": {
+    "game-rank": "/components/gameRank/gameRank"
+  }
 }
