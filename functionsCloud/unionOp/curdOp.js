@@ -24,6 +24,7 @@ const permissionNeed = {
         "reward": 3,
         "science": 3,
         "setting": 3,
+        "sticker": 0,
         "user": 99,
         "vaccine": 2,
     },
@@ -42,6 +43,7 @@ const permissionNeed = {
         "reward": 1,
         "science": 1,
         "setting": 99,
+        "sticker": 1,
         "user": 1,
         "vaccine": 2,
     },
@@ -60,6 +62,7 @@ const permissionNeed = {
         "reward": 99,
         "science": 99,
         "setting": 99,
+        "sticker": 1,
         "user": 99,
         "vaccine": 2,
     },
@@ -168,6 +171,15 @@ module.exports = async (ctx) => {
             data.user_openid = openid;
             data.needVerify = true;
         }
+        if (collection === 'sticker') {
+            data = pick(data, ['cat_id', 'url']);
+            data.verified = false;
+            if (!isStickerUrlForCat(data.url, data.cat_id)) {
+                return { ok: false, errMsg: 'invalid sticker url' };
+            }
+            const { result: dupSticker } = await ctx.cloud.db.collection('sticker').findOne({ url: data.url });
+            if (dupSticker) return { ok: false, errMsg: 'sticker already exists' };
+        }
         // 前端可能需要跟据 _openid 字段进行数据库搜索，故手动保存
         if (openid) {
             data._openid = openid;
@@ -210,6 +222,18 @@ module.exports = async (ctx) => {
         }
         if (collection == "news") {  // 删除公告关联的图片和封面
             await delete_photo_for_news(item_id);
+        }
+        if (collection === 'sticker') {  // 删除表情包时一并清理 COS 文件（只删本猫 sticker 目录）
+            try {
+                const { result: sticker } = await ctx.cloud.db.collection('sticker').findOne({ _id: item_id });
+                if (sticker && isStickerUrlForCat(sticker.url, sticker.cat_id)) {
+                    const cleanup = await deleteCosFilesHandler(createInternalCtx(ctx, { photoUrls: [sticker.url] }));
+                    const failed = ((cleanup && cleanup.results) || []).find(r => !r.success);
+                    if (failed) console.warn('[curdOp] sticker COS cleanup failed:', failed.error);
+                }
+            } catch (err) {
+                console.warn('[curdOp] sticker COS cleanup error:', err && err.message);
+            }
         }
         return await ctx.cloud.db.collection(collection).deleteOne({ _id: item_id });
     }
@@ -276,6 +300,20 @@ module.exports = async (ctx) => {
 
 function pick(input, fields) {
     return Object.fromEntries(fields.filter(key => Object.hasOwn(input, key)).map(key => [key, input[key]]));
+}
+
+// 表情包地址必须位于本猫专属 COS 目录 /sticker/{catId}/ 下，避免误删其他图片或借审核删除他人文件
+function isStickerUrlForCat(url, catId) {
+    if (typeof url !== 'string' || typeof catId !== 'string' || !catId) return false;
+    try {
+        const path = decodeURIComponent(new URL(url).pathname);
+        const prefix = `/sticker/${catId}/`;
+        if (!path.startsWith(prefix)) return false;
+        const name = path.slice(prefix.length);
+        return !!name && !name.includes('/') && !name.includes('..');
+    } catch (err) {
+        return false;
+    }
 }
 
 async function addLike(ctx, input) {
