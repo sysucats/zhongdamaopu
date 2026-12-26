@@ -5,6 +5,14 @@
 // 发版时第一条由 wb_code/release.mjs 自动更新。
 
 const update_log = [{
+  version: "v2.5.1",
+  content: [
+    "喵ID分享更新",
+    "喵ID识猫接入",
+    "其他bug修复"
+  ],
+  time: "2026/12/26"
+}, {
   version: "v2.5.0",
   content: [
     "上线2个小游戏",
