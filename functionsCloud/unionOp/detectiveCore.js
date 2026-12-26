@@ -195,7 +195,8 @@ function candidateById(daily, id) {
 }
 
 // guesses: [{ catId, feedback:{field:boolean} }]
-// 不含答案信息，只依据「同一快照里的字段值 + 每行真实反馈」重算
+// 只采用 feedback 里明确给出的字段（对上的为 true，随机揭示的错误为 false），
+// 未知字段不参与排除
 function remainingCandidates(daily, guesses) {
   const fields = daily.fields || []
   const list = daily.candidates || []
@@ -207,13 +208,71 @@ function remainingCandidates(daily, guesses) {
     for (const g of gs) {
       const gc = byId.get(g.catId)
       if (!gc) return false
+      const fb = (g.feedback && typeof g.feedback === 'object') ? g.feedback : {}
       for (const f of fields) {
+        if (!Object.prototype.hasOwnProperty.call(fb, f) || typeof fb[f] !== 'boolean') continue
         const same = (c.fields[f] || '') === (gc.fields[f] || '')
-        if (same !== (g.feedback && g.feedback[f] === true)) return false
+        if (same !== (fb[f] === true)) return false
       }
     }
     return true
   })
+}
+
+// 连续作答时累积已揭示的线索，返回每条猜测的展示用标记：
+//   - 某字段出现过 ✓，说明答案在该字段的取值已知，后续猜测按此值判对错
+//   - 某个取值出现过 ×，后续再猜到这个取值仍记为错误
+function historyMarks(daily, guesses) {
+  const fields = daily && Array.isArray(daily.fields) ? daily.fields : []
+  const defs = FIELD_DEFS.filter((d) => fields.includes(d.key))
+  const list = Array.isArray(guesses) ? guesses : []
+  const confirmed = {}
+  const wrongValues = {}
+  return list.map((g) => {
+    const gc = candidateById(daily, g.catId)
+    const fb = (g.feedback && typeof g.feedback === 'object') ? g.feedback : {}
+    const marks = defs.map((d) => {
+      const value = gc ? (gc.fields[d.key] || '') : ''
+      let state
+      if (Object.prototype.hasOwnProperty.call(fb, d.key) && typeof fb[d.key] === 'boolean') {
+        state = fb[d.key] ? 'ok' : 'wrong'
+      } else if (Object.prototype.hasOwnProperty.call(confirmed, d.key)) {
+        state = value && value === confirmed[d.key] ? 'ok' : 'wrong'
+      } else if (value && wrongValues[d.key] && wrongValues[d.key].has(value)) {
+        state = 'wrong'
+      } else {
+        state = 'unknown'
+      }
+      return { key: d.key, label: d.label, value, ok: state === 'ok', state }
+    })
+    defs.forEach((d) => {
+      const value = gc ? (gc.fields[d.key] || '') : ''
+      if (!value) return
+      if (fb[d.key] === true) {
+        confirmed[d.key] = value
+      } else if (fb[d.key] === false) {
+        if (!wrongValues[d.key]) wrongValues[d.key] = new Set()
+        wrongValues[d.key].add(value)
+      }
+    })
+    return marks
+  })
+}
+
+// 猜错的属性里随机揭示一条；与答案相同的属性全部直接揭示
+function revealFeedback(guessFields, answerFields, fields, seed) {
+  const full = feedbackOf(guessFields, answerFields, fields)
+  const list = fields || []
+  const mismatches = list.filter((f) => !full[f])
+  const out = {}
+  list.forEach((f) => {
+    if (full[f]) out[f] = true
+  })
+  if (mismatches.length) {
+    const idx = hashSeed(String(seed || '')) % mismatches.length
+    out[mismatches[idx]] = false
+  }
+  return out
 }
 
 // ---------- 日期 / 时区 ----------
@@ -416,6 +475,8 @@ module.exports = {
   shuffleWithRng,
   selectDaily,
   feedbackOf,
+  revealFeedback,
+  historyMarks,
   candidateById,
   remainingCandidates,
   dayKeyOf,

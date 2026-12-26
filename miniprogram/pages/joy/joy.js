@@ -7,6 +7,16 @@ import { gameOp, detectiveOp } from "../../utils/cloudApi";
 // modes 列出该游戏的全部模式，取其中最高的一局展示。
 const GAMES = [
   {
+    // 每日一题，成绩不进 game_record / 总榜，猫乐园里单独显示今日状态
+    id: "detective",
+    title: "猫谱侦探",
+    desc: text_cfg.game.desc_detective,
+    icon: "/pages/public/images/info/btn/detective.svg",
+    path: "/pages/game/detective/detective",
+    modes: [],
+    statLabel: "",
+  },
+  {
     id: "eagleEye",
     title: "火眼金睛",
     desc: "换个角度，还认得它吗？",
@@ -51,16 +61,6 @@ const GAMES = [
     modes: ["merge5", "merge8", "merge10", "mergeInf"],
     statLabel: "最高分",
   },
-  {
-    // 每日一题，成绩不进 game_record / 总榜，猫乐园里单独显示今日状态
-    id: "detective",
-    title: "猫谱侦探",
-    desc: text_cfg.game.desc_detective,
-    icon: "/pages/public/images/info/btn/detective.svg",
-    path: "/pages/game/detective/detective",
-    modes: [],
-    statLabel: "",
-  },
 ];
 
 // 侦探今日状态：未开始 / 已猜 n 次 / n 步破案 / 已揭晓
@@ -98,6 +98,7 @@ Page({
       games: GAMES.map(game => ({
         ...game,
         statValue: game.id === "detective" ? "未开始" : "还没玩过",
+        plays: null,
       })),
     });
   },
@@ -149,9 +150,14 @@ Page({
       const res = await gameOp({ op: "ranks", mode: "total" });
       if (jsData.rankSeq !== seq) return;
       if (!res || !res.ok) throw new Error((res && res.errMsg) || "榜单加载失败");
+      const playsByGame = res.playsByGame || {};
       this.setData({
         rankList: (res.total || []).slice(0, 10),
         myRank: res.totalMine || null,
+        games: this.data.games.map(game => ({
+          ...game,
+          plays: playsByGame[game.id] == null ? game.plays : Number(playsByGame[game.id]) || 0,
+        })),
         rankLoading: false,
       });
     } catch (e) {

@@ -177,11 +177,14 @@ page {
 .game-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  justify-content: space-between;
 }
 
 .game-tile {
-  flex: 1 1 calc(50% - 12rpx);
+  position: relative;
+  flex: 0 0 calc(50% - 12rpx);
+  width: calc(50% - 12rpx);
+  margin-bottom: var(--space-md);
   min-width: 0;
   box-sizing: border-box;
   padding: 28rpx 24rpx 24rpx;
@@ -199,6 +202,19 @@ page {
 .game-tile--press {
   transform: scale(0.968);
   box-shadow: 0 1rpx 6rpx var(--color-ltblack-transparent);
+}
+
+.game-plays {
+  position: absolute;
+  top: 22rpx;
+  right: 22rpx;
+  padding: 2rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-subtle);
+  font-size: 20rpx;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .game-icon {

@@ -2,7 +2,7 @@
 
 <view class="tab-bar" wx:if="{{list.length}}">
   <view class="tab-bar-border"></view>
-  <view wx:for="{{list}}" wx:key="pagePath" class="tab-bar-item" data-path="{{item.pagePath}}" bindtap="switchTab">
+  <view wx:for="{{list}}" wx:key="pagePath" class="tab-bar-item {{activePath === item.pagePath ? 'is-active' : ''}}" data-path="{{item.pagePath}}" bindtap="switchTab">
     <image class="tab-bar-img" src="{{activePath === item.pagePath ? item.selectedIconPath : item.iconPath}}"></image>
     <view class="tab-bar-title" style="color: {{activePath === item.pagePath ? selectedColor : color}}">{{item.text}}</view>
   </view>

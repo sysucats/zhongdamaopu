@@ -28,14 +28,16 @@ page {
 .hero-line {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
 .hero-title {
+  flex-shrink: 0;
   font-size: 48rpx;
   font-weight: 600;
   line-height: 1.16;
   letter-spacing: -0.02em;
+  white-space: nowrap;
   color: var(--color-text-main);
 }
 
@@ -50,18 +52,8 @@ page {
   white-space: nowrap;
 }
 
-.hero-sub-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 14rpx;
-}
-
-.hero-date {
-  font-size: 25rpx;
-  line-height: 1.5;
-  color: var(--color-text-secondary);
+.hero-line .rank-entry {
+  margin-left: auto;
 }
 
 .rank-entry {
@@ -74,11 +66,14 @@ page {
   background-color: var(--color-surface);
   border: 2rpx solid var(--color-border);
   font-size: 24rpx;
+  line-height: 1;
   color: var(--color-text-main);
 }
 
 .rank-entry .iconfont {
+  display: block;
   font-size: 24rpx;
+  line-height: 1;
   color: var(--color-text-muted);
 }
 
@@ -105,8 +100,13 @@ page {
   gap: 12rpx;
   margin-bottom: 14rpx;
 }
+.initial-clue.is-collapsed .initial-clue-head {
+  align-items: center;
+  margin-bottom: 0;
+}
+.initial-clue.is-collapsed .initial-clue-head-main { align-items: center; }
 .initial-clue-head-main { display: flex; align-items: baseline; gap: 12rpx; min-width: 0; }
-.clue-toggle { flex-shrink: 0; padding: 6rpx 14rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-pill); color: var(--color-text-secondary); font-size: 22rpx; line-height: 1.2; }
+.clue-toggle { flex-shrink: 0; display: inline-flex; align-items: center; padding: 6rpx 14rpx; border: 2rpx solid var(--color-border); border-radius: var(--radius-pill); color: var(--color-text-secondary); font-size: 22rpx; line-height: 1; }
 
 .initial-clue-title {
   font-size: 28rpx;
@@ -114,61 +114,37 @@ page {
   color: var(--color-text-main);
 }
 
-.initial-clue-note,
-.initial-clue-caption {
+.initial-clue-note {
   font-size: 22rpx;
   color: var(--color-text-muted);
 }
 
-.initial-clue-grid {
-  width: 420rpx;
-  height: 420rpx;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(5, 1fr);
-  gap: 4rpx;
-  border-radius: 18rpx;
-  background: var(--color-gray-normal);
-  overflow: hidden;
-}
-
-.torn-photo-grid {
+/* 画布等比缩到 360rpx，外框 252rpx 裁出 70% 角块（252/360），页面占高不变 */
+.clue-piece {
   position: relative;
-  width: 420rpx;
-  height: 420rpx;
+  width: 252rpx;
+  height: 252rpx;
   margin: 10rpx auto 2rpx;
-  box-sizing: border-box;
   overflow: hidden;
   background: #fff;
 }
-.torn-photo-base, .torn-photo-mask { position: absolute; left: 0; top: 0; display: block; width: 420rpx; height: 420rpx; }
-.torn-photo-base { filter: blur(3rpx); }
-.torn-photo-base { opacity: 0; transition: opacity 260ms ease; }
-.torn-photo-grid.clue-ready .torn-photo-base { opacity: 1; }
-.torn-photo-mask { z-index: 1; }
+.clue-canvas {
+  position: absolute;
+  width: 360rpx;
+  height: 360rpx;
+}
+.clue-corner-tr .clue-canvas { right: 0; top: 0; }
+.clue-corner-br .clue-canvas { right: 0; bottom: 0; }
+.clue-corner-bl .clue-canvas { left: 0; bottom: 0; }
+.clue-corner-tl .clue-canvas { left: 0; top: 0; }
+.torn-photo-base { position: absolute; left: 0; top: 0; display: block; width: 360rpx; height: 360rpx; filter: blur(3rpx); opacity: 0; transition: opacity 260ms ease; }
+.clue-piece.clue-ready .torn-photo-base { opacity: 1; }
+/* 蒙层比底图四周各多 2rpx，避免机型像素取整时底图边缘漏出 */
+.torn-photo-mask { position: absolute; left: -2rpx; top: -2rpx; display: block; width: 364rpx; height: 364rpx; z-index: 1; }
 .mask-rotate-0 { transform: rotate(0deg); }
 .mask-rotate-90 { transform: rotate(90deg); }
 .mask-rotate-180 { transform: rotate(180deg); }
 .mask-rotate-270 { transform: rotate(270deg); }
-.torn-photo-cell { min-width: 0; min-height: 0; background-color: #fffdf8; background-repeat: no-repeat; border: 8rpx solid #fffdf8; box-sizing: border-box; filter: drop-shadow(0 4rpx 2rpx rgba(74,61,50,.24)) drop-shadow(0 8rpx 8rpx rgba(74,61,50,.14)); clip-path: polygon(0 8%, 12% 4%, 24% 7%, 37% 3%, 50% 8%, 63% 4%, 76% 7%, 89% 3%, 100% 8%, 96% 92%, 82% 97%, 68% 93%, 54% 98%, 40% 94%, 26% 97%, 12% 92%, 3% 96%); }
-
-.initial-clue-cell {
-  width: 100%;
-  height: 100%;
-  background-color: #e6e6e6;
-  background-repeat: no-repeat;
-  background-origin: border-box;
-  filter: grayscale(1) blur(0rpx);
-}
-
-.initial-clue-cell.is-clue {
-  background-color: var(--color-gray-normal);
-}
-
-.initial-clue-caption {
-  margin-top: 12rpx;
-}
 
 /* ---------- 侦探笔记表格 ---------- */
 .note-table {
@@ -208,6 +184,7 @@ page {
   flex: 0 0 120rpx;
   padding: 16rpx 6rpx;
   font-weight: 500;
+  text-align: center;
 }
 
 .mark {
@@ -227,9 +204,14 @@ page {
   color: var(--color-green-dark);
 }
 
-.mark.is-no {
+.mark.is-wrong {
+  background-color: var(--color-red-light);
+  color: var(--color-red-dark);
+}
+
+.mark.is-unknown {
   background-color: var(--color-gray-light);
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
 }
 
 .mark-value {
@@ -325,23 +307,6 @@ page {
   box-shadow: 0 0 0 4rpx var(--color-primary);
 }
 
-/* 搜索结果里已排除的猫：灰显但仍可点（点了提示不符合要求） */
-.cand-card.is-out {
-  box-shadow: none;
-  background-color: var(--color-gray-light);
-}
-
-.cand-card.is-out .cand-photo,
-.cand-card.is-out .cand-photo-empty {
-  opacity: 0.35;
-  filter: grayscale(1);
-}
-
-.cand-card.is-out .cand-name,
-.cand-card.is-out .cand-addr {
-  color: var(--color-text-placeholder);
-}
-
 .cand-card--press {
   transform: scale(0.97);
 }
@@ -409,18 +374,267 @@ page {
   text-overflow: ellipsis;
 }
 
-/* ---------- 搜索框 ---------- */
+/* ---------- 搜索框 + 筛选入口 ---------- */
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin: 8rpx 0 16rpx;
+}
+
 .search-box {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12rpx;
   height: 76rpx;
-  margin-top: 28rpx;
   padding: 0 20rpx 0 26rpx;
   box-sizing: border-box;
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
   border: 2rpx solid var(--color-border);
+}
+
+.filter-entry {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 76rpx;
+  padding: 0 22rpx;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 2rpx solid var(--color-border);
+  font-size: 24rpx;
+  line-height: 1;
+  color: var(--color-text-secondary);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.filter-entry .iconfont {
+  font-size: 26rpx;
+  line-height: 1;
+}
+
+.filter-entry.is-active,
+.filter-entry.is-open {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-text);
+}
+
+/* 筛选按钮右上角的校区标签：一个校区写名字，多个写「N 个校区」 */
+.filter-entry-badge {
+  position: absolute;
+  top: -12rpx;
+  right: -10rpx;
+  height: 30rpx;
+  padding: 0 10rpx;
+  border-radius: var(--radius-pill);
+  border: 3rpx solid var(--color-surface);
+  background-color: var(--color-primary);
+  color: var(--color-black-light);
+  font-size: 18rpx;
+  font-weight: 600;
+  line-height: 24rpx;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+/* ---------- 筛选面板（对齐首页的展开卡片） ---------- */
+.filter-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 60;
+  background-color: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.filter-mask.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.filter-card {
+  position: fixed;
+  top: var(--filter-top, 360rpx);
+  left: var(--space-lg);
+  right: var(--space-lg);
+  z-index: 63;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-12rpx) scale(0.97);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(.3, .7, .2, 1);
+}
+
+.filter-card.show {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.filter-tabs {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  height: 84rpx;
+  border-bottom: 1rpx solid var(--color-gray-normal);
+}
+
+.filter-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  color: var(--color-gray-max);
+  font-size: var(--font-size-body);
+  transition: color 0.2s ease;
+}
+
+.filter-tab.active {
+  color: var(--color-black-light);
+  font-weight: 600;
+}
+
+.filter-tab-count {
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: 19rpx;
+  font-weight: 700;
+  line-height: 30rpx;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.filter-tab-indicator {
+  position: absolute;
+  bottom: 10rpx;
+  width: 28rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background-color: var(--color-primary-dark);
+  transition: left 300ms cubic-bezier(.3, .7, .2, 1);
+}
+
+.filter-body-wrap {
+  flex-shrink: 0;
+  overflow: hidden;
+  max-height: calc(100vh - var(--filter-top, 360rpx) - 232rpx - env(safe-area-inset-bottom));
+  transition: height 0.25s cubic-bezier(.3, .7, .2, 1);
+}
+
+.filter-body-wrap .filter-body {
+  height: 100%;
+}
+
+.filter-body-inner > view {
+  animation: filter-content-in 0.22s ease both;
+}
+
+@keyframes filter-content-in {
+  from { opacity: 0; transform: translateY(8rpx); }
+  to { opacity: 1; transform: none; }
+}
+
+.filter-body {
+  background-color: var(--color-surface);
+  max-height: calc(100vh - var(--filter-top, 360rpx) - 232rpx - env(safe-area-inset-bottom));
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.filter-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) 12rpx;
+  padding: var(--space-md);
+}
+
+.filter-group {
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.filter-group .filter-chip-row {
+  padding-top: var(--space-sm);
+}
+
+.filter-group-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-md) 0;
+  color: var(--color-black-light);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.filter-group-hint {
+  color: var(--color-gray-max);
+  font-size: 22rpx;
+  font-weight: 400;
+}
+
+.filter-chip {
+  display: flex;
+  align-items: center;
+  height: 60rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid var(--color-gray-normal);
+  border-radius: var(--radius-pill);
+  color: var(--color-black-min);
+  font-size: var(--font-size-chip);
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.filter-chip.active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.filter-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+
+.filter-actions .filter-reset-btn {
+  flex: 0 0 34%;
+  width: auto;
+  height: 76rpx;
+  border-radius: var(--radius-pill);
+}
+
+.filter-actions .filter-confirm-btn {
+  flex: 1;
+  width: auto;
+  height: 76rpx;
+  border-radius: var(--radius-pill);
 }
 
 .search-box-icon {
@@ -485,11 +699,6 @@ page {
   text-overflow: ellipsis;
 }
 
-.bottom-bar .primary-btn[disabled] {
-  background-color: var(--color-gray-normal);
-  color: var(--color-text-muted);
-}
-
 .bottom-bar .ghost-btn[disabled] {
   color: var(--color-text-placeholder);
 }
@@ -525,10 +734,6 @@ page {
   transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 隐藏谜底时照片区平滑收到原来的 1/4 高 */
-.result-photo-wrap.is-compact {
-  height: 72rpx;
-}
 
 .result-photo {
   display: block;
@@ -536,6 +741,27 @@ page {
   height: 100%;
   border-radius: 20rpx;
   background-color: var(--color-gray-light);
+}
+
+/* 隐藏谜底时原位展示初始线索碎片：占满照片区，按 280/252 等比放大画布 */
+.result-clue-piece {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 20rpx;
+  background-color: var(--color-surface);
+}
+.result-clue-piece .clue-canvas,
+.result-clue-piece .torn-photo-base {
+  width: 400rpx;
+  height: 400rpx;
+}
+.result-clue-piece .torn-photo-mask {
+  width: 404rpx;
+  height: 404rpx;
+}
+.result-clue-piece .torn-photo-base {
+  opacity: 1;
 }
 
 .result-photo-empty {
@@ -769,36 +995,4 @@ page {
   background-color: var(--color-primary-light);
   color: var(--color-primary-text);
   font-size: 23rpx;
-}
-
-/* ---------- 开发调试（仅非正式版出现） ---------- */
-.dev-tools {
-  position: fixed;
-  right: 24rpx;
-  bottom: calc(220rpx + env(safe-area-inset-bottom));
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12rpx;
-}
-
-.dev-tool {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  padding: 14rpx 24rpx;
-  border-radius: var(--radius-pill);
-  background-color: rgba(0, 0, 0, 0.62);
-  color: #fff;
-  font-size: 24rpx;
-  line-height: 1.2;
-}
-
-.dev-tool .iconfont {
-  font-size: 26rpx;
-}
-
-.dev-tool.is-busy {
-  opacity: 0.5;
 }

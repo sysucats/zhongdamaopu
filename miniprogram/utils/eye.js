@@ -72,15 +72,18 @@ function photoFor(cat, used) {
 }
 
 function makeEyeQuestion(pool, colourMode, recent) {
-  if (!Array.isArray(pool)) return null;
-  const eligible = colourMode
+  if (!Array.isArray(pool) || pool.length < 4) return null;
+  // 优先同花色：该花色至少 4 只猫才凑得齐 1 只目标 + 3 个干扰项；没有这样的花色就整体随机
+  const colourEligible = colourMode
     ? pool.filter(c => c.colour && pool.filter(x => x.colour === c.colour).length >= 4)
-    : pool;
-  if (eligible.length < 1) return null;
+    : [];
+  const sameColour = colourEligible.length > 0;
+  const eligible = sameColour ? colourEligible : pool;
   const recentSet = new Set(recent || []);
   const available = eligible.filter(c => !recentSet.has(c.catId));
   const answer = choose(available.length ? available : eligible);
-  const group = colourMode ? eligible.filter(c => c.colour === answer.colour && c.catId !== answer.catId) : eligible.filter(c => c.catId !== answer.catId);
+  const group = (sameColour ? pool.filter(c => c.colour === answer.colour) : pool)
+    .filter(c => c.catId !== answer.catId);
   if (group.length < 3) return null;
   const used = new Set();
   const observe = photoFor(answer, used); used.add(observe.key);

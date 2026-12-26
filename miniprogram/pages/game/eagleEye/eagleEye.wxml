@@ -1,13 +1,11 @@
 <view class="eye-page game-page">
   <view wx:if="{{status === 'ready'}}" class="ready-page">
-    <view class="head"><view class="head-title">火眼金睛</view><view class="head-sub">换个角度，还认得它吗？</view></view>
+    <view class="head"><view class="head-title">火眼金睛</view><view class="head-sub">先观察目标照片，再从四张照片中找出同一只猫。</view></view>
     <view class="game-panel eye-panel">
-      <view class="pick-label">比赛方式</view>
-      <view class="eye-segment"><view class="eye-segment-item {{isTen?'active':''}}" data-mode="eye10Random" bindtap="selectMode">10题挑战</view><view class="eye-segment-item {{isTimed?'active':''}}" data-mode="eye60Random" bindtap="selectMode">60秒限时</view></view>
-      <view class="pick-label">题库范围</view>
-      <view class="eye-segment"><view class="eye-segment-item {{modeKind==='random'?'active':''}}" data-mode="{{isTen?'eye10Random':'eye60Random'}}" bindtap="selectMode">全部随机</view><view class="eye-segment-item {{modeKind==='colour'?'active':''}}" data-mode="{{isTen?'eye10Colour':'eye60Colour'}}" bindtap="selectMode">同花色</view></view>
-      <view class="eye-rule">先观察目标照片，再从四张照片中找出同一只猫。答错继续，整局最高 1000 分。</view>
+      <view class="pick-label">模式</view>
+      <view class="eye-segment"><view class="eye-segment-item {{isTen?'active':''}}" data-mode="eye10Colour" bindtap="selectMode">10题</view><view class="eye-segment-item {{isTimed?'active':''}}" data-mode="eye60Colour" bindtap="selectMode">60秒</view></view>
       <view class="ready-best">当前模式最佳：{{bestScore ? bestScore + ' 分' : '还没玩过'}}</view>
+      
       <button class="primary-btn ready-start" bindtap="startGame">开始挑战</button>
     </view>
     <game-rank title="当前榜单" scope="{{modeLabel}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />

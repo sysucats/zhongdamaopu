@@ -91,8 +91,8 @@ function chunkDocsOf(db) {
 }
 
 async function peekDaily(db, _school, day) {
-  const id = `detective_daily_${day}`
-  const meta = allDocs(db).find((d) => d._id === id)
+  const meta = allDocs(db).find((d) => d.kind === 'daily' && d.dayKey === day)
+  const id = meta ? meta._id : `detective_daily_${day}`
   assert.ok(meta, 'daily doc missing: ' + id)
   const cands = []
   for (let i = 0; i < (meta.chunkCount || 0); i++) {
@@ -177,12 +177,13 @@ await r.testAsync('同校不同账号首次进入：同一答案同一份 daily�
   assert.deepStrictEqual(idsOf(a.candidates), idsOf(b.candidates))
   assert.deepStrictEqual(a.fields, b.fields)
   a.candidates.forEach((c) => {
-    assert.deepStrictEqual(Object.keys(c).sort(), ['area', 'avatarPath', 'campus', 'id', 'name'])
+    assert.deepStrictEqual(Object.keys(c).sort(), ['adopt', 'area', 'avatarPath', 'campus', 'colour', 'eliminated', 'gender', 'id', 'name'])
+    assert.strictEqual(c.eliminated, false)
   })
 
   const dailies = dailyDocsOf(db)
   assert.strictEqual(dailies.length, 1)
-  assert.strictEqual(dailies[0]._id, `detective_daily_${day}`)
+  assert.strictEqual(dailies[0]._id, op._internal.dailyDocId(day))
   assert.strictEqual(dailies[0].kind, 'daily')
   assert.strictEqual(dailies[0].ready, true)
   assert.strictEqual(dailies[0].chunkCount, 2)
@@ -193,6 +194,32 @@ await r.testAsync('同校不同账号首次进入：同一答案同一份 daily�
   assert.deepStrictEqual(chunks[0].items.concat(chunks[1].items).map((c) => c.id).sort(), idsOf(a.candidates).sort())
   // 只读预览不建玩家记录
   assert.strictEqual(runsOf(db).length, 0)
+})
+
+await r.testAsync('已排除的猫仍可提交：消耗一次机会，反馈照常记录，重复提交仍被拒', async () => {
+  const db = mkDb(gridCats(70))
+  const day = todayKey()
+  await today(db, 'u1', 'schoolA')
+  const daily = await peekDaily(db, 'schoolA', day)
+  const first = wrongCandidates(daily, [], 1)[0]
+  const g1 = await doGuess(db, 'u1', day, first.id, 'r-out-1', 0, 'schoolA')
+  assert.strictEqual(g1.ok, true)
+  const run1 = findRunDoc(db, 'schoolA', day, 'u1')
+  const remainingIds = new Set(core.remainingCandidates(daily, run1.guesses).map((c) => c.id))
+  const outCat = daily.candidates.find((c) => !remainingIds.has(c.id) && c.id !== first.id && c.id !== daily.answerId)
+  assert.ok(outCat, '应有已被排除但未猜过的候选')
+  const g2 = await doGuess(db, 'u1', day, outCat.id, 'r-out-2', 1, 'schoolA')
+  assert.strictEqual(g2.ok, true)
+  assert.strictEqual(g2.state.status, 'playing')
+  assert.strictEqual(g2.state.attemptsUsed, 2)
+  assert.strictEqual(g2.state.attemptsLeft, 4)
+  assert.strictEqual(g2.state.history.length, 2)
+  assert.strictEqual(g2.state.history[1].catId, outCat.id)
+  // 同一只不能重复提交
+  const dup = await doGuess(db, 'u1', day, outCat.id, 'r-out-3', 2, 'schoolA')
+  assert.strictEqual(dup.ok, false)
+  assert.strictEqual(dup.code, 'INVALID_GUESS')
+  assert.strictEqual(dup.state.attemptsUsed, 2)
 })
 
 await r.testAsync('DAY_CHANGED：旧 dayKey（含昨天/明天）不扣新局、不建记录', async () => {
@@ -269,7 +296,9 @@ await r.testAsync('1 步成功：命中即结算、再次进入恢复结果、�
   assert.ok(Math.abs(st.solvedAt - Date.now()) < 5000)
   assert.match(st.solvedTimeLabel, /^\d{2}:\d{2}:\d{2}$/)
   assert.strictEqual(st.remainingCount, 0)
-  assert.deepStrictEqual(st.candidates, [])
+  // 选项池始终返回全部候选，结算后全部标记为已排除
+  assert.strictEqual(st.candidates.length, daily.candidates.length)
+  assert.ok(st.candidates.every((c) => c.eliminated === true))
   assert.strictEqual(st.hints.length, 0)
   assert.strictEqual(st.history.length, 1)
   assert.strictEqual(st.history[0].step, 1)
@@ -336,7 +365,7 @@ await r.testAsync('requestId 幂等：断网重试不重复扣次，旧版本被
   assert.strictEqual(retry.state.version, 1)
 
   // 换 requestId 但版本过期：拒绝
-  const nextCat = first.state.candidates.find((c) => c.id !== daily.answerId) || first.state.candidates[0]
+  const nextCat = first.state.candidates.find((c) => !c.eliminated && c.id !== daily.answerId) || first.state.candidates[0]
   const stale = await doGuess(db, 'u1', day, nextCat.id, 'r-other', 0, 'schoolA')
   assert.strictEqual(stale.ok, false)
   assert.strictEqual(stale.code, 'VERSION_CONFLICT')
@@ -411,6 +440,8 @@ await r.testAsync('6 步失败：每轮排除正确，第 6 步未中判失败�
   let guesses = []
   let version = 0
   let last = null
+  const seenOk = {}
+  const seenWrong = {}
 
   for (let step = 1; step <= 6; step++) {
     const pick = greedyWrong(daily, guesses)
@@ -425,15 +456,31 @@ await r.testAsync('6 步失败：每轮排除正确，第 6 步未中判失败�
       last = res.state
     }
     version += 1
-    guesses = guesses.concat([{ catId: pick.cat.id, feedback: pick.feedback }])
+    const revealed = core.revealFeedback(pick.cat.fields, answer.fields, daily.fields, `${day}|${daily.answerId}|${pick.cat.id}|${step}`)
+    guesses = guesses.concat([{ catId: pick.cat.id, feedback: revealed }])
 
     const expected = core.remainingCandidates(daily, guesses)
-    assert.deepStrictEqual(idsOf(res.state.candidates), idsOf(expected), 'step ' + step + ' remaining mismatch')
+    assert.strictEqual(res.state.candidates.length, daily.candidates.length, 'step ' + step + ' 选项池不缩减')
+    assert.deepStrictEqual(idsOf(res.state.candidates.filter((c) => !c.eliminated)), idsOf(expected), 'step ' + step + ' remaining mismatch')
+    assert.strictEqual(res.state.remainingCount, expected.length)
     assert.ok(idsOf(expected).includes(answer.id), 'answer must remain in candidates')
     const lastHist = res.state.history[res.state.history.length - 1]
     assert.strictEqual(lastHist.step, step)
     assert.strictEqual(lastHist.eliminated, prevRemain.length - 1 - expected.length)
-    assert.deepStrictEqual(lastHist.marks.map((m) => m.ok), daily.fields.map((f) => !!pick.feedback[f]))
+    const expectedStates = daily.fields.map((f) => {
+      const gv = pick.cat.fields[f] || ''
+      if (Object.prototype.hasOwnProperty.call(revealed, f)) return revealed[f] ? 'ok' : 'wrong'
+      if (Object.prototype.hasOwnProperty.call(seenOk, f)) return gv && gv === seenOk[f] ? 'ok' : 'wrong'
+      if (gv && (seenWrong[f] || []).includes(gv)) return 'wrong'
+      return 'unknown'
+    })
+    assert.deepStrictEqual(lastHist.marks.map((m) => m.state), expectedStates)
+    daily.fields.forEach((f) => {
+      const gv = pick.cat.fields[f] || ''
+      if (!gv) return
+      if (revealed[f] === true) seenOk[f] = gv
+      else if (revealed[f] === false) (seenWrong[f] || (seenWrong[f] = [])).push(gv)
+    })
     assert.strictEqual(res.state.attemptsUsed, step)
     assert.strictEqual(res.state.attemptsLeft, 6 - step)
     assert.strictEqual(res.state.hints.length, 0)
@@ -446,7 +493,9 @@ await r.testAsync('6 步失败：每轮排除正确，第 6 步未中判失败�
   assert.strictEqual(last.answer.id, answer.id)
   assert.strictEqual(last.solvedAt, null)
   assert.strictEqual(last.hints.length, 0)
-  assert.strictEqual(last.candidates.length, 1)
+  assert.strictEqual(last.remainingCount, last.candidates.filter((c) => !c.eliminated).length)
+  assert.ok(last.remainingCount >= 1)
+  assert.ok(last.candidates.find((c) => c.id === answer.id && !c.eliminated))
 
   // 失败后不可再猜
   const more = await doGuess(db, 'u-fail', day, answer.id, 'rf-7', version, 'schoolA')
@@ -532,7 +581,7 @@ await r.testAsync('线索只走笔记表：猜错过程不下发任何提示、�
     assert.strictEqual(Object.prototype.hasOwnProperty.call(st, 'answerId'), false)
     if (st.status === 'playing') {
       assert.strictEqual(st.answer, null)
-      assert.ok(!blob.includes(answerCat.photoPath), '播放态不得外发答案原图路径')
+      assert.ok(st.initialClue && st.initialClue.photoPath, '作答后仍返回初始线索（前端继续展示）')
     } else {
       assert.strictEqual(st.answer.id, daily.answerId)
       break
@@ -561,15 +610,15 @@ await r.testAsync('属性全同但 ID 不同：反馈全绿仍未破案，文案
   assert.ok(r1.state.history[0].marks.every((m) => m.ok === true), '属性应全绿')
   assert.strictEqual(r1.state.guessNote, '档案一样，再看看照片')
   assert.strictEqual(r1.state.remainingCount, 2, '全绿反馈只移除已猜的 1 只')
-  assert.ok(!idsOf(r1.state.candidates).includes(twins[0]))
-  assert.ok(idsOf(r1.state.candidates).includes(daily.answerId))
+  assert.strictEqual(r1.state.candidates.find((c) => c.id === twins[0]).eliminated, true)
+  assert.strictEqual(r1.state.candidates.find((c) => c.id === daily.answerId).eliminated, false)
 
   // 同名不同 ID：猜另一只同名猫也不算命中
   const r2 = await doGuess(db, 'u-same', day, twins[1], 'r-t2', 1, 'schoolA')
   assert.strictEqual(r2.state.status, 'playing')
   assert.strictEqual(r2.state.guessNote, '档案一样，再看看照片')
   assert.strictEqual(r2.state.remainingCount, 1)
-  assert.deepStrictEqual(idsOf(r2.state.candidates), [daily.answerId])
+  assert.deepStrictEqual(idsOf(r2.state.candidates.filter((c) => !c.eliminated)), [daily.answerId])
 
   const r3 = await doGuess(db, 'u-same', day, daily.answerId, 'r-t3', 2, 'schoolA')
   assert.strictEqual(r3.state.status, 'solved')
@@ -811,71 +860,11 @@ await r.testAsync('候选超单页：出题池跨 >1000 条分页取完，快照
   assert.ok(catFindCalls >= 2, '应分页读取 cat 集合，实际 ' + catFindCalls + ' 次')
   const daily = await peekDaily(db, 'schoolA', day)
   assert.strictEqual(daily.candidates.length, 1005)
-  const meta = allDocs(db).find((d) => d._id === `detective_daily_${day}`)
+  const meta = allDocs(db).find((d) => d.kind === 'daily' && d.dayKey === day)
   assert.strictEqual(meta.chunkCount, Math.ceil(1005 / 40))
   assert.strictEqual(chunkDocsOf(db).length, meta.chunkCount)
   assert.ok(['uniq1', 'uniq2', 'uniq3'].includes(daily.answerId), '答案须来自 ≤3 只同档案组合')
   assert.strictEqual(new Set(idsOf(st.candidates)).size, 1005)
-})
-
-await r.testAsync('重答：删除本人当日记录回到未开始，不影响他人与题目，重答后可正常破案上榜', async () => {
-  const db = mkDb(gridCats(70))
-  const day = todayKey()
-  await today(db, 'u-again', 'schoolA')
-  await today(db, 'u-other', 'schoolA')
-  const daily = await peekDaily(db, 'schoolA', day)
-  const wrongs = wrongCandidates(daily, [], 1)
-  const otherWrongs = wrongCandidates(daily, [], 2)
-
-  // 未登录拒绝
-  const noLogin = await call(db, '', { op: 'reset' })
-  assert.strictEqual(noLogin.ok, false)
-  assert.strictEqual(noLogin.code, 'NEED_LOGIN')
-
-  // 两人各猜错一次
-  await doGuess(db, 'u-again', day, wrongs[0].id, 'rg-1', 0, 'schoolA')
-  await doGuess(db, 'u-other', day, otherWrongs[1].id, 'ro-1', 0, 'schoolA')
-  assert.strictEqual(runsOf(db).length, 2)
-
-  const res = await call(db, 'u-again', { op: 'reset' })
-  assert.strictEqual(res.ok, true)
-  const st = res.state
-  assert.strictEqual(st.status, 'playing')
-  assert.strictEqual(st.attemptsUsed, 0)
-  assert.strictEqual(st.attemptsLeft, 6)
-  assert.strictEqual(st.version, 0)
-  assert.deepStrictEqual(st.history, [])
-  assert.strictEqual(st.answer, null)
-  assert.strictEqual(st.candidates.length, daily.candidates.length)
-  assert.strictEqual(findRunDoc(db, 'schoolA', day, 'u-again'), undefined)
-  // 只删自己的：另一位玩家与 daily 快照不变
-  assert.ok(findRunDoc(db, 'schoolA', day, 'u-other'))
-  assert.strictEqual(dailyDocsOf(db).length, 1)
-  assert.strictEqual(dailyDocsOf(db)[0].answerId, daily.answerId)
-  assert.strictEqual(chunkDocsOf(db).length, 2)
-
-  // 重答后同一天可以重新走一遍：旧 requestId 不再幂等命中（记录已删），可 1 步破案
-  const again = await doGuess(db, 'u-again', day, wrongs[0].id, 'rg-1', 0, 'schoolA')
-  assert.strictEqual(again.ok, true)
-  assert.strictEqual(again.duplicate, false)
-  assert.strictEqual(again.state.attemptsUsed, 1)
-  const solved = await doGuess(db, 'u-again', day, daily.answerId, 'rg-2', 1, 'schoolA')
-  assert.strictEqual(solved.ok, true)
-  assert.strictEqual(solved.state.status, 'solved')
-  assert.strictEqual(solved.state.attemptsUsed, 2)
-
-  // 已结算后也能重答
-  const afterSolved = await call(db, 'u-again', { op: 'reset' })
-  assert.strictEqual(afterSolved.ok, true)
-  assert.strictEqual(afterSolved.state.status, 'playing')
-  assert.strictEqual(afterSolved.state.answer, null)
-  assert.strictEqual(afterSolved.state.attemptsUsed, 0)
-
-  // 记录不存在时重答不报错（幂等）
-  const idle = await call(db, 'u-never', { op: 'reset' })
-  assert.strictEqual(idle.ok, true)
-  assert.strictEqual(idle.state.attemptsUsed, 0)
-  assert.strictEqual(runsOf(db).length, 1)
 })
 
 await r.testAsync('领养维度：入池带领养状态（已领养不入池），出题比较领养，揭晓答案带 adopt', async () => {
@@ -904,12 +893,43 @@ await r.testAsync('领养维度：入池带领养状态（已领养不入池）�
   assert.strictEqual(res.state.history[0].marks.length, 1)
   assert.strictEqual(res.state.history[0].marks[0].key, 'adopt')
   assert.strictEqual(res.state.history[0].marks[0].ok, false)
-  assert.ok(!idsOf(res.state.candidates).includes(wrong.id), '领养状态不同的候选应被排除')
-  assert.ok(idsOf(res.state.candidates).includes(answer.id))
+  assert.strictEqual(res.state.candidates.find((c) => c.id === wrong.id).eliminated, true, '领养状态不同的候选应被排除')
+  assert.strictEqual(res.state.candidates.find((c) => c.id === answer.id).eliminated, false)
   const hit = await doGuess(db, 'u-adopt', day, daily.answerId, 'r-adopt-2', 1, 'schoolA')
   assert.strictEqual(hit.state.status, 'solved')
   assert.strictEqual(hit.state.answer.adopt, answer.fields.adopt)
   assert.ok(hit.state.answer.adopt === '未领养' || hit.state.answer.adopt === '寻找领养中')
+})
+
+await r.testAsync('搜索筛选：按校区/区域、花色、性别、领养过滤，total 与命中一致', async () => {
+  const cats = gridCats(70)
+  cats.forEach((c, i) => { c.adopt = i % 3 })
+  const db = mkDb(cats)
+  const day = todayKey()
+  await today(db, 'u-f')
+  const daily = await peekDaily(db, 'schoolA', day)
+  const expect = (pred) => daily.candidates.filter(pred).length
+
+  const f1 = await call(db, 'u-f', { op: 'search', keyword: '猫', filters: { colours: ['橘猫'], genders: ['公'] } })
+  assert.strictEqual(f1.ok, true)
+  assert.strictEqual(f1.total, expect((c) => c.fields.colour === '橘猫' && c.fields.gender === '公'))
+  assert.ok(f1.total > 0 && f1.total < daily.candidates.length)
+  assert.ok(f1.list.every((c) => c.colour === '橘猫' && c.gender === '公'))
+
+  const f2 = await call(db, 'u-f', { op: 'search', keyword: '猫', filters: { regions: [{ campus: '南校园', area: '东区' }] } })
+  assert.strictEqual(f2.total, expect((c) => c.fields.area === '东区'))
+  assert.ok(f2.total > 0)
+
+  const f3 = await call(db, 'u-f', { op: 'search', keyword: '猫', filters: { regions: [{ campus: '北校园', area: '' }] } })
+  assert.strictEqual(f3.total, 0)
+
+  const f4 = await call(db, 'u-f', { op: 'search', keyword: '猫', filters: { adopts: ['已领养'] } })
+  assert.strictEqual(f4.total, expect((c) => c.fields.adopt === '已领养'))
+  assert.ok(f4.total > 0)
+
+  // 与关键词同时生效：名字不匹配仍搜不到
+  const f5 = await call(db, 'u-f', { op: 'search', keyword: '大橘', filters: { colours: ['橘猫'] } })
+  assert.strictEqual(f5.total, 0)
 })
 
 await r.testAsync('搜索：只在当日候选快照里按正名/昵称匹配，返回排除标记，空词与上限', async () => {
@@ -934,7 +954,7 @@ await r.testAsync('搜索：只在当日候选快照里按正名/昵称匹配，
   assert.strictEqual(hit.id, 'cat001')
   assert.strictEqual(hit.name, '大橘')
   assert.strictEqual(hit.eliminated, false)
-  assert.deepStrictEqual(Object.keys(hit).sort(), ['area', 'avatarPath', 'campus', 'eliminated', 'id', 'name'])
+  assert.deepStrictEqual(Object.keys(hit).sort(), ['adopt', 'area', 'avatarPath', 'campus', 'colour', 'eliminated', 'gender', 'id', 'name'])
   assert.strictEqual(hit.campus, '南校园')
   assert.ok(!JSON.stringify(byName).includes('answerId'))
   assert.ok(!JSON.stringify(byName).includes('photoPath'))
@@ -975,66 +995,6 @@ await r.testAsync('搜索：只在当日候选快照里按正名/昵称匹配，
   assert.deepStrictEqual(none.list, [])
 })
 
-await r.testAsync('重建今日题：删当天快照/分块与全部玩家进度，按最新池子重出，不动其它日期', async () => {
-  const db = mkDb(gridCats(70))
-  const day = todayKey()
-  const yesterday = core.addDaysKey(day, -1)
-  await today(db, 'u-r1', 'schoolA')
-  await today(db, 'u-r2', 'schoolA')
-  const oldDaily = await peekDaily(db, 'schoolA', day)
-  const wrongs = wrongCandidates(oldDaily, [], 2)
-  await doGuess(db, 'u-r1', day, wrongs[0].id, 'rb-1', 0, 'schoolA')
-  await doGuess(db, 'u-r2', day, wrongs[1].id, 'rb-2', 0, 'schoolA')
-  // 昨天的记录：重建今日题不能动它
-  db.raw('detective').push({
-    _id: `detective_run_${yesterday}_u-r1`, kind: 'run', dayKey: yesterday, openid: 'u-r1',
-    version: 1, status: 'solved', steps: 1, solvedAt: new Date('2026-12-24T01:00:00.000Z'),
-    guesses: [{ catId: 'cat001', requestId: 'old-day', at: new Date('2026-12-24T01:00:00.000Z'), feedback: {}, eliminated: 0 }],
-  })
-  assert.strictEqual(runsOf(db).length, 3)
-  assert.strictEqual(chunkDocsOf(db).length, 2)
-
-  // 未登录拒绝，数据不动
-  const noLogin = await call(db, '', { op: 'rebuild' })
-  assert.strictEqual(noLogin.ok, false)
-  assert.strictEqual(noLogin.code, 'NEED_LOGIN')
-  assert.strictEqual(runsOf(db).length, 3)
-  assert.strictEqual(dailyDocsOf(db)[0].answerId, oldDaily.answerId)
-
-  // 池子里新增一只猫，重建后新快照应包含它（说明确实按当前池子重新出题）
-  db.raw('cat').push(catDoc('catnew', { name: '新来的', area: '食堂', colour: '橘猫', gender: '公', campus: '南校园' }))
-  db.raw('photo').push(photoDoc('catnew'))
-
-  const res = await call(db, 'u-r1', { op: 'rebuild' })
-  assert.strictEqual(res.ok, true)
-  const st = res.state
-  assert.strictEqual(st.status, 'playing')
-  assert.strictEqual(st.attemptsUsed, 0)
-  assert.strictEqual(st.version, 0)
-  assert.deepStrictEqual(st.history, [])
-  assert.strictEqual(st.answer, null)
-  assert.strictEqual(st.totalCandidates, 71)
-  assert.strictEqual(st.candidates.length, 71)
-  assert.ok(st.candidates.some((c) => c.id === 'catnew'))
-
-  // 今日 snapshots 与进度都换新，昨天记录保留
-  assert.strictEqual(dailyDocsOf(db).length, 1)
-  const fresh = await peekDaily(db, 'schoolA', day)
-  assert.strictEqual(fresh.candidateCount, 71)
-  assert.ok(fresh.candidates.some((c) => c.id === 'catnew'))
-  assert.strictEqual(chunkDocsOf(db).length, Math.ceil(71 / 40))
-  assert.strictEqual(findRunDoc(db, 'schoolA', day, 'u-r1'), undefined)
-  assert.strictEqual(findRunDoc(db, 'schoolA', day, 'u-r2'), undefined)
-  assert.strictEqual(runsOf(db).length, 1)
-  assert.ok(runsOf(db)[0]._id.includes(yesterday))
-
-  // 重建后可以照常做题并按新答案上榜
-  const solved = await doGuess(db, 'u-r1', day, fresh.answerId, 'rb-3', 0, 'schoolA')
-  assert.strictEqual(solved.ok, true)
-  assert.strictEqual(solved.state.status, 'solved')
-  assert.strictEqual(solved.state.attemptsUsed, 1)
-})
-
 await r.testAsync('校区：多校区时进入比较维度，笔记表/候选/答案/搜索都带校区', async () => {
   const campuses = ['南校园', '东校园', '北校园']
   const cats = gridCats(60).map((c, i) => Object.assign({}, c, { campus: campuses[i % 3] }))
@@ -1059,10 +1019,12 @@ await r.testAsync('校区：多校区时进入比较维度，笔记表/候选/�
   assert.strictEqual(mark.label, '校区')
   assert.strictEqual(mark.value, wrong.fields.campus)
   assert.strictEqual(mark.ok, false, '校区不同应记 ×')
-  // 与猜错猫同校区的候选被排除；答案仍在候选里
-  const left = res.state.candidates
+  // 与猜错猫同校区的候选被排除；答案仍在候选里（选项池不缩减，用 eliminated 标记）
+  const left = res.state.candidates.filter((c) => !c.eliminated)
   assert.ok(left.every((c) => c.campus !== wrong.fields.campus), '同校区候选应被排除')
   assert.ok(left.some((c) => c.id === answer.id), '答案仍保留')
+  assert.strictEqual(res.state.candidates.length, daily.candidates.length)
+  assert.strictEqual(res.state.remainingCount, left.length)
 
   // 搜索结果的猫也带校区
   const kw = answer.name.slice(0, 2)
@@ -1075,6 +1037,44 @@ await r.testAsync('校区：多校区时进入比较维度，笔记表/候选/�
   const done = await doGuess(db, 'u-campus', day, daily.answerId, 'cp-2', 1, 'schoolA')
   assert.strictEqual(done.state.status, 'solved')
   assert.strictEqual(done.state.answer.campus, answer.fields.campus)
+})
+
+await r.testAsync('线索照片：从答案猫的精选照片里随机取一张，优先避开候选头像，同日固定', async () => {
+  const cats = gridCats(70)
+  const photos = []
+  cats.forEach((c) => {
+    photos.push(
+      { _id: 'p_a_' + c._id, cat_id: c._id, verified: true, best: true, photo_compressed: 'cloud://env/a_' + c._id + '.jpg', photo_id: 'cloud://env/raw_a_' + c._id + '.jpg' },
+      { _id: 'p_b_' + c._id, cat_id: c._id, verified: true, best: true, photo_compressed: 'cloud://env/b_' + c._id + '.jpg', photo_id: 'cloud://env/raw_b_' + c._id + '.jpg' },
+      { _id: 'p_c_' + c._id, cat_id: c._id, verified: true, best: true, photo_compressed: 'cloud://env/c_' + c._id + '.jpg', photo_id: 'cloud://env/raw_c_' + c._id + '.jpg' },
+      { _id: 'p_z_' + c._id, cat_id: c._id, verified: true, best: false, photo_compressed: 'cloud://env/z_' + c._id + '.jpg', photo_id: 'cloud://env/raw_z_' + c._id + '.jpg' }
+    )
+  })
+  const db = createFakeDb({ cat: cats, photo: photos, user: [] })
+  const day = todayKey()
+  const st = await today(db, 'u-clue', 'schoolA')
+  const daily = await peekDaily(db, 'schoolA', day)
+  const answerCat = daily.candidates.find((c) => c.id === daily.answerId)
+  const avatar = answerCat.avatarPath
+  // 候选卡头像取精选里 _id 最大的 p_c_*
+  assert.strictEqual(avatar, 'cloud://env/c_' + daily.answerId + '.jpg')
+  const cluePath = st.initialClue.photoPath
+  assert.ok(cluePath, '应有线索照片')
+  assert.ok(cluePath !== avatar, '线索照片应避开候选卡头像')
+  assert.ok(/\/(a|b)_/.test(cluePath), '应来自该猫其余精选照片: ' + cluePath)
+  assert.ok(!cluePath.includes('/z_'), '非精选照片不参与')
+  // 与候选卡头像、答案揭晓照片都不重复
+  const allAvatars = daily.candidates.map((c) => c.avatarPath)
+  assert.ok(!allAvatars.includes(cluePath), '不与任何候选头像重复')
+  // 这天的线索照片写入快照，再次读取保持不变
+  const metaDoc = allDocs(db).find((d) => d.kind === 'daily' && d.dayKey === day)
+  assert.strictEqual(metaDoc.cluePhotoPath, cluePath)
+  const st2 = await today(db, 'u-clue-2', 'schoolA')
+  assert.strictEqual(st2.initialClue.photoPath, cluePath)
+  // 结算后仍下发线索照片（结算页隐藏谜底时展示碎片）
+  const solved = await doGuess(db, 'u-clue', day, daily.answerId, 'clue-done', 0, 'schoolA')
+  assert.strictEqual(solved.state.status, 'solved')
+  assert.ok(solved.state.initialClue && solved.state.initialClue.photoPath === cluePath)
 })
 
 process.exit(r.report() ? 1 : 0)

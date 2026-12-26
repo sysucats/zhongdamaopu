@@ -170,7 +170,7 @@ function clueSeed(text) {
   return hash >>> 0
 }
 
-function initialClueOf(dayKey, answer, rotationOverride) {
+function initialClueOf(dayKey, answer) {
   if (!answer) return null
   const seed = clueSeed(`${dayKey}|${answer.photoId || answer.photoPath || answer.id}`)
   const grid = 3
@@ -188,10 +188,43 @@ function initialClueOf(dayKey, answer, rotationOverride) {
     count,
     indices,
     blur: { type: 'css', radius: 3 },
-    rotation: [0, 90, 180, 270].includes(rotationOverride)
-      ? rotationOverride
-      : [0, 90, 180, 270][seed % 4],
+    rotation: [0, 90, 180, 270][seed % 4],
   }
+}
+
+// 初始线索照片：从答案猫的精选照片（verified + best）里按日期种子随机取一张。
+// 优先避开这只猫在候选卡上用的头像；别的候选卡都是别的猫，头像不会撞。
+async function pickCluePhotoPath(ctx, dayKey, answer) {
+  const fallback = (answer && (answer.avatarPath || answer.photoPath)) || ''
+  if (!answer || !answer.id) return fallback
+  let rows = []
+  try {
+    const res = await ctx.cloud.db.collection('photo').find(
+      { cat_id: answer.id, verified: true, best: true },
+      { projection: { _id: 1, photo_compressed: 1, photo_id: 1 }, limit: 100 }
+    )
+    rows = unwrapFind(res)
+  } catch (e) {
+    return fallback
+  }
+  const seen = new Set()
+  const items = []
+  rows.forEach((r) => {
+    if (!r) return
+    const compressed = r.photo_compressed === 'deleted' ? '' : (r.photo_compressed || '')
+    const photoId = r.photo_id === 'deleted' ? '' : (r.photo_id || '')
+    const path = compressed || photoId
+    if (!path || seen.has(path)) return
+    seen.add(path)
+    items.push({ key: String(r._id || path), path })
+  })
+  if (!items.length) return fallback
+  items.sort((a, b) => a.key.localeCompare(b.key))
+  const avatarPaths = [answer.avatarPath, answer.photoPath].filter(Boolean)
+  const others = items.filter((it) => avatarPaths.indexOf(it.path) === -1)
+  const pool = others.length ? others : items
+  const seed = clueSeed(`${dayKey}|${answer.id}|cluePhoto`)
+  return pool[seed % pool.length].path
 }
 
 function publicClue(clue) {
@@ -208,6 +241,8 @@ function publicClue(clue) {
 
 async function ensureInitialClue(ctx, daily) {
   if (!daily || daily.insufficient) return daily
+  const answer = core.candidateById(daily, daily.answerId)
+  if (!answer) return daily
   if (daily.initialClue) {
     const safeClue = publicClue(daily.initialClue)
     const hadExtraFields = daily.initialClue.photoPath || daily.initialClue.answerId
@@ -220,16 +255,28 @@ async function ensureInitialClue(ctx, daily) {
         )
       } catch (e) { /* 清理失败不影响本次读取 */ }
     }
+    // 老题目没有记录线索照片：按同一确定性规则补上并落库
+    if (!daily.cluePhotoPath) {
+      daily.cluePhotoPath = await pickCluePhotoPath(ctx, daily.dayKey, answer)
+      try {
+        await ctx.cloud.db.collection(COLLECTION).updateOne(
+          { _id: daily._id, cluePhotoPath: { $exists: false } },
+          { $set: { cluePhotoPath: daily.cluePhotoPath } }
+        )
+      } catch (e) { /* 写入失败时本次仍用算出的照片 */ }
+    }
     return daily
   }
-  const answer = core.candidateById(daily, daily.answerId)
   const clue = initialClueOf(daily.dayKey, answer)
   if (!clue) return daily
   daily.initialClue = publicClue(clue)
+  if (!daily.cluePhotoPath) {
+    daily.cluePhotoPath = await pickCluePhotoPath(ctx, daily.dayKey, answer)
+  }
   try {
     await ctx.cloud.db.collection(COLLECTION).updateOne(
       { _id: daily._id, initialClue: { $exists: false } },
-      { $set: { initialClue: daily.initialClue } }
+      { $set: { initialClue: daily.initialClue, cluePhotoPath: daily.cluePhotoPath } }
     )
   } catch (e) { /* 写入失败时仍使用同一确定性配置 */ }
   return daily
@@ -251,6 +298,7 @@ async function readDaily(ctx, dailyId) {
     insufficient: !!meta.insufficient,
     candidateCount: meta.candidateCount || 0,
     initialClue: publicClue(meta.initialClue),
+    cluePhotoPath: meta.cluePhotoPath || '',
     paused: !!meta.paused,
     pausedReason: meta.pausedReason || '',
     candidates: [],
@@ -286,7 +334,7 @@ async function ensureDaily(ctx, dayKey, tz) {
   if (existing && existing.building) return waitDailyReady(ctx, dailyId)
 
   const pool = await buildPool(ctx)
-  const picked = core.selectDaily(pool, dayKey, ctx.rebuildSeed || dayKey)
+  const picked = core.selectDaily(pool, dayKey, dayKey)
   const col = ctx.cloud.db.collection(COLLECTION)
   const now = new Date()
 
@@ -317,6 +365,8 @@ async function ensureDaily(ctx, dayKey, tz) {
   for (let i = 0; i < picked.candidates.length; i += CHUNK_SIZE) {
     chunks.push(picked.candidates.slice(i, i + CHUNK_SIZE))
   }
+  const answerForClue = picked.candidates.find((c) => c.id === picked.answerId)
+  const cluePhotoPath = await pickCluePhotoPath(ctx, dayKey, answerForClue)
   const meta = {
     _id: dailyId,
     kind: KIND_DAILY,
@@ -327,7 +377,8 @@ async function ensureDaily(ctx, dayKey, tz) {
     campus: picked.campus,
     answerId: picked.answerId,
     candidateCount: picked.candidates.length,
-    initialClue: initialClueOf(dayKey, picked.candidates.find((c) => c.id === picked.answerId), ctx.clueRotation),
+    initialClue: initialClueOf(dayKey, answerForClue),
+    cluePhotoPath,
     chunkCount: chunks.length,
     createdAt: now,
   }
@@ -420,6 +471,9 @@ function publicCandidate(c) {
     name: c.name,
     campus: (c.fields && c.fields.campus) || c.campus || '',
     area: (c.fields && c.fields.area) || '',
+    colour: (c.fields && c.fields.colour) || '',
+    gender: (c.fields && c.fields.gender) || '',
+    adopt: (c.fields && c.fields.adopt) || '',
     avatarPath: c.avatarPath || '',
   }
 }
@@ -444,7 +498,9 @@ async function buildState(ctx, daily, run, openid) {
   const status = run ? run.status : 'playing'
   const fields = daily.fields || []
   const remaining = daily.insufficient ? [] : core.remainingCandidates(daily, guesses)
+  const remainingIds = new Set(remaining.map((c) => c.id))
 
+  const marksByGuess = core.historyMarks(daily, guesses)
   const history = guesses.map((g, i) => {
     const gc = core.candidateById(daily, g.catId)
     return {
@@ -453,12 +509,7 @@ async function buildState(ctx, daily, run, openid) {
       name: gc ? gc.name : '猫咪',
       at: guessTime(g),
       eliminated: Number(g.eliminated) || 0,
-      marks: core.FIELD_DEFS.filter((d) => fields.includes(d.key)).map((d) => ({
-        key: d.key,
-        label: d.label,
-        value: gc ? (gc.fields[d.key] || '') : '',
-        ok: !!(g.feedback && g.feedback[d.key]),
-      })),
+      marks: marksByGuess[i] || [],
     }
   })
 
@@ -489,14 +540,15 @@ async function buildState(ctx, daily, run, openid) {
     attemptsLeft: Math.max(0, core.MAX_ATTEMPTS - attemptsUsed),
     version: run ? (Number(run.version) || 0) : 0,
     totalCandidates: daily.candidateCount || 0,
-    // 初始线索只在尚未作答的状态返回，避免作答后继续暴露答案照片标识。
-    initialClue: guesses.length
-      ? null
-      : (daily.initialClue
-        ? Object.assign(publicClue(daily.initialClue), { photoPath: answerCat.avatarPath || answerCat.photoPath || '' })
-        : null),
+    // 初始线索全程返回：作答中继续展示（由前端收起），结算页隐藏谜底时也用它顶替答案照片。
+    initialClue: daily.initialClue
+      ? Object.assign(publicClue(daily.initialClue), { photoPath: daily.cluePhotoPath || answerCat.avatarPath || answerCat.photoPath || '' })
+      : null,
     remainingCount: remaining.length,
-    candidates: remaining.map(publicCandidate),
+    // 选项池始终是全部候选猫，eliminated 标记已被排除的猫；真实剩余数看 remainingCount。
+    candidates: daily.insufficient
+      ? []
+      : daily.candidates.map((c) => Object.assign(publicCandidate(c), { eliminated: !remainingIds.has(c.id) })),
     history,
     guessNote,
     // 反馈只走逐次猜测的档案对比表格，不再下发照片或文字提示
@@ -517,6 +569,20 @@ async function todayState(ctx, dayKey, tz) {
 }
 
 // ---------- 操作 ----------
+
+// 定时预生成当天题目：已存在直接返回，不覆盖答案与快照；前端首次访问也走同一套 ensureDaily
+async function opGenerate(ctx) {
+  const dayKey = core.dayKeyOf(new Date(), TZ)
+  const daily = await ensureDaily(ctx, dayKey, TZ)
+  if (!daily) return { ok: false, code: 'GENERATING', errMsg: '今日题目正在生成，请稍后再试' }
+  return {
+    ok: true,
+    dayKey,
+    ready: !daily.building,
+    insufficient: !!daily.insufficient,
+    candidateCount: Array.isArray(daily.candidates) ? daily.candidates.length : 0,
+  }
+}
 
 async function opToday(ctx) {
   const dayKey = core.dayKeyOf(new Date(), TZ)
@@ -573,23 +639,25 @@ async function opGuess(ctx) {
 
   const prevGuesses = run && Array.isArray(run.guesses) ? run.guesses : []
   const remainingBefore = core.remainingCandidates(daily, prevGuesses)
-  const target = remainingBefore.find((c) => c.id === catId)
-  if (!target) {
-    // 非法 ID、已猜过、已被排除（含上一轮排除）都拒绝，不扣次数
+  const target = core.candidateById(daily, catId)
+  const alreadyGuessed = prevGuesses.some((g) => g.catId === catId)
+  if (!target || alreadyGuessed) {
+    // 非法 ID、已猜过的猫拒绝，不扣次数；已被排除的猫仍可猜，按猜错消耗一次机会
     return { ok: false, code: 'INVALID_GUESS', state: await buildState(ctx, daily, run, openid) }
   }
   const answer = core.candidateById(daily, daily.answerId)
   if (!answer) return { ok: false, code: 'ERROR', errMsg: '今日题目异常' }
 
-  const feedback = core.feedbackOf(target.fields, answer.fields, daily.fields)
   const step = prevGuesses.length + 1
+  const feedback = core.revealFeedback(target.fields, answer.fields, daily.fields, `${daily.dayKey}|${daily.answerId}|${target.id}|${step}`)
   const solved = target.id === daily.answerId
   const failed = !solved && step >= core.MAX_ATTEMPTS
   const nextStatus = solved ? 'solved' : (failed ? 'failed' : 'playing')
   const newGuess = { catId: target.id, requestId, at: now, feedback, eliminated: 0 }
   const nextGuesses = prevGuesses.concat([newGuess])
   const remainingAfter = core.remainingCandidates(daily, nextGuesses)
-  newGuess.eliminated = Math.max(0, remainingBefore.length - 1 - remainingAfter.length)
+  const targetInRemaining = remainingBefore.some((c) => c.id === target.id)
+  newGuess.eliminated = Math.max(0, remainingBefore.length - remainingAfter.length - (targetInRemaining ? 1 : 0))
 
   const col = ctx.cloud.db.collection(COLLECTION)
 
@@ -655,39 +723,36 @@ async function opGuess(ctx) {
   return { ok: true, duplicate: false, state: await buildState(ctx, daily, run, openid) }
 }
 
-// 重答：删掉自己今天的记录，回到未开始状态（开发/体验版测试用，前端正式版不放入口）
-async function opReset(ctx) {
-  const openid = ctx.openid
-  if (!openid) return { ok: false, code: 'NEED_LOGIN', errMsg: 'not logged in', needLogin: true }
-  const todayKey = core.dayKeyOf(new Date(), TZ)
-  await ctx.cloud.db.collection(COLLECTION).deleteOne({ _id: runDocId(todayKey, openid), kind: KIND_RUN })
-  const state = await todayState(ctx, todayKey, TZ)
-  if (!state) return { ok: false, code: 'GENERATING', errMsg: '今日题目正在生成，请稍后再试' }
-  return { ok: true, state }
-}
-
-// 重建今日题目：删掉今天的题目快照、分块和当天全部进度，按当前代码规则重新出题（开发/体验版测试用）
-async function opRebuild(ctx) {
-  const openid = ctx.openid
-  if (!openid) return { ok: false, code: 'NEED_LOGIN', errMsg: 'not logged in', needLogin: true }
-  const todayKey = core.dayKeyOf(new Date(), TZ)
-  ctx.rebuildSeed = `${todayKey}|rebuild|${Date.now()}|${Math.random()}`
-  ctx.clueRotation = [0, 90, 180, 270][Math.floor(Math.random() * 4)]
-  const dailyId = dailyDocId(todayKey)
-  const col = ctx.cloud.db.collection(COLLECTION)
-  await col.deleteMany({ kind: KIND_CHUNK, dailyId })
-  await col.deleteOne({ _id: dailyId, kind: KIND_DAILY })
-  await col.deleteMany({ kind: KIND_RUN, dayKey: todayKey })
-  const state = await todayState(ctx, todayKey, TZ)
-  if (!state) return { ok: false, code: 'GENERATING', errMsg: '今日题目正在生成，请稍后再试' }
-  return { ok: true, state }
-}
-
 // ---------- 搜索（当日候选快照内按正名 / 昵称匹配） ----------
+
+// 筛选条件（前端筛选面板转成的属性集合）：任一条件为空表示不限
+function matchSearchFilters(c, filters) {
+  if (!filters || typeof filters !== 'object') return true
+  const fields = c.fields || {}
+  const regions = Array.isArray(filters.regions) ? filters.regions : []
+  if (regions.length) {
+    const campus = fields.campus || c.campus || ''
+    const area = fields.area || ''
+    const ok = regions.some((r) => {
+      if (!r || typeof r !== 'object') return false
+      if (String(r.campus || '') !== campus) return false
+      return r.area ? String(r.area) === area : true
+    })
+    if (!ok) return false
+  }
+  const allow = (list, value) => {
+    const arr = Array.isArray(list) ? list.filter((v) => typeof v === 'string' && v) : []
+    return !arr.length || arr.indexOf(value || '') !== -1
+  }
+  return allow(filters.colours, fields.colour)
+    && allow(filters.genders, fields.gender)
+    && allow(filters.adopts, fields.adopt)
+}
 
 async function opSearch(ctx) {
   const args = ctx.args || {}
   const keyword = typeof args.keyword === 'string' ? args.keyword.trim().slice(0, 30) : ''
+  const filters = args.filters && typeof args.filters === 'object' ? args.filters : null
   const dayKey = core.dayKeyOf(new Date(), TZ)
   let daily = await ensureDaily(ctx, dayKey, TZ)
   if (!daily) return { ok: false, code: 'GENERATING', errMsg: '今日题目正在生成，请稍后再试' }
@@ -701,16 +766,10 @@ async function opSearch(ctx) {
   const kw = keyword.toLowerCase()
   const matched = daily.candidates.filter((c) => {
     const names = [c.name].concat(Array.isArray(c.names) ? c.names : [])
-    return names.some((n) => String(n || '').toLowerCase().indexOf(kw) !== -1)
+    if (!names.some((n) => String(n || '').toLowerCase().indexOf(kw) !== -1)) return false
+    return matchSearchFilters(c, filters)
   })
-  const list = matched.slice(0, SEARCH_LIMIT).map((c) => ({
-    id: c.id,
-    name: c.name,
-    campus: (c.fields && c.fields.campus) || c.campus || '',
-    area: (c.fields && c.fields.area) || '',
-    avatarPath: c.avatarPath || '',
-    eliminated: !remaining.has(c.id),
-  }))
+  const list = matched.slice(0, SEARCH_LIMIT).map((c) => Object.assign(publicCandidate(c), { eliminated: !remaining.has(c.id) }))
   return { ok: true, dayKey, keyword, total: matched.length, list }
 }
 
@@ -789,11 +848,10 @@ module.exports = async (ctx) => {
   const op = String((ctx.args && ctx.args.op) || 'today')
   try {
     if (op === 'today') return await opToday(ctx)
+    if (op === 'generate') return await opGenerate(ctx)
     if (op === 'guess') return await opGuess(ctx)
     if (op === 'ranks') return await opRanks(ctx)
     if (op === 'stats') return await opStats(ctx)
-    if (op === 'reset') return await opReset(ctx)
-    if (op === 'rebuild') return await opRebuild(ctx)
     if (op === 'search') return await opSearch(ctx)
     return { ok: false, code: 'BAD_REQUEST', errMsg: 'unknown op' }
   } catch (e) {

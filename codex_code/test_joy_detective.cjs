@@ -64,9 +64,9 @@ function flush() {
   await r.testAsync('GAMES 新增侦探入口且不挤占原有四款游戏：文案、图标、路径、初始状态', async () => {
     const p = makePage()
     p.onLoad()
-    assert.strictEqual(p.data.games.length, 5)
-    assert.deepEqual(p.data.games.map((g) => g.id), ['guess', 'puzzle', 'memory', 'merge', 'detective'])
-    const det = p.data.games[4]
+    assert.strictEqual(p.data.games.length, 6)
+    assert.deepEqual(p.data.games.map((g) => g.id), ['detective', 'eagleEye', 'guess', 'puzzle', 'memory', 'merge'])
+    const det = p.data.games[0]
     assert.strictEqual(det.title, '猫谱侦探')
     assert.strictEqual(det.desc, '每日一题推理找猫')
     assert.strictEqual(det.icon, '/pages/public/images/info/btn/detective.svg')
@@ -74,8 +74,8 @@ function flush() {
     assert.deepEqual(det.modes, [])
     assert.strictEqual(det.statLabel, '')
     assert.strictEqual(det.statValue, '未开始')
-    const original = p.data.games.slice(0, 4)
-    assert.deepEqual(original.map((g) => g.modes.length), [2, 3, 3, 4])
+    const original = p.data.games.slice(1)
+    assert.deepEqual(original.map((g) => g.modes.length), [4, 2, 3, 3, 4])
     assert.ok(original.every((g) => g.statValue === '还没玩过' && g.statLabel === '最高分'))
     // 图标文件确实存在
     assert.ok(fs.existsSync(path.join(ROOT, 'miniprogram', det.icon)))
@@ -102,7 +102,7 @@ function flush() {
       await p.refreshBestScores()
       const det = p.data.games.find((g) => g.id === 'detective')
       assert.strictEqual(det.statValue, expect, JSON.stringify(state))
-      assert.ok(p.data.games.slice(0, 4).every((g) => g.statValue === '还没玩过' && !String(g.statValue).includes('步')))
+      assert.ok(p.data.games.filter((g) => g.id !== 'detective').every((g) => g.statValue === '还没玩过' && !String(g.statValue).includes('步')))
     }
     // 接口失败 / 未返回时保持未开始，不伪造成绩
     hooks.detectiveOp = async () => ({ ok: false, errMsg: 'x' })
@@ -126,15 +126,20 @@ function flush() {
     p.onLoad()
     await p.refreshBestScores()
     assert.deepEqual(calls, [{ fn: 'gameOp', o: { op: 'myBest' } }, { fn: 'detectiveOp', o: { op: 'today' } }])
-    assert.deepEqual(p.data.games.slice(0, 4).map((g) => g.statValue), ['120 分', '60 分', '200 分', '300 分'])
-    assert.strictEqual(p.data.games[4].statValue, '2 步破案')
+    const statOf = (page, id) => page.data.games.find((g) => g.id === id).statValue
+    assert.strictEqual(statOf(p, 'eagleEye'), '还没玩过')
+    assert.strictEqual(statOf(p, 'guess'), '120 分')
+    assert.strictEqual(statOf(p, 'puzzle'), '60 分')
+    assert.strictEqual(statOf(p, 'memory'), '200 分')
+    assert.strictEqual(statOf(p, 'merge'), '300 分')
+    assert.strictEqual(statOf(p, 'detective'), '2 步破案')
     // 未登录导致 gameOp 失败：侦探状态仍可显示，原四款保持未玩
     hooks.gameOp = async () => { throw new Error('not login') }
     const p2 = makePage()
     p2.onLoad()
     await p2.refreshBestScores()
-    assert.ok(p2.data.games.slice(0, 4).every((g) => g.statValue === '还没玩过'))
-    assert.strictEqual(p2.data.games[4].statValue, '2 步破案')
+    assert.ok(p2.data.games.filter((g) => g.id !== 'detective').every((g) => g.statValue === '还没玩过'))
+    assert.strictEqual(p2.data.games.find((g) => g.id === 'detective').statValue, '2 步破案')
   })
 
   await r.testAsync('综合总榜仍只走 gameOp(ranks,total)，渲染与失败兜底不变', async () => {

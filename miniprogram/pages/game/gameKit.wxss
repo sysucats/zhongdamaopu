@@ -352,3 +352,4 @@
 .game-page .result-card { border-radius: 28rpx; background: #fffdf8; box-shadow: 0 8rpx 24rpx rgba(92, 61, 20, 0.08); }
 .game-page .difficulty-item { border-color: rgba(176, 133, 60, 0.2); background: #fffdf8; }
 .game-page .difficulty-item.active { background: #f5bd21; border-color: #f5bd21; color: #493015; }
+.primary-btn[disabled] { background: var(--color-gray-normal); color: var(--color-text-muted); box-shadow: 0 5rpx 12rpx rgba(0, 0, 0, 0.08); }

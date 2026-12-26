@@ -46,6 +46,20 @@ const MODES = {
   eye60Colour: true,
 }
 
+// 游戏 -> 模式，猫乐园卡片按游戏统计游玩次数；侦探单独存在 detective 集合
+const GAME_MODES = {
+  eagleEye: ['eye10Random', 'eye10Colour', 'eye60Random', 'eye60Colour'],
+  guess: ['sprint', 'challenge'],
+  puzzle: ['puzzle3', 'puzzle4', 'puzzle5'],
+  memory: ['memory6', 'memory8', 'memory12'],
+  merge: ['merge5', 'merge8', 'merge10', 'mergeInf'],
+}
+const MODE_GAME = {}
+Object.keys(GAME_MODES).forEach((game) => {
+  GAME_MODES[game].forEach((mode) => { MODE_GAME[mode] = game })
+})
+const PLAY_GAMES = ['detective'].concat(Object.keys(GAME_MODES))
+
 async function ensureCollection(ctx) {
   try {
     await ctx.cloud.db.createCollection(RECORD_COLLECTION)
@@ -216,22 +230,54 @@ async function ranks(ctx) {
   // 一次聚合拿到「每人每模式的最好一局」：先按分数高、步数少、用时短、先到排好，
   // 再按 (openid, mode) 分组取第一条。分组数是「人数 × 模式数」，很小。
   // 单模式最高榜和跨游戏总得分榜都从这份结果里算，总得分不落库。
-  const { result: grouped } = await col.aggregate([
-    { $match: { mode: { $in: Object.keys(MODES) } } },
-    { $sort: { score: -1, rounds: 1, seconds: 1, createdAt: 1 } },
-    {
-      $group: {
-        _id: { openid: '$openid', mode: '$mode' },
-        value: { $first: '$score' },
-        rounds: { $first: '$rounds' },
-        correct: { $first: '$correct' },
-        seconds: { $first: '$seconds' },
-        nickname: { $first: '$nickname' },
-        avatarUrl: { $first: '$avatarUrl' },
-        createdAt: { $first: '$createdAt' },
+  const [aggRes, playRes] = await Promise.all([
+    col.aggregate([
+      { $match: { mode: { $in: Object.keys(MODES) } } },
+      { $sort: { score: -1, rounds: 1, seconds: 1, createdAt: 1 } },
+      {
+        $group: {
+          _id: { openid: '$openid', mode: '$mode' },
+          value: { $first: '$score' },
+          rounds: { $first: '$rounds' },
+          correct: { $first: '$correct' },
+          seconds: { $first: '$seconds' },
+          nickname: { $first: '$nickname' },
+          avatarUrl: { $first: '$avatarUrl' },
+          createdAt: { $first: '$createdAt' },
+        },
       },
-    },
+    ]),
+    // 各游戏游玩次数：每个模式记一局，按游戏归并；侦探按每天每人的 run 记录计
+    wantTotal
+      ? Promise.all([
+        col.aggregate([
+          { $match: { mode: { $in: Object.keys(MODES) } } },
+          { $group: { _id: '$mode', count: { $sum: 1 } } },
+        ]).catch(() => null),
+        ctx.cloud.db.collection('detective').count({ kind: 'run' }).catch(() => null),
+      ])
+      : Promise.resolve(null),
   ])
+  const { result: grouped } = aggRes
+  const playsByGame = {}
+  PLAY_GAMES.forEach((id) => { playsByGame[id] = 0 })
+  let plays = 0
+  if (playRes) {
+    const modeRows = (playRes[0] && playRes[0].result) || []
+    modeRows.forEach((row) => {
+      const game = MODE_GAME[row._id]
+      const n = Number(row.count) || 0
+      if (!game) return
+      playsByGame[game] += n
+      plays += n
+    })
+    const detRes = playRes[1]
+    if (detRes) {
+      const n = Number(detRes.result) || 0
+      playsByGame.detective = n
+      plays += n
+    }
+  }
 
   const perMode = (grouped || []).map((row) => ({
     openid: row._id.openid,
@@ -301,6 +347,8 @@ async function ranks(ctx) {
     total: top(totalAll),
     mine: wantTotal ? null : mineOf(bestAll),
     totalMine: mineOf(totalAll),
+    plays: wantTotal ? plays : 0,
+    playsByGame: wantTotal ? playsByGame : null,
     updatedAt: Date.now(),
   }
 }

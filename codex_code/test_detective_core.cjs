@@ -338,5 +338,54 @@ r.test('领养维度：adopt 归一化（0 未领养 / 1 已领养 / 2 寻找领
   assert.strictEqual(core.selectDaily(flat, '2026-12-24').insufficient, true)
 })
 
+r.test('反馈揭示：对上的属性直接揭示，错的随机揭示一条，其余未知', () => {
+  const fields = ['area', 'colour', 'gender', 'adopt']
+  const answer = { area: '食堂', colour: '橘猫', gender: '公', adopt: '未领养' }
+  const guess = { area: '食堂', colour: '白猫', gender: '母', adopt: '未领养' }
+  for (let i = 0; i < 20; i++) {
+    const fb = core.revealFeedback(guess, answer, fields, 'seed-' + i)
+    assert.strictEqual(fb.area, true)
+    assert.strictEqual(fb.adopt, true)
+    const wrongKeys = ['colour', 'gender'].filter((k) => fb[k] === false)
+    assert.strictEqual(wrongKeys.length, 1)
+    const other = wrongKeys[0] === 'colour' ? 'gender' : 'colour'
+    assert.ok(!Object.prototype.hasOwnProperty.call(fb, other))
+  }
+  // 全部属性相同：完整全绿
+  assert.deepStrictEqual(core.revealFeedback(guess, guess, fields, 'x'), {
+    area: true, colour: true, gender: true, adopt: true,
+  })
+})
+
+r.test('历史标记：前面揭示过的线索在后续猜测中不再显示问号', () => {
+  const mk = (id, area, colour, gender) => ({ id, fields: { area, colour, gender } })
+  const daily = {
+    fields: ['area', 'colour', 'gender'],
+    candidates: [
+      mk('g1', '食堂', '白猫', '母'),
+      mk('g2', '图书馆', '白猫', '母'),
+      mk('g3', '食堂', '橘猫', '母'),
+      mk('g4', '图书馆', '狸花', '公'),
+    ],
+  }
+  const guesses = [
+    // 第 1 行：区域 ✓、性别 ✓，花色揭示 白猫 ×（答案区域=食堂、性别=母，且不是白猫）
+    { catId: 'g1', feedback: { area: true, colour: false, gender: true } },
+    // 第 2 行：区域与已知答案不同 → ×；白猫是已揭示错误的花色 → ×；性别按已确认的母 → ✓
+    { catId: 'g2', feedback: { area: false } },
+    // 第 3 行：三项均与答案一致，直接全部揭示 ✓（其中花色确认答案=橘猫）
+    { catId: 'g3', feedback: { area: true, colour: true, gender: true } },
+    // 第 4 行：区域、花色都已有确认值 → ×；性别新揭示错误 → ×
+    { catId: 'g4', feedback: { gender: false } },
+  ]
+  const rows = core.historyMarks(daily, guesses).map((marks) => marks.map((m) => m.state))
+  assert.deepStrictEqual(rows, [
+    ['ok', 'wrong', 'ok'],
+    ['wrong', 'wrong', 'ok'],
+    ['ok', 'ok', 'ok'],
+    ['wrong', 'wrong', 'wrong'],
+  ])
+})
+
 const failed = r.report()
 process.exit(failed ? 1 : 0)

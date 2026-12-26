@@ -56,6 +56,7 @@
       aria-role="button"
       aria-label="打开{{item.title}}"
     >
+      <view wx:if="{{item.plays !== null}}" class="game-plays">共游玩 {{item.plays}} 次</view>
       <image class="game-icon" src="{{item.icon}}"></image>
       <text class="game-title">{{item.title}}</text>
       <text class="game-desc">{{item.desc}}</text>

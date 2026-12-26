@@ -9,6 +9,7 @@
 | `getPhotoRank.js` | 照片排行榜（每日 0 点更新，北京时间） |
 | `getTempCOS.js` | 临时 COS 缓存 |
 | `photoProcess.js` | **照片自动处理**（jimp 压缩+水印+上传+写库） |
+| `detectiveDaily.js` | 预生成猫谱侦探当日题目（独立触发器 `only=detective`，已生成则无影响） |
 
 入口是 `exports.main(event)`，db / functions / httpclient 统一由 `_adapter.js` 包装成 `ctx.cloud`。
 
@@ -22,6 +23,7 @@
 | 超时 | **60 s** | photoProcess 内部 `TOTAL_BUDGET_MS=45000`，留 15s 给收尾和其他 4 个 handler |
 | 环境变量 | `OSS_SECRET_ID` / `OSS_SECRET_KEY` | COS 签名与上传；配全局环境变量即可 |
 | 定时触发器 | `0 */5 8-23 * * ?` | 北京时间 8:00–23:55 每 5 分钟一轮，与 60s 超时 + 100 张批量上限配套，避免扎堆 |
+| 定时触发器（新增） | `0 5 0 * * ?`，参数 `{"only":"detective"}` | 北京时间每天 00:05 预生成猫谱侦探当日题目；只跑侦探出题，不触发照片/榜单任务 |
 
 **触发器只能在控制台「函数服务 → 触发器」里配，CLI 和 `cloudbaserc.json` 都声明不了。**
 控制台要的是 6 段 Quartz 表达式（秒 分 时 日 月 周），按 UTC+8 解释，参数留空 `{}`。
@@ -61,6 +63,7 @@ timeTrigger/
 ├── getPhotoRank.js       # 历史
 ├── getTempCOS.js         # 历史
 ├── photoProcess.js       # 照片处理
+├── detectiveDaily.js     # 每日预生成侦探题目（只在 only=detective 触发时运行）
 ├── package.json          # 含 faas-server-sdk + cos/opentype/svg2png-wasm
 ├── fonts/
 │   ├── font.ttf          # Alimama FangYuanTi VF（7.4MB，主字体）
@@ -87,3 +90,4 @@ timeTrigger/
 | v1.8 | **迁移到支付宝云**：入口改 `exports.main(event)`，db/functions/httpclient 统一走 `_adapter.js` |
 | v1.9 | photoProcess 时间预算 60s → 45s |
 | v1.10 | 配置改读环境变量（`OSS_SECRET_ID` / `OSS_SECRET_KEY`） |
+| v1.23 | 新增 `only=detective` 入口，配合每天 00:05 的独立触发器预生成猫谱侦探当日题目 |

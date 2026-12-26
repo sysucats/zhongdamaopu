@@ -1,22 +1,12 @@
 // pages/game/detective/detective.js —— 猫谱侦探：每校每天一道推理题
-import { text as text_cfg } from "../../../config";
+import { text as text_cfg, cat_status_adopt } from "../../../config";
+import { loadFilter } from "../../../utils/page";
 import { detectiveOp } from "../../../utils/cloudApi";
 import { signPhoto } from "../../../utils/guess";
 import { shareTo } from "../../../utils/utils";
 
 const BATCH_SIZE = 6;
 const SHARE_IMAGE = "/pages/public/images/game/detective-share.png";
-// 基础遮罩固定为右上角形状，后续可通过 CSS transform 旋转或镜像复用。
-// 开发 / 体验 / 预览版才出现「重答」入口，正式版不显示
-function isDevEnv() {
-  try {
-    if (typeof wx.getAccountInfoSync !== "function") return false;
-    const info = (wx.getAccountInfoSync() || {}).miniProgram || {};
-    return !!info.envVersion && info.envVersion !== "release";
-  } catch (e) {
-    return false;
-  }
-}
 // 每次从剩余候选里随机抽一批（不重复抽取；尽量不和上一屏完全相同）
 function pickBatch(list, size, avoidIds) {
   const all = Array.isArray(list) ? list : [];
@@ -39,42 +29,144 @@ function pickBatch(list, size, avoidIds) {
   return out;
 }
 
-// 结算页线索表：隐藏谜底时猫名打码、线索只留对错不显示具体值
+// ---------- 筛选（沿用首页的选项结构：校区/区域、花色、性别、领养） ----------
+function buildFilters(cfg) {
+  const c = cfg || {};
+  const campuses = Array.isArray(c.campuses) ? c.campuses.filter(Boolean) : [];
+  const areas = Array.isArray(c.area) ? c.area : [];
+  const colours = Array.isArray(c.colour) ? c.colour.filter(Boolean) : [];
+  const filters = [];
+  if (campuses.length) {
+    const areaItem = {
+      key: "area",
+      cateKey: "campus",
+      name: "校区",
+      category: [{ name: "全部校区", items: [], all_active: true }],
+    };
+    const byCampus = {};
+    campuses.forEach((name) => { byCampus[name] = { name, items: [], all_active: false }; });
+    areas.forEach((a) => {
+      if (a && byCampus[a.campus] && a.name) byCampus[a.campus].items.push({ name: a.name });
+    });
+    campuses.forEach((name) => areaItem.category.push(byCampus[name]));
+    filters.push(areaItem);
+  }
+  const addSingle = (key, name, allName, itemNames) => {
+    if (!itemNames.length) return;
+    filters.push({
+      key,
+      name,
+      category: [{ name: allName, items: itemNames.map((n) => ({ name: n })), all_active: true }],
+    });
+  };
+  addSingle("colour", "花色", "全部花色", colours);
+  addSingle("gender", "性别", "全部性别", ["公", "母"]);
+  addSingle("adopt", "领养", "全部领养", Array.isArray(cat_status_adopt) ? cat_status_adopt : []);
+  return filters;
+}
+
+// 把筛选面板的选中状态转成候选匹配条件
+function buildFilterCriteria(filters) {
+  const criteria = { regions: [], colours: [], genders: [], adopts: [] };
+  (Array.isArray(filters) ? filters : []).forEach((mainF) => {
+    const cats = (mainF && mainF.category) || [];
+    if (!cats.length || (cats[0] && cats[0].all_active)) return;
+    if (mainF.cateKey) {
+      cats.forEach((cat, i) => {
+        if (i === 0) return;
+        const picked = (cat.items || []).filter((it) => it.active).map((it) => it.name);
+        if (picked.length) picked.forEach((area) => criteria.regions.push({ campus: cat.name, area }));
+        else if (cat.all_active) criteria.regions.push({ campus: cat.name, area: "" });
+      });
+      return;
+    }
+    const picked = [];
+    cats.forEach((cat) => (cat.items || []).forEach((it) => {
+      if (cat.all_active || it.active) picked.push(it.name);
+    }));
+    if (!picked.length) return;
+    if (mainF.key === "colour") criteria.colours = picked;
+    else if (mainF.key === "gender") criteria.genders = picked;
+    else if (mainF.key === "adopt") criteria.adopts = picked;
+  });
+  return criteria;
+}
+
+function candidateMatchesFilters(c, criteria) {
+  if (!criteria) return true;
+  if (criteria.regions.length) {
+    const ok = criteria.regions.some((r) => {
+      if ((c.campus || "") !== r.campus) return false;
+      return r.area ? (c.area || "") === r.area : true;
+    });
+    if (!ok) return false;
+  }
+  if (criteria.colours.length && criteria.colours.indexOf(c.colour || "") === -1) return false;
+  if (criteria.genders.length && criteria.genders.indexOf(c.gender || "") === -1) return false;
+  if (criteria.adopts.length && criteria.adopts.indexOf(c.adopt || "") === -1) return false;
+  return true;
+}
+
+function hasFilterCriteria(criteria) {
+  return !!(criteria && (
+    criteria.regions.length || criteria.colours.length || criteria.genders.length || criteria.adopts.length
+  ));
+}
+
+// 筛选按钮角标：选中的校区（多个显示数量）
+function campusShortLabel(filters) {
+  const areaF = (Array.isArray(filters) ? filters : []).find((f) => f && f.cateKey);
+  if (!areaF) return "";
+  const names = [];
+  (areaF.category || []).forEach((c, i) => {
+    if (i === 0) return;
+    const on = c.all_active || (c.items || []).some((it) => it.active);
+    if (on) names.push(c.name);
+  });
+  if (names.length === 1) return names[0];
+  if (names.length > 1) return `${names.length} 个校区`;
+  return "";
+}
+
+// 笔记标记：兼容没有 state 字段的旧数据（仅有 ok 布尔）
+function markStateOf(m) {
+  if (m && (m.state === "ok" || m.state === "wrong" || m.state === "unknown")) return m.state;
+  if (m && m.ok === true) return "ok";
+  if (m && (m.ok === false || m.ok === 0)) return "wrong";
+  return "unknown";
+}
+
+function normalizeHistory(history) {
+  return (Array.isArray(history) ? history : []).map((row) => Object.assign({}, row, {
+    marks: (row.marks || []).map((m) => {
+      const state = markStateOf(m);
+      return Object.assign({}, m, { ok: state === "ok", state });
+    }),
+  }));
+}
+
+// 结算页线索表：只显示对错/未知符号，不显示具体线索值；隐藏谜底时猫名打码
 function buildClueRows(history, hidden) {
-  return (Array.isArray(history) ? history : []).map((row) => ({
+  return normalizeHistory(history).map((row) => ({
     step: row.step,
     name: hidden ? "**" : (row.name || ""),
-    marks: (row.marks || []).map((m) => ({
+    marks: row.marks.map((m) => ({
       key: m.key,
       label: m.label,
-      ok: !!m.ok,
-      value: hidden ? "" : (m.value || ""),
+      ok: m.ok,
+      state: m.state,
+      value: "",
     })),
   }));
 }
 
-function initialClueStyle(clue, photoUrl) {
-  if (!clue || !photoUrl) return '';
-  const grid = 3;
-  const index = Math.max(0, Math.min(grid * grid - 1, Number(clue.index) || 0));
-  const col = index % grid;
-  const row = Math.floor(index / grid);
-  const radius = Math.max(2, Math.min(18, Number(clue.blur && clue.blur.radius) || 8));
-  const px = col / 2 * 100;
-  const py = row / 1 * 100;
-  return `background-image: url("${photoUrl}"); background-size: 300% 200%; background-position: ${px}% ${py}%; filter: blur(${radius}rpx);`;
-}
-
-function buildInitialClueCells(clue, photoUrl) {
-  if (!clue || !photoUrl) return [];
-  const grid = Math.max(1, Math.min(20, Number(clue.grid) || 5));
-  const selected = new Set((Array.isArray(clue.indices) ? clue.indices : [clue.index])
-    .map((index) => Number(index)).filter((index) => Number.isInteger(index) && index >= 0 && index < grid * grid));
-  const cells = [];
-  for (let index = 0; index < grid * grid; index += 1) {
-    cells.push({ index, selected: selected.has(index), style: selected.has(index) ? initialClueStyle({ ...clue, index }, photoUrl) : '' });
-  }
-  return cells;
+// 线索画面按 rotation 裁出照片一角的正方形（顺时针旋转）
+function clueCorner(rotation) {
+  const deg = ((Number(rotation) % 360) + 360) % 360;
+  if (deg === 90) return "br";
+  if (deg === 180) return "bl";
+  if (deg === 270) return "tl";
+  return "tr";
 }
 
 function buildRankView(res) {
@@ -160,10 +252,17 @@ Page({
     searchKeyword: "",
     searched: false,
     searchTotal: 0,
-    // 重答 / 重建今日题（仅非正式版显示）
-    devMode: false,
-    resetting: false,
-    rebuilding: false,
+    // 筛选（沿用首页面板样式，条件同时作用于随机批次和搜索结果）
+    filters: [],
+    filtersSub: 0,
+    filtersShow: false,
+    filtersTabCounts: [],
+    campusOn: [],
+    filterBodyH: 0,
+    filterBodyScroll: false,
+    filterTop: 0,
+    filterActive: false,
+    filterCampusLabel: "",
     appName: text_cfg.app_name,
   },
 
@@ -179,13 +278,11 @@ Page({
     remainingIds: [],
     appliedIds: [],
     pending: null, // 未确认结果的提交（网络错误时用同一 requestId 重试）
-    resetting: false,
-    rebuilding: false,
     wasNewDay: false,
   },
 
   onLoad() {
-    this.setData({ devMode: isDevEnv() });
+    this.loadFilterConfig();
     this.loadToday();
   },
 
@@ -235,49 +332,6 @@ Page({
     this.loadToday({ soft: false });
   },
 
-  // ---------- 重答（开发期测试用） ----------
-
-  async onReset() {
-    if (this.jsData.resetting || this.jsData.rebuilding || this.data.submitting) return;
-    this.jsData.resetting = true;
-    this.setData({ resetting: true });
-    try {
-      const res = await detectiveOp({ op: "reset" });
-      if (!res || !res.ok || !res.state) throw new Error((res && res.errMsg) || "重答失败");
-      this.jsData.pending = null;
-      this.setData({ showRank: false, rankData: null, rankView: null, streakDays: 0 });
-      await this.applyState(res.state, { resetBatch: true, resetSelection: true });
-      wx.showToast({ title: "已重置，可以重答", icon: "none" });
-    } catch (e) {
-      console.warn("[detective] 重答失败", e);
-      wx.showToast({ title: (e && e.message) || "重答失败，请稍后再试", icon: "none" });
-    } finally {
-      this.jsData.resetting = false;
-      this.setData({ resetting: false });
-    }
-  },
-
-  // 重建今日题：删当天快照与全部进度，按最新规则重新出题（开发期改规则后用）
-  async onRebuild() {
-    if (this.jsData.resetting || this.jsData.rebuilding || this.data.submitting) return;
-    this.jsData.rebuilding = true;
-    this.setData({ rebuilding: true });
-    try {
-      const res = await detectiveOp({ op: "rebuild" });
-      if (!res || !res.ok || !res.state) throw new Error((res && res.errMsg) || "重建失败");
-      this.jsData.pending = null;
-      this.setData({ showRank: false, rankData: null, rankView: null, streakDays: 0 });
-      await this.applyState(res.state, { resetBatch: true, resetSelection: true, changedDay: true });
-      wx.showToast({ title: "今日题目已重建", icon: "none" });
-    } catch (e) {
-      console.warn("[detective] 重建今日题目失败", e);
-      wx.showToast({ title: (e && e.message) || "重建失败，请稍后再试", icon: "none" });
-    } finally {
-      this.jsData.rebuilding = false;
-      this.setData({ rebuilding: false });
-    }
-  },
-
   // 把服务端 state 转成页面数据：签名照片、拆批次、还原高亮
   async applyState(state, opts = {}) {
     if (!state) return;
@@ -297,9 +351,13 @@ Page({
         campus,
         area,
         place: [campus, area].filter(Boolean).join(" · ") || "—",
+        colour: c.colour || "",
+        gender: c.gender || "",
+        adopt: c.adopt || "",
         avatarPath: c.avatarPath || "",
         avatarUrl,
         avatarLetter: String(c.name || "猫").slice(0, 1),
+        eliminated: !!c.eliminated,
       };
     }));
 
@@ -328,8 +386,7 @@ Page({
           photoUrl: clueUrl,
           maskUrl: '/pages/game/detective/torn-mask.png',
           maskRotation: Number(initialClue.rotation) || 0,
-          maskStyle: '',
-          cells: buildInitialClueCells(initialClue, clueUrl),
+          corner: clueCorner(initialClue.rotation),
         };
       } catch (e) {
         initialClue = null;
@@ -339,15 +396,21 @@ Page({
     if (token !== this.jsData.applySeq) return;
 
     this.jsData.candidates = candidates;
-    this.jsData.remainingIds = candidates.map((c) => c.id);
+    this.jsData.remainingIds = candidates.filter((c) => !c.eliminated).map((c) => c.id);
+    const criteria = buildFilterCriteria(this.data.filters);
+    this.jsData.criteria = criteria;
+    const filtered = candidates.filter((c) => candidateMatchesFilters(c, criteria));
+    const allIds = candidates.map((c) => c.id);
     const prevIds = this.jsData.appliedIds || [];
-    const sameList = prevIds.length === this.jsData.remainingIds.length
-      && prevIds.every((id, i) => id === this.jsData.remainingIds[i]);
-    this.jsData.appliedIds = this.jsData.remainingIds.slice();
+    const sameList = prevIds.length === allIds.length
+      && prevIds.every((id, i) => id === allIds[i]);
+    this.jsData.appliedIds = allIds.slice();
 
-    let gridList = (this.data.gridList || []).filter((c) => this.jsData.remainingIds.indexOf(c.id) !== -1);
+    const byId = {};
+    candidates.forEach((c) => { byId[c.id] = c; });
+    let gridList = (this.data.gridList || []).map((c) => byId[c.id]).filter(Boolean);
     if (opts.resetBatch || !sameList || !gridList.length || this.data.searched) {
-      gridList = pickBatch(candidates, BATCH_SIZE, []);
+      gridList = pickBatch(filtered, BATCH_SIZE, []);
     }
 
     let selectedId = opts.resetSelection ? "" : this.data.selectedId;
@@ -374,8 +437,10 @@ Page({
     }
     this.jsData.searchSeq = (this.jsData.searchSeq || 0) + 1;
 
-    const history = state.history || [];
+    const history = normalizeHistory(state.history);
     const answerHidden = status === "result" && !opts.changedDay && !!this.data.answerHidden;
+    const prevUsed = Number(this.data.attemptsUsed) || 0;
+    const nextUsed = Number(state.attemptsUsed) || 0;
     const patch = {
       status,
       finalStatus: state.status || "playing",
@@ -383,13 +448,15 @@ Page({
       dateLabel: state.dateLabel || state.dayKey || "",
       fieldDefs: state.fieldDefs || [],
       version: state.version || 0,
-      attemptsUsed: state.attemptsUsed || 0,
+      attemptsUsed: nextUsed,
       attemptsLeft: state.attemptsLeft === undefined ? 6 : state.attemptsLeft,
       maxAttempts: state.maxAttempts || 6,
       totalCandidates: state.totalCandidates || candidates.length,
-      remainingCount: candidates.length,
+      remainingCount: state.remainingCount === undefined ? this.jsData.remainingIds.length : state.remainingCount,
       gridList,
-      hasMoreBatches: candidates.length > BATCH_SIZE,
+      hasMoreBatches: filtered.length > BATCH_SIZE,
+      filterActive: hasFilterCriteria(criteria),
+      filterCampusLabel: campusShortLabel(this.data.filters),
       selectedId,
       selectedName,
       searchKeyword: "",
@@ -403,6 +470,9 @@ Page({
       pausedReason: state.pausedReason || "",
       initialClue,
     };
+    // 猜过一次后自动收起线索，换日回到未作答时展开
+    if (nextUsed > prevUsed) patch.clueCollapsed = true;
+    else if (nextUsed === 0 && prevUsed > 0) patch.clueCollapsed = false;
     if (opts.changedDay) {
       patch.rankData = null;
       patch.rankView = null;
@@ -434,22 +504,180 @@ Page({
     if (!id) return;
     const card = (this.data.gridList || []).find((c) => c.id === id);
     if (!card) return;
-    // 搜索里已经排除的猫灰显，点它只提示不选中
-    if (card.eliminated) {
-      wx.showToast({ title: "这只猫不符合要求", icon: "none" });
-      return;
-    }
-    if (this.jsData.remainingIds.indexOf(id) === -1) return;
     this.setData({ selectedId: card.id, selectedName: card.name });
   },
 
-  // 换一批：每次从剩余候选里随机抽一批，尽量避开当前这屏
+  // 符合条件的候选池（未筛选时就是全部候选）
+  filteredCandidates(criteria) {
+    const list = this.jsData.candidates || [];
+    const cur = criteria || this.jsData.criteria || null;
+    if (!cur || !hasFilterCriteria(cur)) return list.slice();
+    return list.filter((c) => candidateMatchesFilters(c, cur));
+  },
+
+  // 换一批：从符合筛选条件的候选里随机抽一批，尽量避开当前这屏
   onBatch() {
     if (this.data.searched) return;
-    const list = this.jsData.candidates || [];
+    const list = this.filteredCandidates();
     if (list.length <= BATCH_SIZE) return;
     const gridList = pickBatch(list, BATCH_SIZE, (this.data.gridList || []).map((c) => c.id));
-    this.setData({ gridList });
+    this.setData({ gridList, selectedId: "", selectedName: "" });
+  },
+
+  // ---------- 筛选面板（沿用首页的展开卡片、重置/完成交互） ----------
+
+  async loadFilterConfig() {
+    let res = null;
+    try {
+      res = await loadFilter();
+    } catch (e) {
+      console.warn("[detective] 读取筛选配置失败", e);
+    }
+    this.setFilters(buildFilters(res || {}));
+  },
+
+  onFilterToggle() {
+    if (this.data.filtersShow) this.onFilterCancel();
+    else this.onFilterOpen();
+  },
+
+  onFilterOpen() {
+    this.jsData.filtersSnapshot = JSON.parse(JSON.stringify(this.data.filters));
+    this.setFilters(this.data.filters, { filtersShow: true });
+    this.measureFilterTop();
+  },
+
+  measureFilterTop() {
+    let query = null;
+    if (typeof this.createSelectorQuery === "function") query = this.createSelectorQuery();
+    else if (typeof wx !== "undefined" && typeof wx.createSelectorQuery === "function") query = wx.createSelectorQuery();
+    if (!query) return;
+    query.select(".search-row").boundingClientRect((rect) => {
+      if (!rect) return;
+      this.setData({ filterTop: Math.round(rect.bottom + 12) });
+    }).exec();
+  },
+
+  onFilterCancel() {
+    const snapshot = this.jsData.filtersSnapshot;
+    this.jsData.filtersSnapshot = null;
+    this.setData({ filtersShow: false });
+    if (snapshot) this.setFilters(snapshot);
+  },
+
+  onFilterTab(e) {
+    const index = Number((e.currentTarget.dataset || {}).index) || 0;
+    this.setData({ filtersSub: index }, () => this.fitFilterBody());
+  },
+
+  // 写回筛选，并算出面板要用的派生数据：各组已选项数、各校区是否选中
+  setFilters(filters, extra = {}) {
+    const isOn = (c) => c.all_active || (c.items || []).some((item) => item.active);
+    const filtersTabCounts = (filters || []).map((mainF) => {
+      const cats = mainF.category || [];
+      if (!cats.length || (cats[0] && cats[0].all_active)) return 0;
+      if (mainF.cateKey) return cats.filter((c, i) => i > 0 && isOn(c)).length;
+      return cats.reduce((n, c, i) => n + (c.items || []).filter((item) => item.active).length + (i > 0 && c.all_active ? 1 : 0), 0);
+    });
+    const campusF = (filters || []).find((mainF) => mainF.cateKey);
+    const campusOn = campusF ? campusF.category.map((c, i) => i > 0 && isOn(c)) : [];
+    this.setData({ ...extra, filters, filtersTabCounts, campusOn }, () => this.fitFilterBody());
+  },
+
+  // 面板内容区高度跟着当前页签走，超长时内部滚动
+  fitFilterBody() {
+    if (!this.data.filtersShow || typeof this.createSelectorQuery !== "function") return;
+    const query = this.createSelectorQuery();
+    query.select(".filter-body-inner").boundingClientRect();
+    query.select(".filter-body-wrap").fields({ computedStyle: ["max-height"] });
+    query.exec(([rect, wrap]) => {
+      if (!rect || !rect.height) return;
+      const maxH = wrap ? parseFloat(wrap["max-height"]) : NaN;
+      const filterBodyScroll = !(maxH > 0) || rect.height > maxH + 1;
+      if (rect.height !== this.data.filterBodyH || filterBodyScroll !== this.data.filterBodyScroll) {
+        this.setData({ filterBodyH: rect.height, filterBodyScroll });
+      }
+    });
+  },
+
+  // 面板里点选项：data-cat 为分类下标，data-item 为分类内选项下标（缺省表示点分类本身）
+  onFilterPick(e) {
+    const { cat, item } = e.currentTarget.dataset || {};
+    const filters = this.data.filters;
+    const mainF = filters[this.data.filtersSub];
+    if (!mainF) return;
+    const cats = mainF.category;
+    const resetAll = () => cats.forEach((c, i) => {
+      c.all_active = i === 0;
+      (c.items || []).forEach((it) => { it.active = false; });
+    });
+    const catIndex = Number(cat);
+    if (catIndex === 0 && item === undefined) {
+      resetAll();
+    } else if (item === undefined) {
+      // 校区：整校区开关，区域清空
+      const c = cats[catIndex];
+      if (!c) return;
+      const on = c.all_active || (c.items || []).some((it) => it.active);
+      (c.items || []).forEach((it) => { it.active = false; });
+      c.all_active = !on;
+      if (!on) cats[0].all_active = false;
+    } else {
+      const c = cats[catIndex];
+      const it = c && c.items && c.items[Number(item)];
+      if (!it) return;
+      it.active = !it.active;
+      if (mainF.cateKey) {
+        // 校区下的区域一个都不选时，回到整个校区
+        c.all_active = !(c.items || []).some((x) => x.active);
+      } else {
+        c.all_active = false;
+        cats[0].all_active = false;
+      }
+    }
+    // 一项都没选时回到「全部」，保证面板始终是合法状态
+    const any = cats.some((c, i) => (i > 0 && c.all_active) || (c.items || []).some((it) => it.active));
+    if (!any) resetAll();
+    this.setFilters(filters);
+  },
+
+  onFilterReset() {
+    const filters = this.data.filters;
+    filters.forEach((mainF) => (mainF.category || []).forEach((c) => {
+      c.all_active = String(c.name || "").indexOf("全部") === 0;
+      (c.items || []).forEach((it) => { it.active = false; });
+    }));
+    this.setFilters(filters);
+  },
+
+  onFilterConfirm() {
+    this.jsData.filtersSnapshot = null;
+    this.setData({ filtersShow: false });
+    this.applyFilters();
+  },
+
+  // 应用筛选：重新抽样随机批次；搜索态则按同一条件重新搜索
+  applyFilters() {
+    const criteria = buildFilterCriteria(this.data.filters);
+    this.jsData.criteria = criteria;
+    const patch = {
+      filterActive: hasFilterCriteria(criteria),
+      filterCampusLabel: campusShortLabel(this.data.filters),
+    };
+    if (this.data.searched) {
+      this.setData(patch);
+      const kw = String(this.data.searchKeyword || "").trim();
+      if (kw) this.runSearch(kw);
+      return;
+    }
+    const pool = this.filteredCandidates(criteria);
+    this.setData({
+      ...patch,
+      gridList: pickBatch(pool, BATCH_SIZE, []),
+      hasMoreBatches: pool.length > BATCH_SIZE,
+      selectedId: "",
+      selectedName: "",
+    });
   },
 
   // ---------- 搜索（结果直接替换候选区） ----------
@@ -485,9 +713,13 @@ Page({
     if (this.data.status !== "ready" && this.data.status !== "playing") return;
     const kw = String(keyword || "").trim();
     if (!kw) return;
+    this.setData({ selectedId: "", selectedName: "" });
     const seq = (this.jsData.searchSeq = (this.jsData.searchSeq || 0) + 1);
+    const criteria = this.jsData.criteria || buildFilterCriteria(this.data.filters);
+    const args = { op: "search", keyword: kw };
+    if (hasFilterCriteria(criteria)) args.filters = criteria;
     try {
-      const res = await detectiveOp({ op: "search", keyword: kw });
+      const res = await detectiveOp(args);
       if (seq !== this.jsData.searchSeq) return;
       if (!res || !res.ok) throw new Error((res && res.errMsg) || "搜索失败");
       if (res.dayKey && this.data.dayKey && res.dayKey !== this.data.dayKey) {
@@ -507,6 +739,9 @@ Page({
           campus,
           area,
           place: [campus, area].filter(Boolean).join(" · ") || "—",
+          colour: c.colour || "",
+          gender: c.gender || "",
+          adopt: c.adopt || "",
           avatarPath: c.avatarPath || "",
           avatarUrl,
           avatarLetter: String(c.name || "猫").slice(0, 1),
@@ -535,8 +770,17 @@ Page({
     }
     this.jsData.searchSeq = (this.jsData.searchSeq || 0) + 1;
     if (!this.data.searched && !this.data.searchKeyword) return;
-    const gridList = pickBatch(this.jsData.candidates || [], BATCH_SIZE, []);
-    this.setData({ searchKeyword: "", searched: false, searchTotal: 0, gridList });
+    const pool = this.filteredCandidates(this.jsData.criteria);
+    const gridList = pickBatch(pool, BATCH_SIZE, []);
+    this.setData({
+      searchKeyword: "",
+      searched: false,
+      searchTotal: 0,
+      gridList,
+      hasMoreBatches: pool.length > BATCH_SIZE,
+      selectedId: "",
+      selectedName: "",
+    });
   },
 
   clearSearch() {
@@ -572,11 +816,6 @@ Page({
     const id = this.data.selectedId;
     if (!id) {
       wx.showToast({ title: "先选一只猫", icon: "none" });
-      return;
-    }
-    if (this.jsData.remainingIds.indexOf(id) === -1) {
-      wx.showToast({ title: "这只已经排除啦", icon: "none" });
-      this.setData({ selectedId: "", selectedName: "" });
       return;
     }
     const version = this.data.version;
@@ -625,7 +864,7 @@ Page({
       } else if (code === "VERSION_CONFLICT") {
         wx.showToast({ title: "进度已同步，请再确认一次", icon: "none" });
       } else if (code === "INVALID_GUESS") {
-        wx.showToast({ title: "这只已经排除啦，换一只", icon: "none" });
+        wx.showToast({ title: "这只已经猜过啦，换一只", icon: "none" });
       } else if (code === "ENDED") {
         wx.showToast({ title: "今天的委托已经结束了", icon: "none" });
       } else if (code === "NEED_LOGIN" || (res && res.needLogin)) {

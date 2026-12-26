@@ -16,6 +16,7 @@ const hooks = {
   detectiveOp: async () => ({ ok: false }),
   signPhoto: async (p) => 'https://signed/' + p,
   shareTo: (title, p) => ({ title, path: '/pages/genealogy/genealogy?toPath=' + encodeURIComponent(p) }),
+  loadFilter: async () => ({}),
   wx: null,
 }
 let wxLog = null
@@ -36,6 +37,8 @@ function loadPage() {
     text_cfg: { app_name: '笃行猫谱', game: { desc_detective: '每日一题推理找猫' } },
     detectiveOp: (...a) => hooks.detectiveOp(...a),
     signPhoto: (...a) => hooks.signPhoto(...a),
+    loadFilter: (...a) => hooks.loadFilter(...a),
+    cat_status_adopt: ['未领养', '已领养', '寻找领养中'],
     shareTo: (...a) => hooks.shareTo(...a),
     wx: wxProxy,
     console: { warn() {}, log() {}, error() {} },
@@ -67,6 +70,7 @@ function resetLog() {
   wxLog = { toasts: [], nav: [], previews: [], opCalls: [], signCalls: [] }
   hooks.detectiveOp = async (o) => { wxLog.opCalls.push(o); return { ok: false } }
   hooks.signPhoto = async (p) => { wxLog.signCalls.push(p); return 'https://signed/' + p }
+  hooks.loadFilter = async () => ({})
 }
 
 function mkCands(n) {
@@ -85,7 +89,7 @@ const FIELD_DEFS = [
 ]
 
 function mkState(over) {
-  return Object.assign({
+  const st = Object.assign({
     dayKey: '2026-12-24',
     dateLabel: '12月24日',
     timezone: 'Asia/Shanghai',
@@ -114,6 +118,10 @@ function mkState(over) {
     solvedTimeLabel: '',
     hasOpenid: true,
   }, over || {})
+  if (over && Array.isArray(over.candidates) && over.remainingCount === undefined) {
+    st.remainingCount = over.candidates.filter((c) => !c.eliminated).length
+  }
+  return st
 }
 
 function mkHistoryRow(step, name, eliminated, okArr) {
@@ -200,7 +208,7 @@ function deep(p) {
     assert.strictEqual(p.jsData.candidates.find((c) => c.id === card.id).avatarUrl, '')
   })
 
-  await r.testAsync('页内搜索：输入后候选区直接变结果，已排除灰显且点击提示，清空回到随机候选', async () => {
+  await r.testAsync('页内搜索：输入后候选区直接变结果，已排除也能选，清空回到随机候选', async () => {
     resetLog()
     hooks.detectiveOp = async (o) => {
       wxLog.opCalls.push(o)
@@ -240,13 +248,13 @@ function deep(p) {
     p.onBatch()
     assert.strictEqual(p.data.gridList.map((c) => c.id).join(), before)
 
-    // 点击已排除的灰卡：提示不符合要求，不选中
+    // 排除状态不限制选择：已排除的猫也能选，允许浪费一次机会
     wxLog.toasts = []
     p.onSelect({ currentTarget: { dataset: { id: 'c3' } } })
-    assert.strictEqual(p.data.selectedId, '')
-    assert.strictEqual(wxLog.toasts[wxLog.toasts.length - 1], '这只猫不符合要求')
+    assert.strictEqual(p.data.selectedId, 'c3')
+    assert.strictEqual(p.data.selectedName, '大橘')
 
-    // 点击未排除结果：选中并高亮
+    // 改选另一只：选中并高亮
     p.onSelect({ currentTarget: { dataset: { id: 'c2' } } })
     assert.strictEqual(p.data.selectedId, 'c2')
     assert.strictEqual(p.data.selectedName, '大福')
@@ -377,6 +385,7 @@ function deep(p) {
     assert.strictEqual(p.data.selectedId, '')
     assert.strictEqual(p.data.history.length, 1)
     assert.strictEqual(p.data.history[0].marks.length, 4)
+    assert.deepStrictEqual(p.data.history[0].marks.map((m) => m.state), ['wrong', 'wrong', 'ok', 'unknown'])
     assert.strictEqual(p.data.history[0].eliminated, 2)
     // 线索只通过笔记表呈现：不再维护提示、汇总与排除说明
     assert.ok(!('hints' in p.data))
@@ -477,7 +486,7 @@ function deep(p) {
     resetLog()
     const cases = [
       ['VERSION_CONFLICT', '进度已同步，请再确认一次'],
-      ['INVALID_GUESS', '这只已经排除啦，换一只'],
+      ['INVALID_GUESS', '这只已经猜过啦，换一只'],
       ['ENDED', '今天的委托已经结束了'],
       ['NEED_LOGIN', '请先登录后再提交'],
       ['GENERATING', '题目正在准备，请稍后再试'],
@@ -614,6 +623,7 @@ function deep(p) {
             solvedTimeLabel: '09:40:00',
             history: [mkHistoryRow(1, '甲', 2, [false, false, true]), mkHistoryRow(2, '乙', 3, [true, false, true]), mkHistoryRow(3, '目标猫', 0, [true, true, true])],
             answer: { id: 'c2', name: '目标猫', campus: '南校园', area: '图书馆', colour: '橘猫', gender: '母', photoPath: 'cloud://c2/photo.jpg' },
+            initialClue: { photoId: 'p2', grid: 3, count: 6, indices: [0, 1, 2, 3, 4, 5], blur: { type: 'css', radius: 3 }, rotation: 180, photoPath: 'cloud://c2/clue.jpg' },
           }),
         }
       }
@@ -676,15 +686,20 @@ function deep(p) {
     assert.strictEqual(p.data.showRank, true)
     p.closeRank()
     assert.strictEqual(p.data.showRank, false)
-    // 隐藏谜底：结算线索表默认展示具体值；切换后猫名打码、线索只留对错
+    // 结算页仍保留初始线索（隐藏谜底时用它顶替答案照片）
+    assert.ok(p.data.initialClue && p.data.initialClue.photoUrl)
+    assert.strictEqual(p.data.initialClue.corner, 'bl')
+    assert.strictEqual(p.data.initialClue.maskRotation, 180)
+    // 结算线索表始终只显示对错符号，不展示具体线索值；隐藏谜底后猫名打码
     assert.strictEqual(p.data.answerHidden, false)
     assert.strictEqual(p.data.clueRows.length, 3)
     assert.strictEqual(p.data.clueRows[0].name, '甲')
-    assert.deepStrictEqual(p.data.clueRows[0].marks.map((m) => m.value), ['值0', '值1', '值2', '值3'])
+    assert.ok(p.data.clueRows.every((row) => row.marks.every((m) => m.value === '')))
     const navBefore = wxLog.nav.length
     const previewBefore = wxLog.previews.length
     p.toggleAnswer()
     assert.strictEqual(p.data.answerHidden, true)
+    assert.ok(p.data.initialClue && p.data.initialClue.photoUrl, '隐藏谜底时仍可展示线索碎片')
     assert.ok(p.data.clueRows.every((row) => row.name === '**'))
     assert.ok(p.data.clueRows.every((row) => row.marks.every((m) => m.value === '')))
     assert.deepStrictEqual(
@@ -699,7 +714,7 @@ function deep(p) {
     p.toggleAnswer()
     assert.strictEqual(p.data.answerHidden, false)
     assert.strictEqual(p.data.clueRows[0].name, '甲')
-    assert.strictEqual(p.data.clueRows[0].marks[0].value, '值0')
+    assert.ok(p.data.clueRows.every((row) => row.marks.every((m) => m.value === '')))
 
     // 玩法说明已移除
     assert.ok(!('showRules' in p.data))
@@ -824,123 +839,207 @@ function deep(p) {
     assert.strictEqual(p.data.version, 1)
   })
 
-  await r.testAsync('重答：仅非正式版展示入口；重置后清空待重试、榜单与进度回到初始状态', async () => {
+  await r.testAsync('作答后保留初始线索并自动收起；候选池保持全部猫，仅剩余数变化', async () => {
     resetLog()
-    // 正式版不显示入口，开发版显示
-    wxLog.envVersion = 'release'
-    hooks.detectiveOp = async () => ({ ok: true, state: mkState({ candidates: mkCands(8) }) })
-    const pDev = makePage()
-    pDev.onLoad()
-    await new Promise((r2) => setTimeout(r2, 0))
-    assert.strictEqual(pDev.data.devMode, false)
-    wxLog.envVersion = 'develop'
+    const cands = mkCands(8).map((c, i) => Object.assign({}, c, i < 2 ? { eliminated: true } : {}))
+    const clue = {
+      photoId: 'p1', grid: 3, count: 6, indices: [0, 1, 2, 3, 4, 5],
+      blur: { type: 'css', radius: 3 }, rotation: 90, photoPath: 'cloud://answer.jpg',
+    }
+    const playingState = () => mkState({
+      status: 'playing', attemptsUsed: 1, attemptsLeft: 5, version: 1,
+      totalCandidates: 8, remainingCount: 6, candidates: cands,
+      history: [mkHistoryRow(1, '猫1', 2, [true, true, false, false])],
+      initialClue: clue,
+    })
+    hooks.detectiveOp = async () => ({ ok: true, state: playingState() })
+    const p = makePage()
+    await p.loadToday()
+    // 线索框保留，按 rotation 裁到右下角，作答后自动收起
+    assert.ok(p.data.initialClue && p.data.initialClue.photoUrl)
+    assert.strictEqual(p.data.initialClue.corner, 'br')
+    assert.strictEqual(p.data.initialClue.maskRotation, 90)
+    assert.strictEqual(p.data.clueCollapsed, true)
+    // 小字用服务端真实剩余数，选项池仍是全部候选（含 eliminated 标记）
+    assert.strictEqual(p.data.remainingCount, 6)
+    assert.strictEqual(p.jsData.candidates.length, 8)
+    assert.strictEqual(p.jsData.remainingIds.length, 6)
+    assert.strictEqual(p.data.gridList.length, 6)
+    // 已排除的猫可被随机抽到，也能选中提交（允许浪费一次机会）
+    p.setData({ gridList: cands.slice(0, 6) })
+    p.onSelect({ currentTarget: { dataset: { id: 'c1' } } })
+    assert.strictEqual(p.data.selectedId, 'c1')
+    p.onSelect({ currentTarget: { dataset: { id: 'c3' } } })
+    assert.strictEqual(p.data.selectedId, 'c3')
+    // 手动展开后再次同步同一进度不会重新收起
+    p.toggleClueCollapsed()
+    assert.strictEqual(p.data.clueCollapsed, false)
+    await p.applyState(playingState(), { resetSelection: true })
+    assert.strictEqual(p.data.clueCollapsed, false)
+    // 重答回到未作答：自动展开
+    await p.applyState(mkState({ status: 'playing', attemptsUsed: 0, attemptsLeft: 6, version: 0, candidates: mkCands(8), initialClue: clue }), { resetSelection: true })
+    assert.strictEqual(p.data.clueCollapsed, false)
+  })
+
+  await r.testAsync('筛选：首页同款面板（校区/区域、花色、性别、领养），筛选后随机批次与搜索都受限', async () => {
+    resetLog()
+    hooks.loadFilter = async () => ({
+      campuses: ['南校园', '东校园'],
+      area: [
+        { campus: '南校园', name: '食堂' },
+        { campus: '南校园', name: '图书馆' },
+        { campus: '东校园', name: '教学楼' },
+      ],
+      colour: ['橘猫', '白猫', '狸花'],
+    })
+    const cands = [
+      { id: 'c1', name: '大橘', campus: '南校园', area: '食堂', colour: '橘猫', gender: '公', adopt: '未领养', avatarPath: 'cloud://c1.jpg' },
+      { id: 'c2', name: '小白', campus: '南校园', area: '图书馆', colour: '白猫', gender: '母', adopt: '已领养', avatarPath: 'cloud://c2.jpg' },
+      { id: 'c3', name: '小狸', campus: '东校园', area: '教学楼', colour: '狸花', gender: '公', adopt: '未领养', avatarPath: 'cloud://c3.jpg' },
+      { id: 'c4', name: '大橘二号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '母', adopt: '寻找领养中', avatarPath: 'cloud://c4.jpg' },
+      { id: 'c5', name: '大橘三号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '公', adopt: '未领养', avatarPath: 'cloud://c5.jpg' },
+      { id: 'c6', name: '大橘四号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '公', adopt: '未领养', avatarPath: 'cloud://c6.jpg' },
+      { id: 'c7', name: '大橘五号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '母', adopt: '未领养', avatarPath: 'cloud://c7.jpg' },
+      { id: 'c8', name: '大橘六号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '公', adopt: '未领养', avatarPath: 'cloud://c8.jpg' },
+      { id: 'c9', name: '大橘七号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '母', adopt: '未领养', avatarPath: 'cloud://c9.jpg' },
+      { id: 'c10', name: '大橘八号', campus: '东校园', area: '教学楼', colour: '橘猫', gender: '公', adopt: '未领养', avatarPath: 'cloud://c10.jpg' },
+    ]
+    hooks.detectiveOp = async (o) => {
+      wxLog.opCalls.push(o)
+      if (o.op === 'today') return { ok: true, state: mkState({ candidates: cands }) }
+      if (o.op === 'search') return { ok: true, dayKey: '2026-12-24', keyword: o.keyword, total: 1, list: [cands[0]] }
+      return { ok: false }
+    }
     const p = makePage()
     p.onLoad()
     await new Promise((r2) => setTimeout(r2, 0))
-    assert.strictEqual(p.data.devMode, true)
-    assert.strictEqual(p.data.status, 'ready')
+    // 筛选配置：校区/花色来自后台配置，性别与领养用本地固定项
+    assert.deepStrictEqual(deep(p.data.filters.map((f) => f.name)), ['校区', '花色', '性别', '领养'])
+    const areaF = p.data.filters[0]
+    assert.deepStrictEqual(deep(areaF.category.map((c) => c.name)), ['全部校区', '南校园', '东校园'])
+    assert.deepStrictEqual(deep(areaF.category[1].items.map((it) => it.name)), ['食堂', '图书馆'])
+    assert.deepStrictEqual(deep(p.data.filters[1].category[0].items.map((it) => it.name)), ['橘猫', '白猫', '狸花'])
+    assert.deepStrictEqual(deep(p.data.filters[2].category[0].items.map((it) => it.name)), ['公', '母'])
+    assert.deepStrictEqual(deep(p.data.filters[3].category[0].items.map((it) => it.name)), ['未领养', '已领养', '寻找领养中'])
 
-    // 从结算状态重答
-    resetLog()
-    wxLog.envVersion = 'release'
-    hooks.detectiveOp = async (o) => {
-      wxLog.opCalls.push(o)
-      if (o.op === 'today') {
-        return {
-          ok: true,
-          state: mkState({
-            status: 'solved', attemptsUsed: 2, attemptsLeft: 4, version: 2, candidates: [], remainingCount: 0,
-            answer: { id: 'c2', name: '目标猫', area: '食堂', colour: '橘猫', gender: '公', photoPath: 'cloud://c2.jpg' },
-          }),
-        }
-      }
-      if (o.op === 'ranks') {
-        return {
-          ok: true, list: [], participants: 1, solved: 1, solveRate: 1, avgSteps: 2,
-          mine: { state: 'ranked', rank: 1, steps: 2, timeLabel: '09:00:00' },
-          personal: { participationDays: 1, solvedDays: 1, streakDays: 1 },
-        }
-      }
-      if (o.op === 'reset') {
-        return {
-          ok: true,
-          state: mkState({ status: 'playing', attemptsUsed: 0, attemptsLeft: 6, version: 0, candidates: mkCands(8), history: [], answer: null }),
-        }
-      }
-      return { ok: false }
+    // 打开面板，选「东校园」+「橘猫」
+    p.onFilterToggle()
+    assert.strictEqual(p.data.filtersShow, true)
+    p.onFilterPick({ currentTarget: { dataset: { cat: 2 } } })
+    p.onFilterTab({ currentTarget: { dataset: { index: 1 } } })
+    assert.strictEqual(p.data.filtersSub, 1)
+    p.onFilterPick({ currentTarget: { dataset: { cat: 0, item: 0 } } })
+    assert.deepStrictEqual(deep(p.data.filtersTabCounts), [1, 1, 0, 0])
+    // 面板里的选择尚未应用
+    assert.strictEqual(p.data.filterActive, false)
+    p.onFilterConfirm()
+    assert.strictEqual(p.data.filtersShow, false)
+    assert.strictEqual(p.data.filterActive, true)
+    assert.strictEqual(p.data.filterCampusLabel, '东校园')
+    assert.strictEqual(p.data.hasMoreBatches, true)
+    assert.strictEqual(p.data.gridList.length, 6)
+    assert.ok(p.data.gridList.every((c) => c.campus === '东校园' && c.colour === '橘猫'))
+    // 换一批仍只抽符合条件的猫（东校园 + 橘猫共 7 只，超过一批 6 只）
+    for (let i = 0; i < 5; i++) {
+      p.onBatch()
+      assert.strictEqual(p.data.gridList.length, 6)
+      assert.ok(p.data.gridList.every((c) => c.campus === '东校园' && c.colour === '橘猫'))
     }
-    const q = makePage()
-    await q.loadToday()
-    await new Promise((r2) => setTimeout(r2, 0))
-    assert.strictEqual(q.data.status, 'result')
-    q.jsData.pending = { requestId: 'old', catId: 'c2', version: 2 }
-    q.setData({ showRank: true, streakDays: 1 })
-    await q.onReset()
-    assert.deepStrictEqual(deep(wxLog.opCalls.filter((c) => c.op === 'reset')), [{ op: 'reset' }])
-    assert.strictEqual(q.data.status, 'ready')
-    assert.strictEqual(q.data.finalStatus, 'playing')
-    assert.strictEqual(q.data.attemptsUsed, 0)
-    assert.strictEqual(q.data.version, 0)
-    assert.strictEqual(q.data.history.length, 0)
-    assert.strictEqual(q.data.answer, null)
-    assert.strictEqual(q.data.remainingCount, 8)
-    assert.strictEqual(q.data.selectedId, '')
-    assert.strictEqual(q.data.gridList.length, 6)
-    assert.strictEqual(q.data.searched, false)
-    assert.strictEqual(q.data.showRank, false)
-    assert.strictEqual(q.data.streakDays, 0)
-    assert.strictEqual(q.data.resetting, false)
-    assert.strictEqual(q.jsData.pending, null)
-    assert.strictEqual(wxLog.toasts[wxLog.toasts.length - 1], '已重置，可以重答')
+    // 换一批、重新应用筛选后清空选中
+    const firstPick = p.data.gridList[0]
+    p.onSelect({ currentTarget: { dataset: { id: firstPick.id } } })
+    assert.strictEqual(p.data.selectedId, firstPick.id)
+    p.onBatch()
+    assert.strictEqual(p.data.selectedId, '')
+    assert.strictEqual(p.data.selectedName, '')
+    p.onSelect({ currentTarget: { dataset: { id: p.data.gridList[0].id } } })
+    p.onFilterToggle()
+    p.onFilterConfirm()
+    assert.strictEqual(p.data.selectedId, '')
+    // 已选中的猫被筛掉时清空选择
+    p.setData({ selectedId: 'c2', selectedName: '小白' })
+    p.onFilterToggle()
+    p.onFilterTab({ currentTarget: { dataset: { index: 0 } } })
+    p.onFilterPick({ currentTarget: { dataset: { cat: 0 } } }) // 回到全部校区
+    p.onFilterTab({ currentTarget: { dataset: { index: 2 } } })
+    p.onFilterPick({ currentTarget: { dataset: { cat: 0 } } })
+    p.onFilterPick({ currentTarget: { dataset: { cat: 0, item: 0 } } }) // 性别=公
+    p.onFilterConfirm()
+    assert.strictEqual(p.data.selectedId, '')
+    assert.strictEqual(p.data.filterCampusLabel, '')
+    assert.ok(p.data.gridList.every((c) => c.gender === '公' && c.colour === '橘猫'))
 
-    // 重答失败：提示错误，按钮状态复位
-    hooks.detectiveOp = async () => ({ ok: false, errMsg: '服务暂时不可用' })
-    await q.onReset()
-    assert.strictEqual(wxLog.toasts[wxLog.toasts.length - 1], '服务暂时不可用')
-    assert.strictEqual(q.data.resetting, false)
+    // 取消：面板内新改的选择全部回退
+    p.onFilterToggle()
+    p.onFilterTab({ currentTarget: { dataset: { index: 3 } } })
+    p.onFilterPick({ currentTarget: { dataset: { cat: 0, item: 0 } } })
+    assert.ok(p.data.filters.some((f) => f.key === 'adopt' && !f.category[0].all_active))
+    p.onFilterCancel()
+    assert.strictEqual(p.data.filtersShow, false)
+    // 回到取消前面板里的状态：花色=橘猫、性别=公，新点的领养被丢弃
+    const afterCancel = (key) => p.data.filters.find((f) => f.key === key)
+    assert.strictEqual(afterCancel('adopt').category[0].all_active, true)
+    assert.strictEqual(afterCancel('gender').category[0].items.find((it) => it.name === '公').active, true)
+    assert.strictEqual(afterCancel('colour').category[0].items.find((it) => it.name === '橘猫').active, true)
+
+    // 搜索结果也按当前筛选条件查询
+    wxLog.opCalls = []
+    p.setData({ searchKeyword: '大', selectedId: 'c1', selectedName: '大白' })
+    await p.runSearch('大')
+    const searchCall = wxLog.opCalls.find((o) => o.op === 'search')
+    assert.deepStrictEqual(deep(searchCall.filters), {
+      regions: [],
+      colours: ['橘猫'],
+      genders: ['公'],
+      adopts: [],
+    })
+    assert.strictEqual(p.data.searched, true)
+    assert.strictEqual(p.data.searchTotal, 1)
+    assert.strictEqual(p.data.selectedId, '')
+    assert.strictEqual(p.data.selectedName, '')
+
+    // 重置后恢复全部候选池，筛选状态清空
+    p.clearSearch()
+    p.onFilterToggle()
+    p.onFilterReset()
+    p.onFilterConfirm()
+    assert.strictEqual(p.data.filterActive, false)
+    assert.strictEqual(p.data.filterCampusLabel, '')
+    assert.strictEqual(p.data.gridList.length, 6)
+    assert.ok(p.jsData.candidates.every((c) => p.jsData.remainingIds.includes(c.id)))
   })
 
-  await r.testAsync('重建今日题：调用 rebuild，清掉进度与榜单缓存，按新状态回到初始', async () => {
+  await r.testAsync('笔记标记：优先用后端 state，缺省按 ok 兼容旧数据，缺失为未知', async () => {
     resetLog()
-    hooks.detectiveOp = async (o) => {
-      wxLog.opCalls.push(o)
-      if (o.op === 'rebuild') {
-        return { ok: true, state: mkState({ status: 'playing', attemptsUsed: 0, version: 0, candidates: mkCands(10), answer: null }) }
-      }
-      return {
-        ok: true,
-        state: mkState({
-          status: 'solved', attemptsUsed: 2, version: 2, candidates: [], remainingCount: 0,
-          answer: { id: 'c2', name: '目标猫', area: '食堂', colour: '橘猫', gender: '公', photoPath: 'cloud://c2.jpg' },
-        }),
-      }
+    const row = {
+      step: 1, catId: 'c1', name: '猫1', at: 1000, eliminated: 2,
+      marks: [
+        { key: 'area', label: '区域', value: '食堂', ok: false, state: 'unknown' },
+        { key: 'colour', label: '花色', value: '橘猫', ok: false, state: 'wrong' },
+        { key: 'gender', label: '性别', value: '公', ok: true, state: 'ok' },
+        { key: 'adopt', label: '领养', value: '未领养', ok: true },
+      ],
     }
+    hooks.detectiveOp = async () => ({ ok: true, state: mkState({ history: [row] }) })
     const p = makePage()
     await p.loadToday()
-    await new Promise((r2) => setTimeout(r2, 0))
-    assert.strictEqual(p.data.status, 'result')
-    p.jsData.pending = { requestId: 'old', catId: 'c2', version: 2 }
-    p.setData({ showRank: true, streakDays: 2 })
-    await p.onRebuild()
-    assert.deepStrictEqual(deep(wxLog.opCalls.filter((c) => c.op === 'rebuild')), [{ op: 'rebuild' }])
-    assert.strictEqual(p.data.status, 'ready')
-    assert.strictEqual(p.data.finalStatus, 'playing')
-    assert.strictEqual(p.data.attemptsUsed, 0)
-    assert.strictEqual(p.data.version, 0)
-    assert.strictEqual(p.data.remainingCount, 10)
-    assert.strictEqual(p.data.gridList.length, 6)
-    assert.strictEqual(p.data.answer, null)
-    assert.strictEqual(p.data.showRank, false)
-    assert.strictEqual(p.data.streakDays, 0)
-    assert.strictEqual(p.data.rebuilding, false)
-    assert.strictEqual(p.jsData.pending, null)
-    assert.strictEqual(wxLog.toasts[wxLog.toasts.length - 1], '今日题目已重建')
+    assert.deepStrictEqual(p.data.history[0].marks.map((m) => m.state), ['unknown', 'wrong', 'ok', 'ok'])
+    assert.deepStrictEqual(p.data.history[0].marks.map((m) => m.ok), [false, false, true, true])
+    assert.deepStrictEqual(p.data.clueRows[0].marks.map((m) => m.state), ['unknown', 'wrong', 'ok', 'ok'])
 
-    // 重建失败：提示错误，状态复位
-    hooks.detectiveOp = async () => ({ ok: false, errMsg: '重建失败啦' })
-    await p.onRebuild()
-    assert.strictEqual(wxLog.toasts[wxLog.toasts.length - 1], '重建失败啦')
-    assert.strictEqual(p.data.rebuilding, false)
+    const legacy = {
+      step: 1, name: '猫1',
+      marks: [
+        { key: 'area', label: '区域', value: '食堂', ok: true },
+        { key: 'colour', label: '花色', value: '橘猫', ok: false },
+        { key: 'gender', label: '性别', value: '公' },
+      ],
+    }
+    hooks.detectiveOp = async () => ({ ok: true, state: mkState({ history: [legacy] }) })
+    const q = makePage()
+    await q.loadToday()
+    assert.deepStrictEqual(q.data.history[0].marks.map((m) => m.state), ['ok', 'wrong', 'unknown'])
+    assert.deepStrictEqual(q.data.history[0].marks.map((m) => m.ok), [true, false, false])
   })
 
   process.exit(r.report() ? 1 : 0)
