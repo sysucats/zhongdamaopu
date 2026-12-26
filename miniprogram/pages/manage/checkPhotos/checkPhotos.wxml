@@ -50,7 +50,13 @@
       </view>
     </view>
   </block>
+  <!-- 审核进度：页面内显示，切到别的页面不会继续挂着 -->
+  <view class="sync-progress" wx:if="{{syncProgress.active}}">{{syncProgress.text}}</view>
   <view class='fixed-action-bar'>
+    <view class="sync-toggle" wx:if="{{showSyncToggle}}">
+      <switch checked="{{syncMeowid}}" bindchange="onSyncMeowidToggle" color="var(--color-primary)" />
+      <text class="sync-toggle-label">同步MeowID</text>
+    </view>
     <button class='form-button' bindtap="requestSubscribeMessage">订阅通知</button>
     <button class='form-button primary' bindtap="bindCheckMulti" disabled="{{!hasMarked}}">批量审核</button>
   </view>

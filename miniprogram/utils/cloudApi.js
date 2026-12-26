@@ -1,6 +1,20 @@
 // 存放所有需要调用云函数的接口
 import config from "../config";
 import { signCosUrl } from "./common";
+// 识猫辅助：三档 off/custom/meowid 判定 + 响应归一化
+import { getGlobalSettings } from "./page";
+import { getRecognizeMode, normalizeRecognizeResponse } from "./recognize";
+
+// ===== 识猫超时（支付宝云平台同步上限 180s）=====
+// MeowID（mode=meowid，走 unionOp 路由）与 catFace（mode=custom，独立函数）两条链路的
+// 云端预算都是「识别 150s」，客户端统一按 165s 等待。
+// 口径链：云端 150s < 客户端 165s < 平台 180s（与 meowidTiming.js 成对）。
+const MEOWID_TIMEOUT_MS = 165000;
+const CATFACE_TIMEOUT_MS = 165000;
+// 审核通过时云端会内联同步 MeowID（建档 → 下载照片 → 上传注册图），单张通常 5~20s，
+// 远超 invoke 默认的 5s。云端单张预算 45s（meowid.js APPROVAL_BUDGET_MS）< 客户端 60s
+// （小程序 wx.request 超时上限即 60s，设更大没意义）。
+const APPROVAL_SYNC_TIMEOUT_MS = 60000;
 
 function getDate(date) {
   date = date ? new Date(date) : new Date();
@@ -74,11 +88,13 @@ async function getMpCode(options) {
 async function managePhoto(options) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
+  // 只有审核会触发内联识猫同步；其余动作（删除/精选/转移/改摄影师）是纯数据库操作，用默认超时
+  const timeout = options.type === 'check' ? APPROVAL_SYNC_TIMEOUT_MS : undefined;
   return (await app.cloud.function.invoke('unionOp', {
     ...options,
     openid: openid,
     unionAction: "managePhoto",
-  })).result
+  }, timeout)).result
 }
 
 async function getAllSci(options) {
@@ -393,20 +409,64 @@ async function detectiveOp(options) {
 // 识别猫脸
 // 图片识别是耗时操作，SDK transport 默认 timeout 仅 5s 不够用，
 // 这里临时调大到 30s，调用结束恢复原值，避免影响其他云函数调用。
-async function catFace(options) {
+// 云函数网关失败时返回 { success: false, error: { code, message } }（例如 FunctionTimeout / 请求云函数超时），
+// 转成带 code 的 Error，避免 .result 为 undefined 时上层只能显示笼统的"操作失败"。
+function toInvokeError(response) {
+  const detail = (response && response.error) || {};
+  const error = new Error(detail.message || '调用云函数失败');
+  error.code = detail.code || 'FunctionError';
+  return error;
+}
+
+// 临时放宽 transport 超时调用云函数；并发场景少（识猫页单次操作），仍在 finally 还原
+async function invokeRecognition(functionName, options, timeout) {
   const app = getApp();
   const openid = await getCurrentUserOpenid();
   const transport = app.cloud.transport;
   const oldTimeout = transport.timeoutOption;
-  transport.setTimeout(30000);
+  transport.setTimeout(timeout);
   try {
-    return (await app.cloud.function.invoke('catFace', {
+    const response = await app.cloud.function.invoke(functionName, {
       ...options,
       openid: openid,
-    })).result;
+    });
+    if (response && response.success === false) throw toInvokeError(response);
+    return response ? response.result : response;
   } finally {
     transport.setTimeout(oldTimeout);
   }
+}
+
+// unionOp 路由层遇到未注册动作会返回 { errMsg: 'unknown action: xxx', ok: false }，
+// 表示云端代码版本落后（未部署最新 unionOp），给出可操作提示。
+const FUNCTION_OUTDATED_MSG = '云函数未更新，请重新部署 unionOp';
+
+function normalizeMeowidResult(result) {
+  if (!result || typeof result !== 'object') return result;
+  const body = !('ok' in result) && result.data && typeof result.data === 'object' && 'ok' in result.data
+    ? result.data : result;
+  if (typeof body.errMsg !== 'string' || body.msg) return body;
+  if (/unknown action/i.test(body.errMsg)) return { ok: false, code: 'function_outdated', msg: FUNCTION_OUTDATED_MSG };
+  return { ok: false, code: 'function_error', msg: '识猫服务返回错误：' + body.errMsg };
+}
+
+async function meowid(options) {
+  const result = await invokeRecognition('unionOp', { ...options, unionAction: 'meowid' }, MEOWID_TIMEOUT_MS);
+  return normalizeMeowidResult(result);
+}
+
+// 识别猫脸：按三档分流（off 关闭 / custom 独立 catFace / meowid 新版服务）
+async function catFace(options = {}) {
+  const settings = await getGlobalSettings('recognize', { nocache: true });
+  const mode = getRecognizeMode(settings);
+  if (mode === 'off') return { ok: false, code: 'recognition_disabled', msg: '识猫功能已关闭' };
+  if (mode === 'custom' && options.action && options.action !== 'search') {
+    return { ok: false, code: 'unsupported_action', msg: '原识猫服务不支持此操作' };
+  }
+  const response = mode === 'meowid'
+    ? await meowid(options)
+    : await invokeRecognition('catFace', options, CATFACE_TIMEOUT_MS);
+  return normalizeRecognizeResponse(response, mode);
 }
 
 
@@ -441,6 +501,7 @@ module.exports = {
   getURL,
   getTempCOS,
   catFace,
+  meowid,
   gameOp,
   detectiveOp,
   getCurrentUserOpenid

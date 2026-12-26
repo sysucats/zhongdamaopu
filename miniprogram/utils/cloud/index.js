@@ -129,15 +129,18 @@ function createCloud(cfg) {
     },
   }
 
-  async function invoke(name, data) {
+  // timeoutMs 可选：单次调用单独指定超时，不动全局 transport（并发调用不会互相踩）。
+  // 默认仍走 transport.timeoutOption，长耗时动作由调用方显式传入。
+  async function invoke(name, data, timeoutMs) {
     const payload = Object.assign({}, data)
     let session = await auth.ensureLogin()
     payload.__token = session.token
 
+    const timeout = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : transport.timeoutOption
     const call = () => sdk.callFunction({
       name,
       data: payload,
-      timeout: transport.timeoutOption,
+      timeout,
     })
 
     let res = await call()

@@ -3,6 +3,8 @@ const isManagerHandler = require('./isManager.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
 const { awardMetric } = require('./achievement.js')
+// 可选 MeowID：审核通过后内联同步（识猫服务页开关控制；syncMeowid=false 跳过）
+const { syncApprovedPhoto } = require('./meowid.js')
 
 module.exports = async (ctx) => {
   const is_manager = await isManagerHandler(createInternalCtx(ctx, {
@@ -125,6 +127,15 @@ module.exports = async (ctx) => {
     // 上传者的照片类成就随之检查（按照片上传时间判断时间窗口）
     const { result: checked } = await ctx.cloud.db.collection('photo').findOne({ _id: photo._id });
     await awardMetric(ctx.cloud.db, checked?._openid, 'photo');
+
+    // 可选 MeowID 内联同步：识猫模式为 meowid 且开关未关闭时，审核完顺手把照片注册上去。
+    // 单张预算 45s（见 meowid.js APPROVAL_BUDGET_MS），客户端按 60s 等待。
+    const meowid = ctx.args.syncMeowid === false
+      ? { ok: true, skipped: true }
+      : await syncApprovedPhoto(ctx, photo._id);
+    return { result: true, ok: true, meowid, msg: meowid.ok
+      ? (meowid.skipped ? '审核通过' : meowid.pending ? '审核通过，照片正在同步' : '审核通过，照片已提交 MeowID')
+      : '审核通过，MeowID 同步未完成，可使用全量同步补传' };
   } else if (opType == "delete") {
     // 记录照片是否是精选
     const wasBest = photo.best;

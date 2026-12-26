@@ -25,7 +25,7 @@ page {
   padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
 }
 
-#photoBox, #resultBox, #adBox {
+#photoBox, #resultBox, #adBox, #recognizeStatus {
   width: 675rpx;
 }
 
@@ -250,4 +250,20 @@ page {
 
 #adBox {
   margin-bottom: var(--space-md);
+}
+
+/* 识别状态提示（处理中 / 出错 / 未匹配到档案）：结果卡片出现前必须有明确反馈，
+   否则 loading 一消失页面就只剩一张照片。 */
+#recognizeStatus .status-title {
+  color: var(--color-black-light);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+#recognizeStatus .status-message {
+  margin-top: var(--space-sm);
+  color: var(--color-gray-max);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+  word-break: break-all;
 }

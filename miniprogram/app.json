@@ -56,7 +56,8 @@
     {
       "root": "pages/debug",
       "pages": [
-        "debug"
+        "debug",
+        "meowid/meowid"
       ]
     },
     {

@@ -309,6 +309,12 @@ Page({
             path: "/pages/manage/imProcess/imProcess",
             num: "numImProcess",
             icon: "icon-photo-cog"
+          },
+          {
+            // 识猫服务（Level-99 页面自带鉴权，不需要在页面配置里授权）
+            name: "识猫服务",
+            path: "/pages/debug/meowid/meowid",
+            icon: "icon-camera"
           }
         ]
       }
