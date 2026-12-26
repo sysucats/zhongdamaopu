@@ -36,6 +36,7 @@ badgeAssets/*
 functionsCloud/*.zip
 functionsCloud/**/*.zip
 wb_code/
+codex_code/
 
 # 部署 skill 的独立仓库（github.com/sysucats/mp-deploy-skill），本地克隆不入库
 maintenance/mp-deploy-skill/
