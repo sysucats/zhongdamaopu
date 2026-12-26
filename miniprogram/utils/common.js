@@ -135,7 +135,8 @@ async function ensureCos() {
 }
 
 // COS加密
-async function signCosUrl(inputUrl) {
+// force 为 true 时跳过签名缓存，重新生成带新时间戳的签名链接（对象被覆盖后避免命中旧图缓存）
+async function signCosUrl(inputUrl, force = false) {
   let url = inputUrl;
   // console.log("[signCosUrl]", url);
   const app = getApp();
@@ -162,9 +163,11 @@ async function signCosUrl(inputUrl) {
   // 获取缓存
   // v2：旧版把百分号编码的路径当 Key，签出来的地址是 404，缓存里可能还留着这类坏链接
   let cacheKey = `cos-sign-v2-${url}`;
-  let cacheItem = getCacheItem(cacheKey);
-  if (cacheItem && !(await _needResign(cacheItem))) {
-    return cacheItem;
+  if (!force) {
+    let cacheItem = getCacheItem(cacheKey);
+    if (cacheItem && !(await _needResign(cacheItem))) {
+      return cacheItem;
+    }
   }
 
   // 实际签名
