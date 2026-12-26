@@ -1,12 +1,21 @@
-<view class="canvas-container">
-    <canvas
-        type="2d"
-        id="poster-canvas"
-        class="poster-canvas"
-        style="width: 100%; height: 100%;"
-        disable-scroll="{{ true }}"
-    />
-</view >
+<!-- 只用来出图，放在屏幕外 -->
+<canvas type="2d" class="card-canvas" aria-hidden="true" />
 
-<!-- 颜色中介 -->
-<view id="color-thief" style="color: var(--color-primary); background-color: var(--color-primary-light); display: none;"></view>
+<popup show="{{show}}" max-height="92vh" footer="{{true}}" bind:close="close">
+  <popup-header slot="header" title="喵ID" bind:close="close" />
+  <view class="stage">
+    <view class="card {{flipped ? 'flipped' : ''}} {{changing ? 'changing' : ''}}" bindtap="flip" aria-role="button" aria-label="{{flipped ? '喵ID背面，点按看正面' : '喵ID正面，点按看背面'}}">
+      <image wx:if="{{front}}" class="face" src="{{front}}" mode="aspectFit" />
+      <image wx:if="{{back}}" class="face face-back" src="{{back}}" mode="aspectFit" />
+      <view wx:if="{{!front}}" class="placeholder"><text class="iconfont icon-paw-filled" /></view>
+    </view>
+    <view class="form-inline">
+      <button wx:if="{{canChange}}" class="form-button compact with-icon" disabled="{{!front || flipped || changing}}" bindtap="changePhoto"><text class="iconfont icon-photo" />换照片</button>
+      <button class="form-button compact with-icon" disabled="{{!back}}" bindtap="flip"><text class="iconfont icon-refresh" />{{flipped ? '看正面' : '看背面'}}</button>
+    </view>
+  </view>
+  <view slot="footer" class="form-actions">
+    <button class="form-button" disabled="{{!front || changing}}" bindtap="save">保存</button>
+    <button class="form-button primary" disabled="{{!front || changing}}" bindtap="share">分享</button>
+  </view>
+</popup>

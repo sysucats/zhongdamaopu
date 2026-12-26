@@ -1,6 +1,72 @@
-/* 定义海报高宽 */
-.canvas-container {
-    width: 650rpx;
-    height: 1000rpx;
-    margin-bottom: 40rpx
+@import "/pages/public/wxss/iconfont.wxss";
+@import "/pages/public/wxss/formControls.wxss";
+
+.card-canvas {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  width: 300px;
+  height: 450px;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding-top: var(--space-sm);
+}
+
+/* 卡片 2:3，跟着屏幕高度走，小屏上也能和两排按钮一起放下 */
+.card {
+  position: relative;
+  width: min(600rpx, 36vh);
+  height: min(900rpx, 54vh);
+  transform-style: preserve-3d;
+  transition: transform var(--duration-sheet) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
+}
+
+.card.flipped {
+  transform: rotateY(180deg);
+}
+
+.card.changing {
+  opacity: 0.5;
+}
+
+.face,
+.placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 4.6%/3.1%;
+  box-shadow: var(--shadow-card-strong);
+  backface-visibility: hidden;
+}
+
+.face-back {
+  transform: rotateY(180deg);
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-gray-normal);
+  color: var(--color-gray-dark);
+}
+
+.placeholder .iconfont {
+  font-size: 96rpx;
+  animation: card-waiting 1.2s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes card-waiting {
+  to { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .placeholder .iconfont { animation: none; }
 }
