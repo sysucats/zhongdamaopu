@@ -1,5 +1,6 @@
 import { checkAuth } from "../../../../utils/user";
 import { levelOrderMap } from "../../../../utils/badge";
+import { markSaved, syncUnsaved } from "../../../../utils/popup";
 import api from "../../../../utils/cloudApi";
 import { generateUUID } from "../../../../utils/utils";
 
@@ -11,6 +12,8 @@ Page({
   data: {
     input: {},
     allBadgeLevels: Object.keys(levelOrderMap),
+    dirty: false,
+    saving: false,
   },
 
   /**
@@ -18,6 +21,7 @@ Page({
    */
   async onLoad(event) {
     console.log(event);
+    markSaved(this, this.data.input);
     await checkAuth(this, 3);
   },
 
@@ -58,15 +62,28 @@ Page({
     this.setData({
       [`input.${field}`]: value 
     });
+    syncUnsaved(this, this.data.input);
     return value;
   },
 
   async clickSubmit() {
     console.log(this.data.input);
     // 有效性检查放到后端来检查
-    const res = await api.genBadgeCode(this.data.input);
+    if (this.data.saving) return;
+    this.setData({ saving: true });
+    const input = { ...this.data.input };
+    let res;
+    try {
+      res = await api.genBadgeCode(input);
+    } catch (error) {
+      res = { ok: false, message: '网络异常，请先到兑换码管理确认是否已生成' };
+    } finally {
+      this.setData({ saving: false });
+    }
 
     if (res.ok) {
+      markSaved(this, input);
+      syncUnsaved(this, this.data.input);
       wx.showModal({
         title: '生成成功',
         content: '请返回兑换码管理，获取具体兑换码',

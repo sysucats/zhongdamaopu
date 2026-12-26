@@ -145,7 +145,13 @@
   color: var(--color-text-onPrimary);
 }
 
-.cat-manage-action:active {
+/* 没有改动时不可保存，配色同禁用按钮 */
+.cat-manage-action.is-disabled {
+  background-color: var(--color-gray);
+  color: var(--color-gray-max);
+}
+
+.cat-manage-action:not(.is-disabled):active {
   transform: scale(0.95);
   box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.2);
 }

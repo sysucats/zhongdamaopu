@@ -17,7 +17,7 @@
         <view class="field-counter">字数：{{length}}/{{maxlength}}</view>
       </view>
       <view class="save-bar">
-        <button class="form-button primary save-button" form-type="submit">提交回复</button>
+        <button class="form-button primary save-button" form-type="submit" disabled="{{!dirty}}">提交回复</button>
       </view>
     </form>
   </block>

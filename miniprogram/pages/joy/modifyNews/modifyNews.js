@@ -2,6 +2,7 @@ import {
   getPageUserInfo,
   checkAuth
 } from "../../../utils/user";
+import { markSaved, setUnsaved, syncUnsaved } from "../../../utils/popup";
 import api from "../../../utils/cloudApi";
 import { signCosUrl } from "../../../utils/common";
 import { getCatBrief, toCatBrief, catIdsOf, MAX_NEWS_CATS } from "../../../utils/cat";
@@ -29,6 +30,7 @@ Page({
     cats: [],
     maxCats: MAX_NEWS_CATS,
     showCatPicker: false,
+    dirty: false,
     buttons: [{
       id: 0,
       name: '领养',
@@ -121,6 +123,24 @@ Page({
     })
 
     await that.loadCatInfo(result);
+    this._draft = {
+      name: result.userNicknameLastModify || result.userNickname,
+      title: result.title,
+      content: result.mainContent,
+    };
+    markSaved(this, this.draftValue());
+  },
+
+  // 文字框的内容不在 data 里，单独记一份；分类、弹窗、猫猫直接取 data
+  draftValue() {
+    const { buttons, modalButtons, cat_ids } = this.data;
+    return { ...this._draft, type: buttons.map(b => b.checked), modal: modalButtons[1].checked, cat_ids };
+  },
+
+  syncDraft(patch) {
+    if (!this._draft) return;
+    Object.assign(this._draft, patch);
+    syncUnsaved(this, this.draftValue());
   },
 
   // 读取已有公告关联的猫猫（兼容只有 cat_id 的老公告）；已删除的猫静默去掉
@@ -155,6 +175,7 @@ Page({
       cat_ids: this.data.cat_ids.concat(brief._id),
       cats: this.data.cats.concat(brief),
     });
+    this.syncDraft();
   },
 
   removeCat(e) {
@@ -163,6 +184,7 @@ Page({
       cat_ids: this.data.cat_ids.filter(x => x !== id),
       cats: this.data.cats.filter(c => c._id !== id),
     });
+    this.syncDraft();
   },
 
   previewImg: function (event) {
@@ -186,6 +208,7 @@ Page({
     this.setData({
       namelength: inputData.length
     })
+    this.syncDraft({ name: inputData });
   },
 
   bindInputTitle(e) {
@@ -193,6 +216,7 @@ Page({
     this.setData({
       titlelength: inputData.length
     })
+    this.syncDraft({ title: inputData });
   },
 
   bindInput(e) {
@@ -200,6 +224,7 @@ Page({
     this.setData({
       length: inputData.length
     })
+    this.syncDraft({ content: inputData });
   },
 
   async getUInfo() {
@@ -219,6 +244,7 @@ Page({
     this.setData({
       buttons: this.data.buttons
     })
+    this.syncDraft();
   },
 
   onModalSwitchChange(e) {
@@ -226,6 +252,7 @@ Page({
     this.setData({
       modalButtons: this.data.modalButtons.map(item => ({ ...item, checked: item.id === selectedId })),
     });
+    this.syncDraft();
   },
 
   async bindSubmit(e) {
@@ -281,6 +308,7 @@ Page({
       data: item_data
     })).result;
     console.log("[doModify] - 修改成功", res);
+    setUnsaved(this, false);
     wx.showToast({
       title: '修改成功',
       icon: 'success',

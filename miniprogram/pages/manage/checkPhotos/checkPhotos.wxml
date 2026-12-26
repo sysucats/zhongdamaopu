@@ -52,7 +52,7 @@
   </block>
   <view class='fixed-action-bar'>
     <button class='form-button' bindtap="requestSubscribeMessage">订阅通知</button>
-    <button class='form-button primary' bindtap="bindCheckMulti">批量审核</button>
+    <button class='form-button primary' bindtap="bindCheckMulti" disabled="{{!hasMarked}}">批量审核</button>
   </view>
 
   <!-- 转移目标猫选择 -->

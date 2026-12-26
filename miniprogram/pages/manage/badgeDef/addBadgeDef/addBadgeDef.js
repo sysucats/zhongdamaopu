@@ -1,5 +1,6 @@
 import { checkAuth } from '../../../../utils/user';
 import { levelOrderMap } from '../../../../utils/badge';
+import { markSaved, setUnsaved, syncUnsaved } from '../../../../utils/popup';
 import api from '../../../../utils/cloudApi';
 import { generateUUID } from '../../../../utils/utils';
 import { uploadFile, signCosUrl } from '../../../../utils/common';
@@ -18,6 +19,7 @@ Page({
     formError: '',
     saving: false,
     choosingImage: false,
+    dirty: false,
   },
 
   async onLoad(options) {
@@ -28,12 +30,15 @@ Page({
     wx.setNavigationBarTitle({ title: id ? '编辑猫猫徽章' : '添加猫猫徽章' });
     try {
       if (id) await this.loadBadgeDef(id);
+      markSaved(this, this.formValue());
     } catch (error) {
       this.setData({ loadError: error.message || '读取失败，请重试' });
     } finally {
       this.setData({ loading: false });
     }
   },
+
+  formValue() { return { ...this.data.badgeDef, pending: this.pendingImage?.path }; },
 
   retryLoad() { this.onLoad(this.editorOptions || {}); },
 
@@ -59,6 +64,7 @@ Page({
       const info = await wx.getImageInfo({ src: file.tempFilePath });
       this.pendingImage = { path: file.tempFilePath, ext: /^[a-z0-9]+$/i.test(info.type || '') ? info.type : 'png' };
       this.setData({ imagePreview: file.tempFilePath, formError: '' });
+      syncUnsaved(this, this.formValue());
     } catch (error) {
       if (!error.errMsg?.includes('cancel')) wx.showToast({ title: '图片读取失败，请重试', icon: 'none' });
     } finally {
@@ -68,12 +74,14 @@ Page({
 
   onChangeText(e) {
     this.setData({ [`badgeDef.${e.currentTarget.dataset.field}`]: e.detail.value, formError: '' });
+    syncUnsaved(this, this.formValue());
   },
 
   onLevelChange(e) {
     const index = Number(e.detail.value);
     if (!this.data.levelDefs[index]) return;
     this.setData({ 'badgeDef.level': this.data.levelDefs[index], levelIndex: index, formError: '' });
+    syncUnsaved(this, this.formValue());
   },
 
   async clickUpload() {
@@ -105,6 +113,7 @@ Page({
       if (!result || typeof result !== 'object' || result.ok === false || (!form._id && !result.insertedId) || result.matchedCount === 0) {
         throw new Error(result?.errMsg || '徽章保存失败，请重试');
       }
+      setUnsaved(this, false);
       wx.showToast({ title: '已保存', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 500);
     } catch (error) {

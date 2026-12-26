@@ -181,7 +181,7 @@
         <view class="progress-line-fill {{generation.status === 'complete' ? 'done' : ''}}" style="width: {{generation.status === 'complete' ? 100 : (generation.total ? (generation.step + 1) * 100 / (generation.total + 1) : 8)}}%"></view>
       </view>
       <button class="form-button danger delete-button" wx:if="{{mode === 'badge' && !isNew && (holders === 0 || originalStatus === 'test')}}" bindtap="remove" loading="{{deleting}}" disabled="{{saving || uploading}}">{{deleting ? '删除中' : '删除成就'}}</button>
-      <button class="form-button primary save-button" bindtap="save" loading="{{(saving && !deleting && generation.status !== 'complete') || uploading}}" disabled="{{saving || uploading}}">{{uploading ? '图片上传中' : (saving && !deleting && generation ? generation.label : (mode === 'material' ? (imageChanged && materialUsage ? '保存并更新 ' + materialUsage + ' 枚背面' : '保存材质') : (isNew ? (form.status === 'active' ? '保存并上线' : (form.status === 'test' ? '保存并测试' : '保存草稿')) : '保存修改')))}}</button>
+      <button class="form-button primary save-button" bindtap="save" loading="{{(saving && !deleting && generation.status !== 'complete') || uploading}}" disabled="{{saving || uploading || !(dirty || needsAssets || (!isNew && backPending) || (generation && generation.status !== 'complete'))}}">{{uploading ? '图片上传中' : (saving && !deleting && generation ? generation.label : (mode === 'material' ? (imageChanged && materialUsage ? '保存并更新 ' + materialUsage + ' 枚背面' : '保存材质') : (isNew ? (form.status === 'active' ? '保存并上线' : (form.status === 'test' ? '保存并测试' : '保存草稿')) : '保存修改')))}}</button>
     </view>
   </view>
   <search-cat show="{{showCatSelect}}" bind:select="onCatSelect" bind:close="onCatSelectClose"></search-cat>

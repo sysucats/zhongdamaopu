@@ -12,7 +12,7 @@
     <view class="form-error" wx:if="{{editorError}}">{{editorError}}</view>
     <view class="card-actions">
       <button class="form-button compact" bindtap="cancelEdit" disabled="{{saving}}">取消</button>
-      <button class="form-button compact primary with-icon" form-type="submit" loading="{{saving}}" disabled="{{saving}}"><text class="iconfont icon-check"></text><text>保存</text></button>
+      <button class="form-button compact primary with-icon" form-type="submit" loading="{{saving}}" disabled="{{saving || !dirty}}"><text class="iconfont icon-check"></text><text>保存</text></button>
     </view>
   </form>
 </template>
@@ -21,14 +21,14 @@
   <view class="admin-page-hint">按月份管理投喂记录，内容保留自由文本格式。</view>
   <view class="content-card" wx:if="{{editingIndex === -2}}">
     <view class="content-title">新增月份</view>
-    <template is="record-editor" data="{{isNew:true, today, draftMonth, draftText, editorError, saving}}" />
+    <template is="record-editor" data="{{isNew:true, today, draftMonth, draftText, editorError, saving, dirty}}" />
   </view>
   <view class="content-card" wx:if="{{loading}}"><view class="content-note">正在加载投喂记录…</view></view>
   <view class="content-card" wx:elif="{{loadError}}"><view class="content-text">{{loadError}}</view><view class="card-actions"><button class="form-button compact" bindtap="loadRewards">重新加载</button></view></view>
   <view class="content-card" wx:elif="{{!rewards.length && editingIndex !== -2}}"><view class="content-note">暂无投喂记录，可在下方新增月份。</view></view>
   <view class="content-card" wx:for="{{rewards}}" wx:key="_id">
     <view class="section-heading"><view class="section-title">{{item.mdateStr}}</view><text class="content-note" wx:if="{{editingIndex === index}}">编辑中</text></view>
-    <template is="record-editor" wx:if="{{editingIndex === index}}" data="{{isNew:false, draftMonth, draftText, editorError, saving}}" />
+    <template is="record-editor" wx:if="{{editingIndex === index}}" data="{{isNew:false, draftMonth, draftText, editorError, saving, dirty}}" />
     <block wx:else>
       <view class="content-text record-preview {{item.canExpand && !item.expanded ? 'collapsed' : ''}}"><text selectable="{{true}}">{{item.preview || '暂无内容'}}</text></view>
       <view class="card-actions">

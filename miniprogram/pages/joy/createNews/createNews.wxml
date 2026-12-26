@@ -62,7 +62,7 @@
         <switch checked="{{modalButtons[1].checked}}" color="var(--color-green)" bindchange="onModalSwitchChange" aria-label="公告弹窗" />
       </view>
     </view>
-    <view class="save-bar"><button class="form-button primary save-button" form-type="submit">发布公告</button></view>
+    <view class="save-bar"><button class="form-button primary save-button" form-type="submit" disabled="{{!dirty}}">发布公告</button></view>
   </form>
   <searchCat id="newsCatPicker" show="{{showCatPicker}}" disabledIds="{{cat_ids}}" bind:select="onCatSelected" bind:close="closeCatPicker"></searchCat>
 </view>
