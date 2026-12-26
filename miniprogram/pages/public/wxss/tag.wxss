@@ -106,7 +106,7 @@ button.chip[disabled],
   flex: 0 1 auto;
   max-width: 100%;
   gap: 4rpx;
-  overflow-x: auto;
+  overflow: hidden;
   border-radius: var(--radius-pill);
 }
 .cat-status-joined .cat-status-tag {

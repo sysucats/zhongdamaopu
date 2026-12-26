@@ -26,7 +26,7 @@
         <view class="relation-cat" hover-class="button-hover" bindtap="openRelationAction" data-type="cat" data-index="{{index}}">
           <image mode="aspectFill" class="relation-cat-avatar" src="{{item.cat.avatar ? item.cat.avatar.photo_compressed || item.cat.avatar.photo_id : ''}}"></image>
           <view class="relation-cat-info">
-            <view class="relation-cat-name">{{item.cat.name || '点击选择猫猫'}}</view>
+            <view class="relation-cat-name">{{item.cat.name || (item.cat_id ? '关联猫咪已失效' : '点击选择猫猫')}}</view>
             <view class="relation-cat-location" wx:if="{{item.cat.campus}}">{{item.cat.campus}} {{item.cat.area}}</view>
           </view>
         </view>

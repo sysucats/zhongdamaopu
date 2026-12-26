@@ -27,7 +27,7 @@ module.exports = async (ctx) => {
     method: 'POST',
     data: requestData,
     contentType: 'json',
-    responseType: 'arraybuffer'
+    dataType: 'arraybuffer'
   });
 
   // 检查响应状态
@@ -43,11 +43,19 @@ module.exports = async (ctx) => {
     throw new Error(`微信接口错误: ${errJson.errmsg || '未知错误'} (errcode: ${errJson.errcode})`);
   }
 
+  // 防止文本解码后的坏码覆盖 COS 上的图片。
+  const image = rsp.data;
+  if (!Buffer.isBuffer(image) ||
+      !(image.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ||
+        image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')))) {
+    throw new Error('微信返回的小程序码不是有效的 JPEG 或 PNG');
+  }
+
   // 将二进制数据写入临时文件
   const fs = require('fs');
   const tmp = require('tmp');
   const tmpFile = tmp.fileSync();
-  fs.writeFileSync(tmpFile.name, Buffer.from(rsp.data));
+  fs.writeFileSync(tmpFile.name, image);
 
   const cat_id = _id;
 

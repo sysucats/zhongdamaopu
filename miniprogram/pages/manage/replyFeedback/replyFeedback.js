@@ -33,7 +33,7 @@ Page({
       _id: options.fb_id
     })
     if (!result.userInfo) {
-      result.userInfo = (await getUserInfo(result.openid)).userInfo;
+      result.userInfo = (await getUserInfo(result.openid))?.userInfo;
     }
 
     result.openDateStr = formatDate(result.openDate, "yyyy-MM-dd hh:mm:ss");
