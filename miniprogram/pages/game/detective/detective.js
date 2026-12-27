@@ -6,7 +6,7 @@ import { signPhoto } from "../../../utils/guess";
 import { shareTo } from "../../../utils/utils";
 
 const BATCH_SIZE = 6;
-const SHARE_IMAGE = "/pages/public/images/game/detective-share.png";
+const SHARE_IMAGE = "/pages/game/images/detective-share.png";
 // 每次从剩余候选里随机抽一批（不重复抽取；尽量不和上一屏完全相同）
 function pickBatch(list, size, avoidIds) {
   const all = Array.isArray(list) ? list : [];
@@ -175,16 +175,19 @@ function buildRankView(res) {
   let myText = "";
   let mineSteps = "";
   let mineTime = "";
+  let mineScore = "";
   if (!mine) {
     myText = "登录后查看我的今日排名";
   } else if (mine.state === "ranked") {
     myText = `我的今日排名：第 ${mine.rank} 名`;
     mineSteps = mine.steps;
     mineTime = mine.timeLabel || "";
+    mineScore = mine.score;
   } else if (mine.state === "out_of_top50") {
     myText = `我的今日排名：第 ${mine.rank} 名（榜外）`;
     mineSteps = mine.steps;
     mineTime = mine.timeLabel || "";
+    mineScore = mine.score;
   } else if (mine.state === "failed") {
     myText = "今日未破案，未上榜";
   } else if (mine.state === "playing") {
@@ -203,10 +206,11 @@ function buildRankView(res) {
     avgText: res.avgSteps === null || res.avgSteps === undefined
       ? "暂无数据"
       : `${Math.round(res.avgSteps * 10) / 10} 步`,
-    rule: res.rule || "步数越少越靠前，同步数先破案者优先",
+    rule: res.rule || "得分越高越靠前，同分步数少、提交早者优先",
     myText,
     mineSteps,
     mineTime,
+    mineScore,
     personal,
   };
 }
@@ -235,11 +239,14 @@ Page({
     answerHidden: false,
     answer: null,
     solvedTimeLabel: "",
+    score: 0,
+    scoreDetail: null,
     pausedReason: "",
     initialClue: null,
     clueReady: false,
     clueCollapsed: false,
     streakDays: 0,
+    watermarkRows: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     // 榜单
     showRank: false,
     rankLoading: false,
@@ -279,6 +286,8 @@ Page({
     appliedIds: [],
     pending: null, // 未确认结果的提交（网络错误时用同一 requestId 重试）
     wasNewDay: false,
+    captureHandler: null,
+    captureTipShowing: false,
   },
 
   onLoad() {
@@ -287,10 +296,54 @@ Page({
   },
 
   onShow() {
+    this.bindCaptureWatch();
     // 回到页面重新核对日期与服务端状态（新的一天、换设备、后台回来都在这里同步）
     if (this.jsData.loadedOnce && !this.jsData.loadingToday) {
       this.loadToday({ soft: true });
     }
+  },
+
+  onHide() {
+    this.unbindCaptureWatch();
+  },
+
+  onUnload() {
+    this.unbindCaptureWatch();
+  },
+
+  // 监听系统截屏：仅在谜底未隐藏时提醒，不拦截截屏本身
+  bindCaptureWatch() {
+    if (typeof wx === "undefined" || typeof wx.onUserCaptureScreen !== "function") return;
+    if (!this.jsData.captureHandler) {
+      this.jsData.captureHandler = () => this.onCaptureScreen();
+    }
+    wx.onUserCaptureScreen(this.jsData.captureHandler);
+  },
+
+  unbindCaptureWatch() {
+    if (typeof wx === "undefined" || typeof wx.offUserCaptureScreen !== "function") return;
+    const handler = this.jsData.captureHandler;
+    if (!handler) return;
+    try {
+      wx.offUserCaptureScreen(handler);
+    } catch (e) {
+      try { wx.offUserCaptureScreen(); } catch (err) { /* 基础库不支持则忽略 */ }
+    }
+  },
+
+  onCaptureScreen() {
+    if (this.data.status !== "result" || this.data.answerHidden) return;
+    if (this.jsData.captureTipShowing) return;
+    this.jsData.captureTipShowing = true;
+    wx.showModal({
+      title: "请勿剧透哦",
+      content: "截图里有今天的谜底，可以先「隐藏谜底」再分享~",
+      confirmText: "知道了",
+      showCancel: false,
+      complete: () => {
+        this.jsData.captureTipShowing = false;
+      },
+    });
   },
 
   async loadToday(opts = {}) {
@@ -361,17 +414,13 @@ Page({
       };
     }));
 
-    let answer = state.answer || null;
-    if (answer) {
-      let photoUrl = "";
-      if (answer.photoPath) {
-        try { photoUrl = await signPhoto(answer.photoPath); } catch (e) { photoUrl = ""; }
-      }
-      answer = { ...answer, photoUrl };
-    }
+    const answer = state.answer || null;
 
     let initialClue = state.initialClue || null;
-    this.setData({ clueReady: false });
+    const prevClue = this.data.initialClue;
+    const prevClueKey = prevClue && prevClue.photoUrl
+      ? `${prevClue.photoUrl}|${Number(prevClue.maskRotation) || 0}`
+      : "";
     const clueCandidate = initialClue && initialClue.photoId
       ? rawCandidates.find((c) => c.photoId === initialClue.photoId || c.avatarPath === initialClue.photoId)
       : null;
@@ -392,6 +441,14 @@ Page({
         initialClue = null;
       }
     }
+    const nextClueKey = initialClue && initialClue.photoUrl
+      ? `${initialClue.photoUrl}|${Number(initialClue.maskRotation) || 0}`
+      : "";
+    // 锁屏/切页回来会软刷新状态：同一张线索图的 src 不变不会再触发 bindload，保留已就绪状态，避免底图一直透明
+    const clueReady = !!nextClueKey
+      && !opts.changedDay
+      && nextClueKey === prevClueKey
+      && !!this.data.clueReady;
 
     if (token !== this.jsData.applySeq) return;
 
@@ -467,8 +524,11 @@ Page({
       answerHidden,
       answer,
       solvedTimeLabel: state.solvedTimeLabel || "",
+      score: Number(state.score) || 0,
+      scoreDetail: state.scoreDetail || null,
       pausedReason: state.pausedReason || "",
       initialClue,
+      clueReady,
     };
     // 猜过一次后自动收起线索，换日回到未作答时展开
     if (nextUsed > prevUsed) patch.clueCollapsed = true;
@@ -899,9 +959,8 @@ Page({
     });
   },
 
-  previewAnswerPhoto() {
-    if (this.data.answerHidden) return;
-    const url = this.data.answer && this.data.answer.photoUrl;
+  previewCluePhoto() {
+    const url = this.data.initialClue && this.data.initialClue.photoUrl;
     if (!url) return;
     wx.previewImage({ urls: [url], current: url });
   },
@@ -936,13 +995,16 @@ Page({
       const view = buildRankView(res);
       const rankRows = (view && view.list ? view.list : []).map((item) => ({
         ...item,
-        metaText: item.timeLabel || "",
-        scoreText: `${item.steps || 0} 步`,
+        metaText: item.status === "failed"
+          ? `未破案 · ${item.steps || 0} 次`
+          : `${item.steps || 0} 步${item.timeLabel ? ` · ${item.timeLabel}` : ""}`,
+        scoreText: item.score !== undefined && item.score !== null ? `${item.score} 分` : `${item.steps || 0} 步`,
       }));
+      const hasMineScore = view && view.mineScore !== "" && view.mineScore !== undefined && view.mineScore !== null;
       const rankMine = view && view.myText ? {
         rank: res.mine && res.mine.rank ? res.mine.rank : "",
         label: view.myText,
-        scoreText: view.mineSteps !== "" ? `${view.mineSteps} 步${view.mineTime ? ` · ${view.mineTime}` : ""}` : "",
+        scoreText: hasMineScore ? `${view.mineScore} 分` : "—",
         showAlways: true,
       } : null;
       this.setData({

@@ -6,5 +6,6 @@
     "comment-paper": "/components/commentPaper/commentPaper",
     "popup-header": "/components/popupHeader/popupHeader"
   },
-  "navigationBarTitleText": "喵友圈"
+  "navigationStyle": "custom",
+  "backgroundColor": "#f7f7f7"
 }

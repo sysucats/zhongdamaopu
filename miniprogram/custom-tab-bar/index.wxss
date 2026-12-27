@@ -1,74 +1,226 @@
+/* 悬浮胶囊 tabBar：透光模糊的玻璃体 + 镜面高光/折射边缘 + 浮起的选中水滴 */
+
 .tab-bar {
   position: fixed;
   z-index: 500;
-  left: 24rpx;
-  right: 24rpx;
+  left: 50%;
   bottom: calc(20rpx + max(0rpx, env(safe-area-inset-bottom)));
+  width: calc(750rpx - 48rpx);
   height: 112rpx;
   box-sizing: border-box;
-  overflow: hidden;
-  border: 1rpx solid rgba(255, 255, 255, 0.22);
-  border-radius: 30px;
-  /* 仅使用低透明度底色，让滚动内容穿透玻璃层。渐变会把底部染成固定色块。 */
-  background: rgba(255, 255, 255, 0.055);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  backdrop-filter: blur(14px) saturate(135%);
   display: flex;
   align-items: center;
   padding: 8rpx 10rpx;
-  box-shadow: 0 12rpx 28rpx rgba(31, 48, 77, 0.12), 0 2rpx 8rpx rgba(31, 48, 77, 0.06);
+  border-radius: 56rpx;
+  transform: translateX(-50%);
+  /* 滚动收起时宽、高、圆角、内边距一起过渡，底边不动 */
+  transition:
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tab-bar:before {
+/* 收起状态：只留一排小图标，居中贴底 */
+.tab-bar.is-compact {
+  width: calc(var(--n) * 88rpx + 16rpx);
+  height: 80rpx;
+  padding: 8rpx;
+  border-radius: 40rpx;
+}
+
+/* 玻璃体独立成绝对定位层：backdrop-filter 不落在文字所在层，免得文字被合成层栅格化发虚 */
+.tab-bar-glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 140% at 16% 0%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.3) 55%, rgba(245, 249, 255, 0.38) 100%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 0 1rpx 1rpx rgba(255, 255, 255, 0.72),
+    0 4rpx 14rpx rgba(31, 48, 77, 0.06),
+    0 1rpx 3rpx rgba(31, 48, 77, 0.05);
+}
+
+/* 上沿镜面高光弧：只留一条很细的亮线，托一下玻璃的透光感，不做厚度 */
+.tab-bar-glass::before {
   content: "";
   position: absolute;
-  top: 2rpx;
-  left: 16%;
-  width: 68%;
-  height: 36rpx;
-  border-top: 3rpx solid rgba(255, 255, 255, 0.42);
+  top: 1rpx;
+  left: 12%;
+  width: 76%;
+  height: 34rpx;
+  border-top: 2rpx solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
-  filter: blur(3rpx);
+  filter: blur(1rpx);
   pointer-events: none;
 }
 
-.tab-bar-border {
+/* 下沿原先的冷色折射弧会造成一圈"厚玻璃边"，扁平化后去掉 */
+.tab-bar-glass::after {
   display: none;
+}
+
+.tab-bar.is-compact .tab-bar-glass::before {
+  height: 28rpx;
+}
+
+.tab-bar.is-compact .tab-bar-glass::after {
+  height: 18rpx;
+}
+
+/* 选中水滴的外层：管横向位移，切换 tab 时带回弹 */
+.tab-bar-pill {
+  position: absolute;
+  left: 10rpx;
+  top: 9rpx;
+  height: 94rpx;
+  width: calc((100% - 20rpx) / var(--n));
+  z-index: 1;
+  pointer-events: none;
+  transition:
+    transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    left 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-bar.is-compact .tab-bar-pill {
+  left: 8rpx;
+  top: 8rpx;
+  height: 64rpx;
+  width: calc((100% - 16rpx) / var(--n));
+}
+
+/* 水滴本体：高亮玻璃面 + 亮边 + 底下压一层浅影，脱离底栏浮起来 */
+.tab-bar-pill-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: 47rpx;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.66) 58%, rgba(255, 255, 255, 0.7) 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.6);
+  box-shadow:
+    inset 0 1rpx 1rpx rgba(255, 255, 255, 0.8),
+    0 2rpx 8rpx rgba(31, 48, 77, 0.07);
+  transition: border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-bar.is-compact .tab-bar-pill-body {
+  border-radius: 32rpx;
+}
+
+/* 水滴上沿的亮弧压得很轻，只留一点湿润感，不做出厚玻璃的立体边 */
+.tab-bar-pill-body::before {
+  content: "";
+  position: absolute;
+  top: 2rpx;
+  left: 18%;
+  width: 64%;
+  height: 22rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  filter: blur(1rpx);
+  pointer-events: none;
+}
+
+.tab-bar.is-compact .tab-bar-pill-body::before {
+  display: none;
+}
+
+/* 切回 tab 页时水滴浮起再回弹，液态手感主要来自这里 */
+.tab-bar-pill-body.is-pop {
+  animation: tab-pill-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes tab-pill-pop {
+  0% { transform: scale(0.92, 0.95); opacity: 0.7; }
+  60% { transform: scale(1.02, 1.03); opacity: 1; }
+  100% { transform: scale(1, 1); opacity: 1; }
 }
 
 .tab-bar-item {
   flex: 1;
   position: relative;
-  z-index: 1;
-  text-align: center;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
+  z-index: 2;
   height: 94rpx;
-  border-radius: 44rpx;
-  transition: background-color 180ms ease, transform 180ms ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 47rpx;
+  transition:
+    transform 160ms ease,
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tab-bar-item:active {
-  background: rgba(255, 255, 255, 0.16);
-  transform: scale(0.96);
+.tab-bar.is-compact .tab-bar-item {
+  height: 64rpx;
+  border-radius: 32rpx;
 }
 
-.tab-bar-item.is-active {
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow: inset 0 1rpx 1rpx rgba(255, 255, 255, 0.42), 0 3rpx 8rpx rgba(105, 124, 170, 0.08);
+.tab-bar-item.is-press {
+  transform: scale(0.94);
 }
 
 .tab-bar-img {
-  width: 48rpx;
-  height: 48rpx;
+  width: 52rpx;
+  height: 52rpx;
   margin-bottom: 2rpx;
+  transition:
+    opacity 160ms ease,
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-bottom 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-bar.is-compact .tab-bar-img {
+  width: 40rpx;
+  height: 40rpx;
+  margin-bottom: 0;
+}
+
+/* 选中项只留图标：放大一点并单颗竖直居中 */
+.tab-bar-item.is-active .tab-bar-img {
+  width: 58rpx;
+  height: 58rpx;
+  margin-bottom: 0;
+  opacity: 1;
+}
+
+.tab-bar.is-compact .tab-bar-item.is-active .tab-bar-img {
+  width: 46rpx;
+  height: 46rpx;
 }
 
 .tab-bar-title {
-  font-size: 20rpx;
-  line-height: 1.25;
+  max-height: 40rpx;
+  overflow: hidden;
+  font-size: 22rpx;
+  line-height: 1.15;
   font-weight: 500;
-  text-shadow: 0 1rpx 4rpx rgba(255, 255, 255, 0.65);
+  color: #3b4250;
+  transition: color 160ms ease, max-height 260ms ease, opacity 160ms ease;
+}
+
+.tab-bar.is-compact .tab-bar-title {
+  max-height: 0;
+  opacity: 0;
+}
+
+.tab-bar-item.is-active .tab-bar-title {
+  color: #101319;
+  font-weight: 600;
 }

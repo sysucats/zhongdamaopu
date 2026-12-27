@@ -11,5 +11,6 @@
     "modifyUserInfo": "/components/modifyUserInfo/modifyUserInfo"
   },
   "disableScroll": true,
-  "navigationBarTitleText": "榜单"
+  "navigationStyle": "custom",
+  "backgroundColor": "#f7f7f7"
 }

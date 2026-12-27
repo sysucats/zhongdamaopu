@@ -73,7 +73,7 @@ module.exports = {
         "photoPopWeight": 10
       },
       "recognize": {
-        "showRecognizeBtn": true,
+        "mode": "off",
         "secretKey": "changeToYourKey"
       },
       "accessCtrl": {

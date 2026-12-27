@@ -4,7 +4,7 @@
 
 page {
   /* 底部不留内边距：页尾的 .tab-bar-spacer 已让出 tabBar 和安全区，最后一张卡片自带 24rpx 下边距 */
-  padding: var(--space-md) var(--space-lg) 0;
+  padding: 0 var(--space-lg) 0;
   box-sizing: border-box;
   background-color: var(--color-gray-light);
 }
@@ -14,7 +14,8 @@ page {
   flex-direction: column;
   flex-wrap: wrap;
   align-items: center;
-  padding: 40rpx 0 15rpx 0;
+  /* 顶部间距由 wxml 内联按胶囊行下沿给，其余方向保持原样 */
+  padding: 8rpx 0 15rpx 0;
 }
 
 /* 卡片布局 */

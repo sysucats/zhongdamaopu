@@ -1,4 +1,4 @@
-.game-rank { margin-top: 44rpx; }
+.game-rank { margin-top: 24rpx; }
 .game-rank-head { margin: 0 4rpx 20rpx; display:flex; align-items:baseline; gap:12rpx; }
 .game-rank-title { font-size:30rpx; font-weight:600; letter-spacing:.5rpx; color:var(--color-text-main); }
 .game-rank-scope { min-width:0; font-size:22rpx; color:var(--color-text-muted); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

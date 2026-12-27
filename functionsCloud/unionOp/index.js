@@ -79,6 +79,8 @@ const {
 // v1.42 gameOp 新增合成咪无限模式 mode=mergeInf；长局 rounds / seconds 上限放宽
 // v1.43 gameOp ranks 支持 mode=total 只取跨游戏总得分榜（猫乐园页用），并返回榜外的 totalMine 排名
 // v1.44 gameOp ranks 单局最高榜补回 correct（答对题数），猜猫限时赛榜单展示答对几题
+// v1.64 侦探计分：破案按步数比例（700×(N+2-s)/(N+1) + 300×时间档）；未破案按确认线索+时间档；
+//       榜单改按总分排序、未破案上榜、读取时给缺 score 的历史 run 自动补分；maxAttempts 落 daily 快照
 // v1.63 可选 MeowID 识猫（action=meowid：识别 / 配置 / 状态 / 同步 / 核实 / 档案异常管理）
 // v1.62 侦探：移除重答 / 重建今日题接口（op=reset、op=rebuild）
 // v1.61 侦探：新增 op=generate 供定时任务预生成当天题目，已存在直接返回不覆盖
@@ -90,7 +92,7 @@ const {
 // v1.55 侦探：候选/搜索下发花色、性别、领养；op=search 支持 filters（校区/区域、花色、性别、领养）过滤
 // v1.54 侦探：已排除的猫仍可提交猜测（扣一次机会、记反馈），仅拒绝已猜过的重复猫
 // v1.53 侦探：候选池始终下发全部候选（eliminated 标记已排除，真实剩余数看 remainingCount）；未结算前持续下发 initialClue
-const FUNCTION_VERSION = 'v1.63'
+const FUNCTION_VERSION = 'v1.64'
 
 const actionMap = {
     curdOp: curdOpHandler,

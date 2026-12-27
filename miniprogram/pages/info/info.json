@@ -4,6 +4,6 @@
     "popup": "/components/popup/popup",
     "popup-header": "/components/popupHeader/popupHeader"
   },
-  "navigationBarTitleText": "关于",
+  "navigationStyle": "custom",
   "backgroundColor": "#f7f7f7"
 }

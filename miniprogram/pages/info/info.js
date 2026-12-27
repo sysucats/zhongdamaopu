@@ -1,7 +1,7 @@
 // miniprogram/pages/info/info.js
 import { isManagerAsync, checkCanReward, checkCanAchievement } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
-import { showTab } from "../../utils/page";
+import { showTab, getNavBottom, syncTabBarScroll } from "../../utils/page";
 import { getNewBadgeCount } from "../../utils/achievement";
 import { checkUpdate, seenVersion } from "../../utils/version";
 import { signCosUrl, formatCount } from "../../utils/common";
@@ -149,6 +149,7 @@ function selfAppid() {
 
 Page({
   data: {
+    navBottom: 0,
     logo_img,
     friendApps: [],
     // 跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
@@ -237,8 +238,7 @@ Page({
             name: "表情包审核",
             path: "/pages/manage/stickerManage/stickerManage",
             num: "numChkStickers",
-            // 个性化：独立字体 iconfont-sticker.wxss（app.wxss 引入），e552 表情包订阅
-            icon: "icon-sticker-entry"
+            icon: "icon-mood-smile"
           },
           {
             name: "反馈处理",
@@ -340,6 +340,7 @@ Page({
   },
 
   onLoad: async function (options) {
+    this.setData({ navBottom: getNavBottom() });
     // 友链管理页保存后会发 friendLinksUpdated：这里只记一笔，回到本页 onShow 时再重载
     this.onFriendLinksUpdated = () => { this._friendLinksDirty = true; };
     app.globalData.eventBus.$on('friendLinksUpdated', this.onFriendLinksUpdated);
@@ -351,6 +352,11 @@ Page({
     if (query.inviteRole) {
       this.doInviteRole(options);
     }
+  },
+
+  // 页面滚动时收放底栏：往下滑收成小图标，往上滑回到顶部恢复
+  onPageScroll(e) {
+    syncTabBarScroll(this, e.scrollTop);
   },
 
   // 用 onShow 不用 onLoad，为了在返回这个页面时也能重新加载

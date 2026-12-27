@@ -4,12 +4,9 @@
 // m 由页面 js 按胶囊位置算好，单位 px：
 //   on/off 收起/展开阈值（scrollTop 超过 on 收起，低于 off 或触发到顶事件时展开，中间留缓冲避免来回切换）；
 //   rise 纵向行程；eh/ch 展开/收起时搜索框高度；epl/cpl、epr/cpr 展开/收起时搜索行左、右内边距；
+//   ew/cw 展开/收起时搜索行宽度（收起后只占半幅）；
 //   ps 轨迹参数：先收窄变矮（横向在 ps 前收完），再升进胶囊那一行，全程不碰胶囊、两端平滑起停（推导见 genealogy.js initNavMetrics）
 var DURATION = 300; // 一次完整收起 / 展开的时长（ms）；中途反向时按剩余进度折算
-
-function clamp(v) {
-  return v < 0 ? 0 : (v > 1 ? 1 : v);
-}
 
 function now() {
   return getDate().getTime();
@@ -25,12 +22,8 @@ function apply(m, p, ins) {
   var pl = m.epl + (m.cpl - m.epl) * qx;
   var pr = m.epr + (m.cpr - m.epr) * qx;
   ins.selectComponent('#search').setStyle(
-    'transform: translateY(' + (-m.rise * qy) + 'px); padding-left: ' + pl + 'px; padding-right: ' + pr + 'px; --search-h: ' + h + 'px;'
+    'transform: translateY(' + (-m.rise * qy) + 'px); width: ' + (m.ew + (m.cw - m.ew) * qx) + 'px; padding-left: ' + pl + 'px; padding-right: ' + pr + 'px; --search-h: ' + h + 'px;'
   );
-
-  // 名字在搜索行升进胶囊那一行（进度 ps）之前淡出并略微上移
-  var tp = clamp(p / m.ps);
-  ins.selectComponent('.nav-title').setStyle('opacity: ' + (1 - tp) + '; transform: translateY(' + (-6 * tp) + 'px);');
 }
 
 // 从当前进度动画到 target；动画中途改了目标就地掉头
@@ -85,6 +78,7 @@ function onScroll(e, ins) {
   var state = ins.getState();
   state.m = m;
   var y = e.detail.scrollTop;
+  ins.callMethod('onTabBarScroll', y);
   if (state.target !== 1 && y > m.on) animateTo(ins, state, 1);
   else if (state.target === 1 && y < m.off) animateTo(ins, state, 0);
 
@@ -110,6 +104,7 @@ function onTop(e, ins) {
   var state = ins.getState();
   state.m = m;
   if (state.target === 1) animateTo(ins, state, 0);
+  ins.callMethod('onTabBarTop');
   watchSettle(ins, state);
 }
 
@@ -118,6 +113,7 @@ function onReset(v, old, ins) {
   if (!old && old !== 0) return; // 首次渲染
   var state = ins.getState();
   if (state.target === 1 && state.m) animateTo(ins, state, 0);
+  ins.callMethod('onTabBarTop');
 }
 
 module.exports = {

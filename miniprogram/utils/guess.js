@@ -1,7 +1,7 @@
 // 猜猜我是谁：题库工具
 // 只读 cat / photo 两个集合，走云函数 dbOp 代理；图片签名沿用 signCosUrl。
 import { shuffle } from "./utils";
-import { signCosUrl } from "./common";
+import { signCosUrl, needResign } from "./common";
 
 // 题库要把全部猫拉回来：单次 find 有上限，所以分页取。
 // 早先写死 200 只，全库 1028 只时只有前 200 只进题库，
@@ -187,8 +187,9 @@ function memoryNote(item) {
 // 签名是本地 SDK 计算，没有网络往返；按原始路径缓存，重开一局时按 force 重签
 async function signPhoto(path, force) {
   if (!path) return '';
-  if (!force && signedCache.has(path)) return signedCache.get(path);
-  const url = await signCosUrl(path);
+  const cached = signedCache.get(path);
+  if (!force && cached && !(await needResign(cached))) return cached;
+  const url = await signCosUrl(path, !!force);
   signedCache.set(path, url);
   return url;
 }

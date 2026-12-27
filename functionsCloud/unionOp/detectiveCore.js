@@ -4,7 +4,7 @@
 //   - 每校每天一题，答案只按猫 ID 命中
 //   - 比较字段默认 area / colour / gender，空值不参与「相同」判定
 //   - 自动排除：候选与每条历史猜测的逐字段相等结果，必须与该行真实反馈完全一致
-//   - 排名：步数升序 → 服务器 solvedAt（毫秒）升序 → 记录 _id 升序
+//   - 排名：总分降序 → 步数升序 → 结算时间（破案 solvedAt / 未破案末次猜测）升序 → 记录 _id 升序
 
 const FIELD_DEFS = [
   { key: 'campus', label: '校区' },
@@ -17,7 +17,27 @@ const MAX_ATTEMPTS = 6
 const MAX_SAME_PROFILE = 3
 const DEFAULT_TZ = 'Asia/Shanghai'
 const RANK_LIMIT = 50
-const RANK_RULE_TEXT = '步数越少越靠前，同步数先破案者优先'
+const RANK_RULE_TEXT = '得分越高越靠前，同分步数少、提交早者优先'
+
+// ---------- 计分 ----------
+// 破案分 = 步数分（700 × 步数系数）+ 时间分（300 × 时间档）
+//   步数系数 = (N + 2 - s) / (N + 1)，N 为当日最大步数，s 为破案步数
+//   时间档按提交时的自然时间（校准时区）：00–10 点 1.00，10–13 点 0.85，
+//   13–17 点 0.70，17–21 点 0.60，21–24 点 0.50
+// 未破案分 = 未破案满分 × (0.7 × 线索系数 + 0.3 × 时间档)
+//   未破案满分 = 踩线破案最低分 - 50，保证破案永远高于未破案
+const FULL_SCORE = 1000
+const STEP_SCORE = 700
+const TIME_SCORE = 300
+const CLUE_WEIGHT = 0.7
+const TIME_WEIGHT = 0.3
+const TIME_TIERS = [
+  { before: 10, factor: 1 },
+  { before: 13, factor: 0.85 },
+  { before: 17, factor: 0.7 },
+  { before: 21, factor: 0.6 },
+  { before: 24, factor: 0.5 },
+]
 
 function fieldLabel(key) {
   const def = FIELD_DEFS.find((f) => f.key === key)
@@ -345,20 +365,146 @@ function timeMs(value) {
   return isNaN(t) ? 0 : t
 }
 
-function compareSolved(a, b) {
-  const sa = Number(a.steps) || 0
-  const sb = Number(b.steps) || 0
-  if (sa !== sb) return sa - sb
-  const ta = timeMs(a.solvedAt)
-  const tb = timeMs(b.solvedAt)
+function clamp01(value) {
+  const n = Number(value) || 0
+  return n < 0 ? 0 : (n > 1 ? 1 : n)
+}
+
+function localHour(ms, tz) {
+  const d = ms instanceof Date ? ms : new Date(ms)
+  if (isNaN(d.getTime())) return null
+  const zone = tz || DEFAULT_TZ
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      hour: '2-digit',
+    }).formatToParts(d)
+    const hit = parts.find((p) => p.type === 'hour')
+    return hit ? Number(hit.value) % 24 : null
+  } catch (e) {
+    return new Date(d.getTime() + 8 * 3600 * 1000).getUTCHours()
+  }
+}
+
+function timeFactor(ms, tz) {
+  const hour = localHour(ms, tz)
+  if (hour === null) return 0.5
+  const hit = TIME_TIERS.find((t) => hour < t.before)
+  return hit ? hit.factor : 0.5
+}
+
+function stepFactor(steps, maxAttempts) {
+  const n = Math.max(1, Math.floor(Number(maxAttempts) || MAX_ATTEMPTS))
+  const s = Number(steps)
+  if (!(s >= 1)) return 0
+  return clamp01((n + 2 - Math.min(s, n)) / (n + 1))
+}
+
+// 已确认的正确线索：当日启用字段里，在任意一次猜测反馈中出现过 true 的字段
+function confirmedClues(daily, guesses) {
+  const fields = Array.isArray(daily && daily.fields) ? daily.fields : []
+  const list = Array.isArray(guesses) ? guesses : []
+  const seen = {}
+  list.forEach((g) => {
+    const fb = g && g.feedback && typeof g.feedback === 'object' ? g.feedback : {}
+    fields.forEach((f) => { if (fb[f] === true) seen[f] = true })
+  })
+  const clues = fields.reduce((n, f) => n + (seen[f] ? 1 : 0), 0)
+  const fieldCount = fields.length
+  return { clues, fieldCount, ratio: fieldCount ? clues / fieldCount : 0 }
+}
+
+function solveScore(steps, ms, maxAttempts, tz) {
+  const n = Math.max(1, Math.floor(Number(maxAttempts) || MAX_ATTEMPTS))
+  const tf = timeFactor(ms, tz)
+  const stepScore = Math.round(STEP_SCORE * stepFactor(steps, n))
+  const timeScore = Math.round(TIME_SCORE * tf)
+  const score = Math.min(FULL_SCORE, stepScore + timeScore)
+  return {
+    status: 'solved',
+    score,
+    stepScore,
+    timeScore,
+    steps: Number(steps) || 0,
+    maxAttempts: n,
+    timeFactor: tf,
+    at: timeMs(ms),
+  }
+}
+
+function failScore(daily, guesses, ms, maxAttempts, tz) {
+  const n = Math.max(1, Math.floor(Number(maxAttempts) || (daily && Number(daily.maxAttempts)) || MAX_ATTEMPTS))
+  const clue = confirmedClues(daily, guesses)
+  const tf = timeFactor(ms, tz)
+  const solveMin = STEP_SCORE * 2 / (n + 1) + TIME_SCORE * TIME_TIERS[TIME_TIERS.length - 1].factor
+  const cap = Math.max(0, solveMin - 50)
+  const clueScore = Math.round(cap * CLUE_WEIGHT * clue.ratio)
+  const timeScore = Math.round(cap * TIME_WEIGHT * tf)
+  return {
+    status: 'failed',
+    score: clueScore + timeScore,
+    clueScore,
+    timeScore,
+    clues: clue.clues,
+    fieldCount: clue.fieldCount,
+    clueRatio: clue.ratio,
+    maxAttempts: n,
+    timeFactor: tf,
+    at: timeMs(ms),
+  }
+}
+
+// 结算记录（solved / failed）的完整得分明细；进行中的记录返回 null
+function scoreRun(daily, run) {
+  if (!run || (run.status !== 'solved' && run.status !== 'failed')) return null
+  const tz = (daily && daily.timezone) || DEFAULT_TZ
+  const n = (daily && Number(daily.maxAttempts)) || MAX_ATTEMPTS
+  const guesses = Array.isArray(run.guesses) ? run.guesses : []
+  if (run.status === 'solved') {
+    const last = guesses[guesses.length - 1]
+    const ms = timeMs(run.solvedAt) || timeMs(last && last.at)
+    return solveScore(Number(run.steps) || guesses.length || 1, ms, n, tz)
+  }
+  const last = guesses[guesses.length - 1]
+  const ms = timeMs(last && last.at) || timeMs(run.updatedAt)
+  return failScore(daily, guesses, ms, n, tz)
+}
+
+// 结算时间：破案用 solvedAt，未破案用最后一次猜测时间
+function finishTimeMs(run) {
+  if (!run) return 0
+  if (run.status === 'solved') {
+    const t = timeMs(run.solvedAt)
+    if (t) return t
+  }
+  const guesses = Array.isArray(run.guesses) ? run.guesses : []
+  const last = guesses[guesses.length - 1]
+  const t = timeMs(last && last.at)
+  if (t) return t
+  return timeMs(run.updatedAt)
+}
+
+function compareScored(a, b) {
+  const sa = Number(a.score) || 0
+  const sb = Number(b.score) || 0
+  if (sa !== sb) return sb - sa
+  const ta = Number(a.steps) || 0
+  const tb = Number(b.steps) || 0
   if (ta !== tb) return ta - tb
+  const fa = finishTimeMs(a)
+  const fb = finishTimeMs(b)
+  if (fa !== fb) return fa - fb
   const ia = String(a._id || '')
   const ib = String(b._id || '')
   return ia < ib ? -1 : (ia > ib ? 1 : 0)
 }
 
-function sortSolved(runs) {
-  return (runs || []).filter((r) => r && r.status === 'solved').slice().sort(compareSolved)
+function sortScored(runs) {
+  return (runs || [])
+    .filter((r) => r && (r.status === 'solved' || r.status === 'failed'))
+    .slice()
+    .sort(compareScored)
 }
 
 function anonymousName(openid) {
@@ -370,43 +516,53 @@ function publicNickname(name, openid) {
   return n ? n.slice(0, 20) : anonymousName(openid)
 }
 
-// runs 为当天该校全部记录（一人一条），me 为当前 openid（未登录为 null）
+// runs 为当天全部记录（一人一条，含进行中），me 为当前 openid（未登录为 null）
+// 已结算（破案 / 未破案）都上榜，按总分从高到低排；未走先破案优先，未破案最高分也不会超过破案最低分。
 function buildLeaderboard(runs, me, tz) {
   const list = Array.isArray(runs) ? runs : []
-  const solved = sortSolved(list)
+  const sorted = sortScored(list)
   const participants = list.length
+  const solved = list.filter((r) => r && r.status === 'solved')
   const solvedCount = solved.length
-  const top = solved.slice(0, RANK_LIMIT).map((r, i) => ({
-    rank: i + 1,
-    nickname: publicNickname(r.nickname, r.openid),
-    avatarUrl: typeof r.avatarUrl === 'string' ? r.avatarUrl : '',
-    steps: Number(r.steps) || 0,
-    solvedAt: timeMs(r.solvedAt),
-    timeLabel: formatClock(timeMs(r.solvedAt), tz),
-    isMe: !!me && r.openid === me,
-  }))
+  const top = sorted.slice(0, RANK_LIMIT).map((r, i) => {
+    const ft = finishTimeMs(r)
+    return {
+      rank: i + 1,
+      nickname: publicNickname(r.nickname, r.openid),
+      avatarUrl: typeof r.avatarUrl === 'string' ? r.avatarUrl : '',
+      score: Number(r.score) || 0,
+      steps: Number(r.steps) || 0,
+      status: r.status === 'solved' ? 'solved' : 'failed',
+      solvedAt: r.status === 'solved' ? timeMs(r.solvedAt) : null,
+      timeLabel: ft ? formatClock(ft, tz) : '',
+      isMe: !!me && r.openid === me,
+    }
+  })
 
   let mine = null
   if (me) {
     const mineRun = list.find((r) => r.openid === me)
     if (mineRun) {
-      const idx = solved.findIndex((r) => r.openid === me)
+      const idx = sorted.findIndex((r) => r.openid === me)
       if (idx >= 0) {
-        const r = solved[idx]
+        const r = sorted[idx]
+        const ft = finishTimeMs(r)
         mine = {
           state: idx < RANK_LIMIT ? 'ranked' : 'out_of_top50',
           rank: idx + 1,
           inTop50: idx < RANK_LIMIT,
+          score: Number(r.score) || 0,
           steps: Number(r.steps) || 0,
-          solvedAt: timeMs(r.solvedAt),
-          timeLabel: formatClock(timeMs(r.solvedAt), tz),
-          status: 'solved',
+          solvedAt: r.status === 'solved' ? timeMs(r.solvedAt) : null,
+          timeLabel: ft ? formatClock(ft, tz) : '',
+          status: r.status || 'solved',
         }
       } else {
         mine = {
           state: mineRun.status === 'failed' ? 'failed' : 'playing',
           rank: null,
           inTop50: false,
+          score: null,
           steps: Array.isArray(mineRun.guesses) ? mineRun.guesses.length : 0,
           solvedAt: null,
           timeLabel: '',
@@ -414,7 +570,7 @@ function buildLeaderboard(runs, me, tz) {
         }
       }
     } else {
-      mine = { state: 'none', rank: null, inTop50: false, steps: 0, solvedAt: null, timeLabel: '', status: 'none' }
+      mine = { state: 'none', rank: null, inTop50: false, score: null, steps: 0, solvedAt: null, timeLabel: '', status: 'none' }
     }
   }
 
@@ -465,6 +621,12 @@ module.exports = {
   DEFAULT_TZ,
   RANK_LIMIT,
   RANK_RULE_TEXT,
+  FULL_SCORE,
+  STEP_SCORE,
+  TIME_SCORE,
+  CLUE_WEIGHT,
+  TIME_WEIGHT,
+  TIME_TIERS,
   fieldLabel,
   normalizeValue,
   nicknameList,
@@ -485,8 +647,16 @@ module.exports = {
   dateLabelOf,
   formatClock,
   timeMs,
-  compareSolved,
-  sortSolved,
+  localHour,
+  timeFactor,
+  stepFactor,
+  confirmedClues,
+  solveScore,
+  failScore,
+  scoreRun,
+  finishTimeMs,
+  compareScored,
+  sortScored,
   publicNickname,
   anonymousName,
   buildLeaderboard,

@@ -1,9 +1,30 @@
 <!--miniprogram/custom-tab-bar/index.wxml-->
 
-<view class="tab-bar" wx:if="{{list.length}}">
-  <view class="tab-bar-border"></view>
-  <view wx:for="{{list}}" wx:key="pagePath" class="tab-bar-item {{activePath === item.pagePath ? 'is-active' : ''}}" data-path="{{item.pagePath}}" bindtap="switchTab">
-    <image class="tab-bar-img" src="{{activePath === item.pagePath ? item.selectedIconPath : item.iconPath}}"></image>
-    <view class="tab-bar-title" style="color: {{activePath === item.pagePath ? selectedColor : color}}">{{item.text}}</view>
+<view class="tab-bar {{compact ? 'is-compact' : ''}}" style="--n: {{list.length}}" wx:if="{{list.length}}">
+  <!-- 玻璃层：只承载模糊透光与折射高光，文字/图标在它上面单独渲染 -->
+  <view class="tab-bar-glass"></view>
+
+  <!-- 选中水滴：外层管位移，内层管回弹 -->
+  <view
+    class="tab-bar-pill"
+    wx:if="{{activeIndex >= 0}}"
+    style="transform: translateX({{activeIndex * 100}}%)"
+  >
+    <view class="tab-bar-pill-body {{pillPop ? 'is-pop' : ''}}"></view>
+  </view>
+
+  <view
+    wx:for="{{list}}"
+    wx:key="pagePath"
+    class="tab-bar-item {{activeIndex === index ? 'is-active' : ''}}"
+    hover-class="is-press"
+    hover-stay-time="80"
+    aria-role="button"
+    aria-label="{{item.text}}"
+    data-path="{{item.pagePath}}"
+    bindtap="switchTab"
+  >
+    <image class="tab-bar-img" src="{{activeIndex === index ? item.selectedIconPath : item.iconPath}}"></image>
+    <view class="tab-bar-title" wx:if="{{activeIndex !== index}}">{{item.text}}</view>
   </view>
 </view>

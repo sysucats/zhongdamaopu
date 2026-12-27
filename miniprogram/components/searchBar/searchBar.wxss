@@ -10,7 +10,8 @@
   align-items: center;
   /* 高度可由外部 --search-h 覆盖（首页上滑时收矮） */
   height: var(--search-h, 80rpx);
-  padding: 0 8rpx 0 28rpx;
+  /* 尾部插槽右侧留白，可由外部 --search-bar-pr 覆盖（首页插槽按钮自己贴胶囊右边） */
+  padding: 0 var(--search-bar-pr, 8rpx) 0 28rpx;
   border-radius: var(--radius-pill);
   box-sizing: border-box;
 }

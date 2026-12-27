@@ -1,5 +1,12 @@
 <!-- 猫乐园：顶部公告 / 科普两个入口，下面是各个小游戏 -->
-<view class="park-page" wx:if="{{accessReady}}">
+<view class="park-page" wx:if="{{accessReady}}" style="--nav-bottom: {{navBottom}}px;">
+  <!-- 顶栏：透明底，滚起后磨砂白（与首页一致） -->
+  <view class="tab-page-bar {{navCollapsed ? 'collapsed' : ''}}"></view>
+  <!-- 页面标题：字号字重与首页「笃行猫谱」一致 -->
+  <view class="tab-page-head">
+    <view class="tab-page-title">猫乐园</view>
+  </view>
+  <view class="park-body">
   <view class="entry-row">
     <view
       class="entry-card entry-card-news"
@@ -40,7 +47,6 @@
 
   <view class="section-row">
     <text class="section-title">小游戏</text>
-    <text class="section-note">{{games.length}} 个游戏</text>
   </view>
 
   <view class="game-grid">
@@ -56,16 +62,34 @@
       aria-role="button"
       aria-label="打开{{item.title}}"
     >
-      <view wx:if="{{item.plays !== null}}" class="game-plays">共游玩 {{item.plays}} 次</view>
-      <image class="game-icon" src="{{item.icon}}"></image>
-      <text class="game-title">{{item.title}}</text>
-      <text class="game-desc">{{item.desc}}</text>
-      <view class="game-best">{{item.id === 'detective' ? item.statValue : (item.statValue === '还没玩过' ? item.statValue : item.statLabel + ' ' + item.statValue)}}</view>
+      <view wx:if="{{item.plays !== null}}" class="game-tags">
+        <text class="game-tag game-tag-plays">共游玩 {{item.plays}} 次</text>
+      </view>
+      <view class="game-head">
+        <image class="game-icon" src="{{item.icon}}"></image>
+        <view class="game-text">
+          <text class="game-title">{{item.title}}</text>
+          <text class="game-desc">{{item.desc}}</text>
+        </view>
+      </view>
+      <view class="game-records">
+        <view
+          class="game-record {{rec.text === '未玩' ? 'is-empty' : ''}} {{rec.hot ? 'is-hot' : ''}}"
+          wx:for="{{item.records}}"
+          wx:for-item="rec"
+          wx:for-index="rIdx"
+          wx:key="key"
+        >
+          <text wx:if="{{rec.label}}" class="game-record-label">{{rec.label}}</text>
+          <text class="game-record-value">{{rec.text}}</text>
+        </view>
+      </view>
     </view>
   </view>
 
-  <game-rank title="综合排行榜" scope="全部游戏" type="total" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
+  <game-rank title="综合排行榜" type="total" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankList}}" mine="{{myRank}}" />
 
   <!-- 底tab占位 -->
   <view class="tab-bar-spacer"></view>
+  </view>
 </view>

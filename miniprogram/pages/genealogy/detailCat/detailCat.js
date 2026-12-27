@@ -42,6 +42,13 @@ import { toTime } from "../../../utils/dateQuery";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
+// 档案里的 nickname 可能是数组、顿号/逗号串或空，统一拼成展示用字符串
+function formatNickname(raw) {
+  if (!raw) return '';
+  const list = Array.isArray(raw) ? raw : String(raw).split(/[、,，/|]+/);
+  return list.map(x => String(x || '').trim()).filter(Boolean).join('、');
+}
+
 // 获取照片的排序功能
 const photoOrder = [{
   key: 'shooting_date',
@@ -75,7 +82,11 @@ Page({
     album: [], // 所有照片
     bottomText: config.text.detail_cat.bottom_text_loading,
     showHoverHeader: false, // 显示浮动的相册标题
-    hideBgBlock: false, // 隐藏背景黄块
+    // 自定义顶栏：按钮行位置随胶囊定，bottom 为顶栏总高（px），用来给精选图加高
+    nav: { top: 24, height: 32, bottom: 0, right: 0 },
+    navSolid: false, // 滚出精选图后顶栏是否垫底色
+    headerStuck: false, // 相册标题是否吸顶贴在顶栏下沿
+    plusHidden: false, // 悬浮 + 按钮是否已滑出屏幕右侧（向下滑时隐藏）
     canvas: {}, // 画布的宽高
     canUpload: false, // 是否可以上传照片
     canComment: false, // 是否可以使用便利贴墙
@@ -115,7 +126,8 @@ Page({
     heights: {}, // 系统的各种heights
     cat_id: "",
     album_raw: [],
-    badgeDefMap: null
+    badgeDefMap: null,
+    lastScrollTop: 0 // 上一次滚动位置，用来判断滑动方向
   },
 
   /**
@@ -123,6 +135,7 @@ Page({
    */
   onLoad: async function (options) {
     this.jsData.cat_id = options.cat_id;
+    this.initNavBar();
 
     // 首屏加速：同步读取列表页塞进 globalData 的猫数据，立即渲染基础信息，
     // 之后 loadCat 从数据库拉全量数据覆盖刷新
@@ -190,10 +203,34 @@ Page({
     });
   },
 
+  // 自定义导航栏：按胶囊位置算出按钮行的 top 和行高，顶栏总高用于让精选图铺到状态栏下
+  initNavBar() {
+    const win = wx.getWindowInfo();
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    const statusBar = win.statusBarHeight || 20;
+    // 和系统导航栏同高：状态栏 + iOS 44 / 安卓 48；胶囊在这一行里偏上，取两者下沿较大值
+    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
+    const rowHeight = platform === 'android' ? 48 : 44;
+    const bottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    // 右边按钮止于胶囊左侧，留 8px 间隙
+    const right = Math.round(win.windowWidth - capsule.left + 8);
+    this.setData({ nav: { top: capsule.top, height: capsule.height, bottom, right } });
+  },
+
+  // 自定义返回：从分享或深链直达时没有上一页，退回猫谱首页
+  goBack() {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack({ delta: 1 });
+    } else {
+      wx.switchTab({ url: '/pages/genealogy/genealogy' });
+    }
+  },
+
   // 用列表页传入的猫对象构造详情页首屏数据（结构与 loadCat 的处理保持一致）
   buildInitCat(cat) {
     const avatar = cat.photo || { photo_compressed: "/pages/public/images/info/default_avatar.png" };
     const c = { ...cat };
+    c.nickname = formatNickname(c.nickname);
     c.photo = [];
     c.avatar = avatar;
     let chars = c.characteristics;
@@ -300,6 +337,7 @@ Page({
     } else {
       cat.photo = [];
     }
+    cat.nickname = formatNickname(cat.nickname);
     if (!cat.characteristics) cat.characteristics = '';
     if (cat.characteristics.length) {
       cat.characteristics_string = cat.characteristics + '\n';
@@ -410,49 +448,55 @@ Page({
   },
 
   async loadMorePhotos() {
+    // 防止滑动与自动轮播同时触底时重复拉取
+    if (this.jsData.loadingPhotos) return false;
     var cat = this.data.cat;
-    // 给这个参数是防止异步
     if (this.data.cat.photo.length >= this.jsData.photoMax) {
       return false;
     }
-    const qf = {
-      cat_id: this.jsData.cat_id,
-      verified: true,
-      best: true
-    };
-    const step = this.jsData.page_settings.photoStep;
-    const now = cat.photo.length;
+    this.jsData.loadingPhotos = true;
+    try {
+      const qf = {
+        cat_id: this.jsData.cat_id,
+        verified: true,
+        best: true
+      };
+      const step = this.jsData.page_settings.photoStep;
+      const now = cat.photo.length;
 
-    // wx.showLoading({
-    //   title: '加载中...',
-    //   mask: true
-    // })
+      // wx.showLoading({
+      //   title: '加载中...',
+      //   mask: true
+      // })
 
-    let { result: res } = await app.cloud.db.collection('photo').find(
-      qf,
-      { sort: { mdate: -1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
-    )
-    console.log("[loadMorePhotos] -", res);
-    const offset = cat.photo.length;
-    res.forEach((p, i) => {
-      p.index = offset + i; // 把index加上，gallery预览要用到
-    });
-    // 签名处理：并行签名，避免逐张 await 串行拖慢首屏
-    await Promise.all(res.map(async p => {
-      if (p.photo_id) {
-        p.photo_id = await signCosUrl(p.photo_id);
-      }
-      if (p.photo_compressed) {
-        p.photo_compressed = await signCosUrl(p.photo_compressed);
-      }
-      if (p.photo_watermark) {
-        p.photo_watermark = await signCosUrl(p.photo_watermark);
-      }
-    }));
-    cat.photo = cat.photo.concat(res);
-    this.setData({
-      cat: cat
-    });
+      let { result: res } = await app.cloud.db.collection('photo').find(
+        qf,
+        { sort: { mdate: -1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
+      )
+      console.log("[loadMorePhotos] -", res);
+      const offset = cat.photo.length;
+      res.forEach((p, i) => {
+        p.index = offset + i; // 把index加上，gallery预览要用到
+      });
+      // 签名处理：并行签名，避免逐张 await 串行拖慢首屏
+      await Promise.all(res.map(async p => {
+        if (p.photo_id) {
+          p.photo_id = await signCosUrl(p.photo_id);
+        }
+        if (p.photo_compressed) {
+          p.photo_compressed = await signCosUrl(p.photo_compressed);
+        }
+        if (p.photo_watermark) {
+          p.photo_watermark = await signCosUrl(p.photo_watermark);
+        }
+      }));
+      cat.photo = cat.photo.concat(res);
+      this.setData({
+        cat: cat
+      });
+    } finally {
+      this.jsData.loadingPhotos = false;
+    }
   },
 
   bindTapFeedback() {
@@ -678,6 +722,25 @@ Page({
   // 处理主容器滑动时的行为
   bindContainerScroll(e) {
     const rpx2px = this.jsData.heights.rpx2px;
+    // 悬浮 + 按钮：向下滑躲到屏幕右侧外，向上滑出来
+    const scrollTop = e.detail.scrollTop;
+    const lastTop = this.jsData.lastScrollTop;
+    if (scrollTop > lastTop + 4) {
+      if (!this.data.plusHidden) this.setData({ plusHidden: true });
+    } else if (scrollTop < lastTop - 4) {
+      if (this.data.plusHidden) this.setData({ plusHidden: false });
+    }
+    this.jsData.lastScrollTop = scrollTop;
+    // 滚出精选图（600rpx 高的图片）后，顶栏垫底色，接住下方吸顶的相册标题
+    const solid = e.detail.scrollTop > 600 * (rpx2px || 0.5);
+    if (solid !== this.data.navSolid) {
+      this.setData({ navSolid: solid });
+    }
+    // 相册标题贴到顶栏下沿：头图 + 信息栏都滚过（头图高 600rpx + nav.bottom，标题吸顶在 nav.bottom）
+    const stuck = !!this.jsData.infoHeight && e.detail.scrollTop > 600 * (rpx2px || 0.5) + this.jsData.infoHeight;
+    if (stuck !== this.data.headerStuck) {
+      this.setData({ headerStuck: stuck });
+    }
     // 先保证这两个数字拿到了，再开始逻辑
     if (rpx2px && this.jsData.infoHeight) {
       const showHoverHeader = this.data.showHoverHeader;
@@ -688,15 +751,6 @@ Page({
       if ((to_top > hover_thred && showHoverHeader == false) || (to_top < hover_thred && showHoverHeader == true)) {
         this.setData({
           showHoverHeader: !showHoverHeader
-        });
-      }
-
-      const hideBgBlock = this.data.hideBgBlock;
-      // 判断是否要隐藏背景颜色块的高度
-      const hide_bg_thred = 150;
-      if ((to_top > hide_bg_thred && hideBgBlock == false) || (to_top < hide_bg_thred && hideBgBlock == true)) {
-        this.setData({
-          hideBgBlock: !hideBgBlock
         });
       }
     }

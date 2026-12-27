@@ -88,7 +88,7 @@ Page({
     try { settings = await getGlobalSettings(null, { nocache: true }) || {}; }
     catch (error) { wx.showToast({ icon: 'none', title: '读取设置失败，未保存，请重试' }); return; }
     const recognize = Object.assign({}, settings.recognize || {}, {
-      mode: this.data.pageCfg.mode, showRecognizeBtn: this.data.pageCfg.mode !== 'off',
+      mode: this.data.pageCfg.mode,
       secretKey: String(this.data.pageCfg.secretKey || '').trim(),
     });
     try {

@@ -8,7 +8,7 @@ import {
 } from "../../utils/inter";
 import { getDateWithDiffHours, formatDate } from "../../utils/utils";
 import config from "../../config";
-import { showTab } from "../../utils/page";
+import { showTab, getNavBottom, syncTabBarScroll } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 import { getUserShowcase } from "../../utils/achievement";
 
@@ -46,6 +46,7 @@ Page({
     text_cfg: config.text
   },
   data: {
+    navBottom: 0,
     columns: [
       [],
       []
@@ -77,6 +78,11 @@ Page({
   onShow: function () {
     // 切换自定义tab
     showTab(this);
+  },
+
+  // 列表滚动时收放底栏：往下滑收成小图标，往上滑回到顶部恢复
+  onTabBarScroll(e) {
+    syncTabBarScroll(this, e.detail.scrollTop);
   },
   async openAchievementShowcase(e) {
     const { openid, name } = e.detail;
@@ -262,6 +268,7 @@ Page({
     return photos.filter(p => !m[p._id]);
   },
   onLoad: function () {
+    this.setData({ navBottom: getNavBottom() });
     this.loadData();
   },
   onReachBottom: function () {

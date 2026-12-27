@@ -14,5 +14,5 @@
       <text class="game-rank-score">{{item.scoreText || (item.value + ' 分')}}</text>
     </view>
   </view>
-  <view wx:if="{{mine && (mine.showAlways || mine.rank > 10)}}" class="game-rank-mine"><text class="game-rank-no">{{mine.rank}}</text><text class="game-rank-mine-name">{{mine.label || '我的排名'}}</text><text class="game-rank-score">{{mine.scoreText || (mine.value + ' 分')}}</text></view>
+  <view wx:if="{{mine && (mine.showAlways || mine.rank > list.length)}}" class="game-rank-mine"><text class="game-rank-no">{{mine.rank}}</text><text class="game-rank-mine-name">{{mine.label || '我的排名'}}</text><text class="game-rank-score">{{mine.scoreText || (mine.value + ' 分')}}</text></view>
 </view>
