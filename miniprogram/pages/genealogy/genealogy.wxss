@@ -572,6 +572,7 @@ scroll-view {
   height: calc(var(--search-h, 80rpx) - 16rpx);
   border-radius: var(--radius-pill);
   color: var(--color-black-min);
+  margin: 0 10rpx;
 }
 
 .recognize-btn::before {
@@ -602,7 +603,6 @@ scroll-view {
   justify-content: center;
   width: calc(var(--search-h, 80rpx) - 20rpx);
   height: calc(var(--search-h, 80rpx) - 20rpx);
-  margin-left: 20rpx;
   border-radius: var(--radius-pill);
   color: var(--color-black-min);
   box-sizing: border-box;

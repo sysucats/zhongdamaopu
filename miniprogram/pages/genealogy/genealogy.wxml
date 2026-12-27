@@ -18,10 +18,10 @@
 <view id='search' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
   <view class='search-capsule'>
   <search-bar class='search-field' variant='glass' placeholder='{{searchTip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
-    <view class='recognize-btn' wx:if='{{showRecognize}}' catch:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
-      <view class='iconfont icon-camera'></view>
-    </view>
   </search-bar>
+  <view class='recognize-btn' wx:if='{{showRecognize}}' catch:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
+    <view class='iconfont icon-camera'></view>
+  </view>
 
   <view class='filter-btn {{filters_show ? "open" : ((filters_count || sort_key != "default" || camp.short(filters)) ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{camp.short(filters) ? '，校区：' + camp.short(filters) : ''}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
     <view class='iconfont icon-arrows-sort'></view>
