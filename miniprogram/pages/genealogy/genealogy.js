@@ -19,7 +19,8 @@ import {
 import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
 import config from "../../config";
-import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
+import { loadFilter, getGlobalSettings, showTab, syncTabBarScroll, resetTabBarScroll } from "../../utils/page";
+import { getRecognizeMode } from "../../utils/recognize";
 import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment, checkCanUseMap, checkCanAds } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 
@@ -50,16 +51,12 @@ Page({
     navVars: '',
     navM: {},
     filterTop: 0,
-    // 顶栏入口是否已收成只有图标的圆钮：点开搜索、或页面往上滑（搜索栏收进导航栏）都算收。
-    // searchOpen 是「用户点开了搜索」，searchFocus 只负责把键盘唤起来
-    actionsCompact: false,
+    // 搜索框是否正在输入（配合 collapseNav.wxs 在开始滑动时收键盘）
     searchOpen: false,
-    searchFocus: false,
-    // 搜索框的提示词：展开搜索时给完整提示，收进导航栏那行时只说「搜索」（见 setActionsCompact）
+    // 搜索框的提示词：常态给完整提示，收进导航栏那行时只说「搜索」（见 onNavState）
     searchTip: config.text.genealogy.search_tip,
-    // 拍照识别入口的设置是否读回来了：读回来且关掉时，搜索框才把「搜索」两个字露出来
-    // （没读完之前先不露，免得先冒出来再被相机顶掉）
-    recognizeLoaded: false,
+    // 是否开了拍照识别：开了就在搜索框尾部露相机
+    showRecognize: false,
     // 广告位是否展示：审核模式下全部隐藏，和上传/便利贴一样判定完再出现
     canAds: false,
     // 搜索：filters_input 是输入框里的文字，filters_search 是已生效的搜索词（查询、翻页只看它）。
@@ -89,6 +86,7 @@ Page({
     loadError: '',
     adopt_desc: config.cat_status_adopt,
     adopt_count: 0,
+    adopt_thumbs: [],
     ad_show: {},
     ad: {},
     newsList: [],
@@ -304,8 +302,8 @@ Page({
       console.warn('读取识别入口设置失败:', e);
       this.recordInitDiag('recognize', e);
     }
-    const showRecognize = settings && settings.showRecognizeBtn === true;
-    this.setData({ showRecognize: !!showRecognize, recognizeLoaded: true });
+    const showRecognize = getRecognizeMode(settings) !== 'off';
+    this.setData({ showRecognize: showRecognize });
   },
 
   loadFilters: async function (fcampus) {
@@ -739,10 +737,10 @@ Page({
       try {
         const sysInfo = wx.getWindowInfo();
         const rpxToPx = sysInfo.windowWidth / 750;
-        // 滚动仅作用于展开（wide）卡片：宽 700rpx、图高 500rpx；
-        // widthFix 模式下图片按 700rpx 宽等比缩放，超出 500rpx 的部分即需移动距离
+        // 滚动仅作用于展开（wide）卡片：宽 700rpx、图高 525rpx（4:3）；
+        // widthFix 模式下图片按 700rpx 宽等比缩放，超出 525rpx 的部分即需移动距离
         const containerWidthPx = 700 * rpxToPx;
-        const containerHeightPx = 500 * rpxToPx;
+        const containerHeightPx = 525 * rpxToPx;
         const scaledHeight = detail.height * (containerWidthPx / detail.width);
         const distance = Math.max(0, scaledHeight - containerHeightPx);
         update[`cats[${idx}].panDistance`] = Math.round(distance);
@@ -905,20 +903,20 @@ Page({
     this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
-  // collapseNav.wxs 回报搜索栏最终是否收起。收起后入口只留图标（文字没地方放，也没必要）
+  // collapseNav.wxs 回报搜索栏最终是否收起。收起后搜索框收进胶囊那行，提示词也收成「搜索」
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
-    this.setActionsCompact();
+    const searchTip = collapsed ? '搜索' : this.data.text_cfg.genealogy.search_tip;
+    if (searchTip !== this.data.searchTip) this.setData({ searchTip });
   },
 
-  // 入口收成圆钮的两种来源（点开搜索 / 页面上滑）合成一处，免得两个状态互相覆盖。
-  // 搜索框的提示词跟着走：收进导航栏那行后只留「搜索」，跟左上角名字同排，不抢位置
-  setActionsCompact: function () {
-    const compact = !!this.jsData.navCollapsed || this.data.searchOpen;
-    const searchTip = this.jsData.navCollapsed ? '搜索' : this.data.text_cfg.genealogy.search_tip;
-    if (compact !== this.data.actionsCompact || searchTip !== this.data.searchTip) {
-      this.setData({ actionsCompact: compact, searchTip });
-    }
+  // 列表滚动时收放底栏：往下滑收成小图标，往上滑回到顶部恢复
+  onTabBarScroll: function (scrollTop) {
+    syncTabBarScroll(this, scrollTop);
+  },
+
+  onTabBarTop: function () {
+    resetTabBarScroll(this);
   },
 
   // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
@@ -944,8 +942,14 @@ Page({
     const rowHeight = platform === 'android' ? 48 : 44;
     const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
     this.jsData.navBottom = navBottom;
-    const searchTop = navBottom + 24 * rpx;            // 展开：导航栏下方 24rpx
-    const searchArea = searchTop + 80 * rpx + 24 * rpx; // 搜索框高 + 到第一张卡片 24rpx
+    // 展开：导航栏下沿到头图插画、搜索框的基准线，容纳标题行和头图插画
+    const searchBase = navBottom + 156 * rpx;
+    // 搜索框比插画底边再上提 3px，让胶囊上沿压住插画底边
+    const searchTop = searchBase - 3;
+    const searchArea = searchBase + 80 * rpx + 24 * rpx; // 搜索框高 + 到第一张卡片 24rpx
+    // 头图插画：整图 750rpx 宽等比缩放（1131×290，已裁到内容底边、没有透明留白）；底边压在基准线上 2rpx
+    const artH = 750 * 290 / 1131 * rpx;
+    const artTop = searchBase + 2 * rpx - artH;
 
     // 收起轨迹（进度 p 由 collapseNav.wxs 按时间推进）：先收窄变矮，再升进胶囊那一行，全程不碰胶囊。
     // 纵向 qy = 4p³ − 3p⁴，横向 qx = smoothstep(p / ps)，两端速度都为 0。
@@ -963,7 +967,7 @@ Page({
     const off = 12 * rpx;
     Object.assign(this.jsData, { navOn: on, navOff: off, searchBottom: searchTop + 80 * rpx });
     this.setData({
-      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --search-top: ${searchTop}px; --search-area: ${searchArea}px;`,
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --search-top: ${searchTop}px; --search-area: ${searchArea}px; --hero-art-top: ${artTop}px;`,
       navM: {
         on,                                               // scrollTop 超过它收起
         off,                                              // scrollTop 低于它展开
@@ -971,10 +975,12 @@ Page({
         ps: lo,                                           // 横向（宽、高、左右边距）在进度 ps 时收完
         eh: 80 * rpx,
         ch: capsule.height,
+        ew: win.windowWidth,                               // 展开：搜索行占满整行
+        cw: win.windowWidth / 2 + 32 * rpx + 16 * rpx + 14 * rpx + capsule.height, // 收起：搜索框只留半幅（筛选圆钮 + 左边距 + 胶囊右留白 = 高 - 20 + 20 + 14）
         epl: 32 * rpx,                                     // 展开：左右边距同页面边距
         epr: 32 * rpx,
-        cpl: win.windowWidth - capsule.right,              // 收起：左边距与胶囊右侧留白相同，左右对称
-        cpr: win.windowWidth - capsule.left + 16 * rpx,    // 收起：筛选按钮离胶囊 16rpx
+        cpl: 32 * rpx,                                     // 收起：左边距同页面边距
+        cpr: 16 * rpx,                                     // 收起：右边留白
       },
     });
   },
@@ -1296,36 +1302,23 @@ Page({
     await this.fConfirm();
   },
   
-  // 搜索：输入框里的文字只有按键盘搜索键才生效。聚焦就在原地输入，没有单独的搜索模式
-  // 框平时只有一枚放大镜，点它先展开入口、把宽度让出来，隔一帧再唤键盘（同一帧给焦点时输入框还没有宽度）
-  onSearchTap: function() {
-    if (this.data.searchOpen) return;
-    if (this.data.filters_show) this.fCancel();
-    this.setData({ searchOpen: true, actionsCompact: true });
-    clearTimeout(this.jsData.searchTapTimer);
-    this.jsData.searchTapTimer = setTimeout(() => this.setData({ searchFocus: true }), 120);
-  },
-
-  // 搜索开着时开始滑列表：立刻缩回常态，输入框恢复成已生效的搜索词，键盘一起收掉
+  // 搜索：输入框里直接输入，只有按键盘搜索键才生效
+  // 正在输入时开始滑列表：立刻收键盘，输入框恢复成已生效的搜索词
   closeSearchOnScroll: function() {
     if (!this.data.searchOpen) return;
-    clearTimeout(this.jsData.searchTapTimer);
     this.jsData.searchEditing = false; // 失焦回调不必再处理一遍
     if (wx.hideKeyboard) wx.hideKeyboard();
     this.setData({
       filters_input: this.data.filters_search,
       searchOpen: false,
-      searchFocus: false,
-      actionsCompact: !!this.jsData.navCollapsed,
     });
   },
 
   fSearchFocus: function() {
     clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
-    clearTimeout(this.jsData.searchTapTimer);
     this.jsData.searchEditing = true;
     if (this.data.filters_show) this.fCancel(); // 筛选卡片开着时去搜索，放弃筛选修改
-    if (!this.data.searchOpen) this.setData({ searchOpen: true, actionsCompact: true });
+    if (!this.data.searchOpen) this.setData({ searchOpen: true });
   },
 
   // 收起键盘但没按搜索：输入框恢复成已生效的搜索词，避免「框里是一个词、列表是另一个结果」。
@@ -1338,9 +1331,6 @@ Page({
       this.setData({
         filters_input: this.data.filters_search,
         searchOpen: false,
-        searchFocus: false,
-        // 页面上滑时（navCollapsed）入口本来就不带文字，不用展开回去
-        actionsCompact: !!this.jsData.navCollapsed,
       });
     }, 150);
   },
@@ -1354,7 +1344,7 @@ Page({
     this.jsData.searchEditing = false;
     const value = (this.data.filters_input || '').trim();
     const changed = value !== this.data.filters_search;
-    this.setData({ filters_input: value, filters_search: value });
+    this.setData({ filters_input: value, filters_search: value, searchOpen: false });
     if (changed) this.reloadCats();
   },
   
@@ -1383,68 +1373,65 @@ Page({
   async countWaitingAdopt() {
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
-    const { result: adopt_count } = await app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } });
-    this.setData({ adopt_count });
-  },
-
-  async clickAdoptBtn() {
-    if (this.jsData.pageLoadingLock) return false;
-    this.lockBtn();
-    
-    const filters = [...this.data.filters];
-    // 查找 status 过滤器的索引
-    const status_filter_index = filters.findIndex(f => f.key === "status");
-    if (status_filter_index === -1) {
-      this.unlockBtn();
-      return false;
-    }
-    
-    // 查找领养状态子类别的索引
-    const adopt_category_index = filters[status_filter_index].category.findIndex(
-      category => category.name === "领养状态"
-    );
-    if (adopt_category_index === -1) {
-      this.unlockBtn();
-      return false;
-    }
-    
-    const target_status = config.cat_status_adopt_target;
-    const adoptCategory = filters[status_filter_index].category[adopt_category_index];
-    
-    // 查找目标状态在子类别中的索引
-    const target_index = adoptCategory.items.findIndex(item => item.name === target_status);
-    
-    if (target_index === -1) {
-      console.log("[点击领养按钮] 找不到目标领养状态");
-      this.unlockBtn();
-      return false;
-    }
-    
-    if (adoptCategory.items[target_index].active) {
-      // 已经激活了
-      this.unlockBtn();
-      return false;
-    }
-    
-    // 重置所有状态选项
-    for (let i = 0; i < filters[status_filter_index].category.length; i++) {
-      const category = filters[status_filter_index].category[i];
-      category.all_active = false; // 全部设为false，包括全部状态
-      
-      if (category.items) {
-        for (let j = 0; j < category.items.length; j++) {
-          category.items[j].active = false;
-        }
+    const query = { adopt: value, deleted: { $ne: 1 } };
+    const { result: adopt_count } = await app.cloud.db.collection('cat').count(query);
+    let adopt_thumbs = [];
+    if (adopt_count) {
+      try {
+        const { result: cats } = await app.cloud.db.collection('cat').find(query, { projection: { _id: 1 }, limit: 5 });
+        const ids = cats.map(c => c._id);
+        const photos = await getAvatar(ids, { bestOnly: true });
+        adopt_thumbs = ids
+          .map((id, i) => {
+            const p = photos && photos[i];
+            return { id, url: (p && (p.photo_compressed || p.photo_id)) || '' };
+          })
+          .filter(item => item.url);
+      } catch (e) {
+        console.warn('读取待领养猫咪头像失败:', e);
       }
     }
-    
-    // 激活目标领养状态
-    adoptCategory.items[target_index].active = true;
-    
-    this.setData({ filters });
-    
-    await Promise.all([this.reloadCats(), this.showFilterTip()]);
-    this.unlockBtn();
+    this.setData({ adopt_count, adopt_thumbs });
+  },
+
+  // 待领养入口：把状态筛选切到「寻找领养中」并刷新列表。
+  // 不依赖 pageLoadingLock 做前置拦截，异常也在 finally 里解锁，避免一次失败后入口再也点不动
+  async clickAdoptBtn() {
+    if (this.jsData.adoptBusy) return false;
+    this.jsData.adoptBusy = true;
+    this.lockBtn();
+    try {
+      const filters = this.data.filters || [];
+      const statusFilter = filters.find(f => f.key === 'status');
+      const adoptCategory = statusFilter && statusFilter.category.find(c => c.name === '领养状态');
+      const targetIndex = adoptCategory
+        ? adoptCategory.items.findIndex(item => item.name === config.cat_status_adopt_target)
+        : -1;
+      if (targetIndex === -1) {
+        console.warn('[待领养入口] 找不到领养状态筛选项');
+        return false;
+      }
+
+      // 重置状态筛选下所有分组，只勾中目标领养状态
+      statusFilter.category.forEach(category => {
+        category.all_active = false;
+        (category.items || []).forEach(item => { item.active = false; });
+      });
+      adoptCategory.items[targetIndex].active = true;
+
+      // 走统一的筛选写回，顺带刷新筛选按钮高亮和页签计数
+      this.setFilters(filters, { filters_show: false });
+      this.showFilterTip();
+      await this.reloadCats();
+      return true;
+    } catch (e) {
+      console.error('[待领养入口] 筛选失败:', e);
+      wx.showToast({ title: '筛选失败，请重试', icon: 'none' });
+      return false;
+    } finally {
+      this.jsData.adoptBusy = false;
+      this.unlockBtn();
+    }
   },
 
   async showFilterTip() {

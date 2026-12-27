@@ -97,7 +97,7 @@ Page({
     return {
       title: text_cfg.inviteUser.share_title,
       path: query,
-      imageUrl: '/pages/public/images/info/teyao_share.jpg'
+      imageUrl: '/pages/tools/images/teyao_share.jpg'
     };
   },
   

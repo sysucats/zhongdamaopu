@@ -296,6 +296,7 @@ async function readDaily(ctx, dailyId) {
     campus: meta.campus || '',
     answerId: meta.answerId || '',
     insufficient: !!meta.insufficient,
+    maxAttempts: Number(meta.maxAttempts) || core.MAX_ATTEMPTS,
     candidateCount: meta.candidateCount || 0,
     initialClue: publicClue(meta.initialClue),
     cluePhotoPath: meta.cluePhotoPath || '',
@@ -348,6 +349,7 @@ async function ensureDaily(ctx, dayKey, tz) {
       fields: [],
       campus: '',
       answerId: '',
+      maxAttempts: core.MAX_ATTEMPTS,
       candidateCount: 0,
       chunkCount: 0,
       createdAt: now,
@@ -376,6 +378,7 @@ async function ensureDaily(ctx, dayKey, tz) {
     fields: picked.fields,
     campus: picked.campus,
     answerId: picked.answerId,
+    maxAttempts: core.MAX_ATTEMPTS,
     candidateCount: picked.candidates.length,
     initialClue: initialClueOf(dayKey, answerForClue),
     cluePhotoPath,
@@ -488,7 +491,6 @@ function publicAnswer(c) {
     colour: (c.fields && c.fields.colour) || '',
     gender: (c.fields && c.fields.gender) || '',
     adopt: (c.fields && c.fields.adopt) || '',
-    photoPath: c.photoPath || c.avatarPath || '',
   }
 }
 
@@ -521,7 +523,27 @@ async function buildState(ctx, daily, run, openid) {
 
   const finished = status === 'solved' || status === 'failed'
   const attemptsUsed = guesses.length
+  const maxAttempts = Number(daily.maxAttempts) || core.MAX_ATTEMPTS
   const solvedAtMs = run && run.solvedAt ? core.timeMs(run.solvedAt) : null
+
+  // 结算态计算得分；老记录没有 score 时补算并回写
+  let scoreInfo = null
+  if (finished) {
+    scoreInfo = core.scoreRun(daily, {
+      status,
+      steps: Number(run.steps) || attemptsUsed,
+      solvedAt: run.solvedAt,
+      guesses,
+    })
+    if (scoreInfo && run._id && run.score !== scoreInfo.score) {
+      try {
+        await ctx.cloud.db.collection(COLLECTION).updateOne(
+          { _id: run._id },
+          { $set: { score: scoreInfo.score } }
+        )
+      } catch (e) { /* 回写失败不影响本次读取 */ }
+    }
+  }
 
   return {
     dayKey: daily.dayKey,
@@ -535,9 +557,9 @@ async function buildState(ctx, daily, run, openid) {
     pausedReason: daily.pausedReason || '',
     status,
     started: attemptsUsed > 0,
-    maxAttempts: core.MAX_ATTEMPTS,
+    maxAttempts,
     attemptsUsed,
-    attemptsLeft: Math.max(0, core.MAX_ATTEMPTS - attemptsUsed),
+    attemptsLeft: Math.max(0, maxAttempts - attemptsUsed),
     version: run ? (Number(run.version) || 0) : 0,
     totalCandidates: daily.candidateCount || 0,
     // 初始线索全程返回：作答中继续展示（由前端收起），结算页隐藏谜底时也用它顶替答案照片。
@@ -556,6 +578,8 @@ async function buildState(ctx, daily, run, openid) {
     answer: finished ? publicAnswer(answerCat) : null,
     solvedAt: solvedAtMs,
     solvedTimeLabel: solvedAtMs ? core.formatClock(solvedAtMs, tz) : '',
+    score: scoreInfo ? scoreInfo.score : null,
+    scoreDetail: scoreInfo,
     hasOpenid: !!openid,
   }
 }
@@ -584,11 +608,55 @@ async function opGenerate(ctx) {
   }
 }
 
+// 个人历史最高分：已结算的 run 里取 score 最大值；老记录缺 score 时按当天题目元数据补算
+async function userBestScore(ctx, openid) {
+  if (!openid) return null
+  const res = await ctx.cloud.db.collection(COLLECTION).find(
+    { kind: KIND_RUN, openid, status: { $in: ['solved', 'failed'] } },
+    {
+      limit: 2000,
+      projection: { dayKey: 1, status: 1, steps: 1, solvedAt: 1, guesses: 1, updatedAt: 1, score: 1 },
+    }
+  )
+  const runs = unwrapFind(res)
+  if (!runs.length) return null
+  const dailyByDay = new Map()
+  let best = null
+  let bestDayKey = ''
+  for (const r of runs) {
+    if (!r) continue
+    let score = r.score
+    if (score === null || score === undefined || !Number.isFinite(Number(score))) {
+      let daily = dailyByDay.get(r.dayKey)
+      if (daily === undefined) {
+        daily = await readDailyMeta(ctx, r.dayKey)
+        dailyByDay.set(r.dayKey, daily)
+      }
+      const calc = daily ? core.scoreRun(daily, r) : null
+      score = calc ? calc.score : null
+    }
+    if (score === null || score === undefined) continue
+    const n = Number(score)
+    if (!Number.isFinite(n)) continue
+    if (best === null || n > best) {
+      best = n
+      bestDayKey = r.dayKey || ''
+    }
+  }
+  return best === null ? null : { score: best, dayKey: bestDayKey }
+}
+
 async function opToday(ctx) {
   const dayKey = core.dayKeyOf(new Date(), TZ)
   const state = await todayState(ctx, dayKey, TZ)
   if (!state) return { ok: false, code: 'GENERATING', errMsg: '今日题目正在生成，请稍后再试' }
-  return { ok: true, state }
+  const best = await userBestScore(ctx, ctx.openid).catch(() => null)
+  return {
+    ok: true,
+    state,
+    bestScore: best ? best.score : null,
+    bestDayKey: best ? best.dayKey : '',
+  }
 }
 
 async function opGuess(ctx) {
@@ -648,13 +716,23 @@ async function opGuess(ctx) {
   const answer = core.candidateById(daily, daily.answerId)
   if (!answer) return { ok: false, code: 'ERROR', errMsg: '今日题目异常' }
 
+  const maxAttempts = Number(daily.maxAttempts) || core.MAX_ATTEMPTS
   const step = prevGuesses.length + 1
   const feedback = core.revealFeedback(target.fields, answer.fields, daily.fields, `${daily.dayKey}|${daily.answerId}|${target.id}|${step}`)
   const solved = target.id === daily.answerId
-  const failed = !solved && step >= core.MAX_ATTEMPTS
+  const failed = !solved && step >= maxAttempts
   const nextStatus = solved ? 'solved' : (failed ? 'failed' : 'playing')
   const newGuess = { catId: target.id, requestId, at: now, feedback, eliminated: 0 }
   const nextGuesses = prevGuesses.concat([newGuess])
+  const scoreInfo = nextStatus === 'playing'
+    ? null
+    : core.scoreRun(daily, {
+      status: nextStatus,
+      steps: step,
+      solvedAt: solved ? now : null,
+      guesses: nextGuesses,
+    })
+  const score = scoreInfo ? scoreInfo.score : null
   const remainingAfter = core.remainingCandidates(daily, nextGuesses)
   const targetInRemaining = remainingBefore.some((c) => c.id === target.id)
   newGuess.eliminated = Math.max(0, remainingBefore.length - remainingAfter.length - (targetInRemaining ? 1 : 0))
@@ -672,6 +750,7 @@ async function opGuess(ctx) {
       guesses: nextGuesses,
       status: nextStatus,
       steps: step,
+      score,
       solvedAt: solved ? now : null,
       nickname: profile.nickname,
       avatarUrl: profile.avatarUrl,
@@ -697,6 +776,7 @@ async function opGuess(ctx) {
       guesses: nextGuesses,
       status: nextStatus,
       steps: step,
+      score,
       solvedAt: solved ? now : null,
       updatedAt: now,
     }
@@ -778,7 +858,7 @@ async function loadDayRuns(ctx, dayKey) {
   for (let skip = 0; skip < 20000; skip += 500) {
     const res = await ctx.cloud.db.collection(COLLECTION).find(
       { kind: KIND_RUN, dayKey },
-      { skip, limit: 500, sort: { steps: 1, solvedAt: 1, _id: 1 } }
+      { skip, limit: 500, sort: { score: -1, steps: 1, solvedAt: 1, _id: 1 } }
     )
     const page = unwrapFind(res)
     list.push(...page)
@@ -804,9 +884,77 @@ async function loadUserRuns(ctx, openid) {
   return list
 }
 
+// 只取计分需要的题目元数据（不读候选分块）
+async function readDailyMeta(ctx, dayKey) {
+  const meta = unwrapOne(await ctx.cloud.db.collection(COLLECTION).findOne({ _id: dailyDocId(dayKey) }))
+  if (!meta || !meta.ready) return null
+  return {
+    dayKey: meta.dayKey || dayKey,
+    timezone: meta.timezone || TZ,
+    fields: meta.fields || [],
+    maxAttempts: Number(meta.maxAttempts) || core.MAX_ATTEMPTS,
+  }
+}
+
+// 给已结算记录补齐 score：返回带 score 的列表，并把缺失的分数回写库里
+async function attachScores(ctx, daily, runs) {
+  if (!daily || !Array.isArray(runs)) return runs
+  const pending = []
+  const out = runs.map((r) => {
+    if (!r || (r.status !== 'solved' && r.status !== 'failed')) return r
+    if (r.score !== null && r.score !== undefined && Number.isFinite(Number(r.score))) return r
+    const calc = core.scoreRun(daily, r)
+    if (!calc) return r
+    pending.push({ _id: r._id, score: calc.score })
+    return Object.assign({}, r, { score: calc.score })
+  })
+  if (pending.length) {
+    const col = ctx.cloud.db.collection(COLLECTION)
+    await Promise.all(pending.map((p) => col.updateOne(
+      { _id: p._id, score: { $exists: false } },
+      { $set: { score: p.score } }
+    ).catch(() => null)))
+  }
+  return out
+}
+
+// 历史记录补分：扫描缺少 score 的已结算 run，按各自 dayKey 的题目元数据补算并写回
+async function backfillRunScores(ctx) {
+  const col = ctx.cloud.db.collection(COLLECTION)
+  const res = await col.find(
+    { kind: KIND_RUN, status: { $in: ['solved', 'failed'] }, score: { $exists: false } },
+    { limit: 200, projection: { dayKey: 1, status: 1, steps: 1, solvedAt: 1, guesses: 1, updatedAt: 1 } }
+  )
+  const rows = unwrapFind(res)
+  if (!rows.length) return 0
+  const dailyByDay = new Map()
+  const pending = []
+  for (const r of rows) {
+    if (!r || !r.dayKey) continue
+    let daily = dailyByDay.get(r.dayKey)
+    if (daily === undefined) {
+      daily = await readDailyMeta(ctx, r.dayKey)
+      dailyByDay.set(r.dayKey, daily)
+    }
+    if (!daily) continue
+    const calc = core.scoreRun(daily, r)
+    if (!calc) continue
+    pending.push({ _id: r._id, score: calc.score })
+  }
+  await Promise.all(pending.map((p) => col.updateOne(
+    { _id: p._id, score: { $exists: false } },
+    { $set: { score: p.score } }
+  ).catch(() => null)))
+  return pending.length
+}
+
 async function opRanks(ctx) {
   const dayKey = core.dayKeyOf(new Date(), TZ)
-  const runs = await loadDayRuns(ctx, dayKey)
+  try {
+    await backfillRunScores(ctx)
+  } catch (e) { /* 补分失败不影响看榜 */ }
+  const daily = await readDailyMeta(ctx, dayKey)
+  const runs = await attachScores(ctx, daily, await loadDayRuns(ctx, dayKey))
   const board = core.buildLeaderboard(runs, ctx.openid || null, TZ)
   let personal = null
   if (ctx.openid) {

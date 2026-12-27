@@ -56,15 +56,6 @@ const DEMO_PHOTOS = [
     create_date: '2026-05-05', shooting_date: '2026-04-30', photographer: '猫友小吴', marker_type: 'calico' },
 ];
 
-const DEMO_MARKER_ICONS = [
-  { _id: 'mi-1', name: '白猫', img: '/images/markers/white.jpg', enabled: true },
-  { _id: 'mi-2', name: '黑猫', img: '/images/markers/black.jpg', enabled: true },
-  { _id: 'mi-3', name: '橘猫', img: '/images/markers/orange.jpg', enabled: true },
-  { _id: 'mi-4', name: '蓝猫', img: '/images/markers/blue.jpg', enabled: true },
-  { _id: 'mi-5', name: '狸花', img: '/images/markers/tabby.jpg', enabled: true },
-  { _id: 'mi-6', name: '三花', img: '/images/markers/calico.jpg', enabled: true },
-];
-
 const DEMO_PENDING_USERS = [
   { _id: 'demo-user-2', openid: 'demo-openid-2', userInfo: { nickName: '测试用户2', avatarUrl: '' }, manager: 0, mapAccess: { status: 'pending', applyReason: '我想看看校园里猫猫的分布情况', applyDate: '2026-05-20' } },
 ];
@@ -203,10 +194,6 @@ function createMockCloud() {
           if (name === 'user') {
             return { result: { _id: 'demo-user', openid: 'demo-openid', userInfo: { nickName: '管理员', avatarUrl: '' }, role: 'manager', manager: 99, mapAccess: { status: 'approved', applyReason: '管理员手动开通', applyDate: '2026-05-01' }, followCats: DEMO_CATS.map(c => c._id) } };
           }
-          if (name === 'marker_icon' && query && query._id) {
-            const icon = DEMO_MARKER_ICONS.find(i => i._id === query._id);
-            return { result: icon || null };
-          }
           return { result: null };
         },
         find: async (query, opts) => {
@@ -216,7 +203,6 @@ function createMockCloud() {
           let data = [];
           if (name === 'cat') data = DEMO_CATS;
           if (name === 'photo') data = DEMO_PHOTOS;
-          if (name === 'marker_icon') data = DEMO_MARKER_ICONS;
           if (name === 'user' && query && query['mapAccess.status'] === 'pending') {
             data = DEMO_PENDING_USERS;
           }
@@ -249,7 +235,6 @@ function createMockCloud() {
         count: async (query) => {
           if (name === 'photo') return { result: DEMO_PHOTOS.length };
           if (name === 'cat') return { result: DEMO_CATS.length };
-          if (name === 'marker_icon') return { result: DEMO_MARKER_ICONS.length };
           if (name === 'user' && query && query['mapAccess.status'] === 'pending') return { result: DEMO_PENDING_USERS.length };
           return { result: 0 };
         },
@@ -289,5 +274,4 @@ module.exports = {
   getDemoMapData,
   getDemoCat,
   createMockCloud,
-  DEMO_MARKER_ICONS,
 };

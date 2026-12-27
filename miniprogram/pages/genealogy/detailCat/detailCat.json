@@ -8,6 +8,7 @@
     "popup-header": "/components/popupHeader/popupHeader",
     "stickerBoard": "/components/stickerBoard/stickerBoard"
   },
-  "navigationBarTitleText": "猫猫详情",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
   "disableScroll": true
 }

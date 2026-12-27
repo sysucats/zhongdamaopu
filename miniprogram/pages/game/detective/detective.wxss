@@ -705,7 +705,46 @@ page {
 
 /* ---------- 结算页 ---------- */
 .result-page {
+  position: relative;
   padding-bottom: calc(56rpx + env(safe-area-inset-bottom));
+}
+
+/* 整页斜向水印：覆盖谜底与线索表，不拦截点击 */
+.result-watermark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wm-layer {
+  position: absolute;
+  top: -15%;
+  left: -30%;
+  width: 160%;
+  height: 130%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  transform: rotate(-18deg);
+}
+
+.wm-row {
+  display: flex;
+  justify-content: space-around;
+}
+
+.wm-text {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  font-weight: 600;
+  letter-spacing: 4rpx;
+  white-space: nowrap;
+  color: rgba(233, 21, 45, 0.04);
 }
 
 .result-hero {
@@ -770,11 +809,6 @@ page {
   justify-content: center;
   font-size: 24rpx;
   color: var(--color-text-muted);
-}
-
-.result-photo-hidden {
-  font-size: 22rpx;
-  letter-spacing: 1rpx;
 }
 
 .result-info {
@@ -863,6 +897,14 @@ page {
 
 .rs-label {
   font-size: 24rpx;
+  color: var(--color-text-muted);
+}
+
+.result-score-detail {
+  margin-top: 12rpx;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 1.4;
   color: var(--color-text-muted);
 }
 

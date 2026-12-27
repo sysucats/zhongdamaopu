@@ -1,6 +1,5 @@
 function getRecognizeMode(settings) {
   if (!settings) return 'off';
-  if (settings.mode === undefined) return settings.showRecognizeBtn === true ? 'custom' : 'off';
   return ['off', 'custom', 'meowid'].includes(settings.mode) ? settings.mode : 'off';
 }
 

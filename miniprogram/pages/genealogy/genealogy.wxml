@@ -7,45 +7,31 @@
 <!-- 筛选按钮右上角挂的校区名 -->
 <wxs src="./campus.wxs" module="camp" />
 
-<!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
+<!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area、--hero-art-top） -->
 <view class='genealogy-root' style='{{navVars}}' wx:if="{{accessReady}}">
 
-<!-- 自定义导航栏：小程序名字靠左，和胶囊同一行 -->
-<view class='nav-bar'>
-  <view class='nav-title'>{{text_cfg.app_name}}</view>
-</view>
+<!-- 自定义导航栏：只留一层壳。展开时透明，让头图插画伸进胶囊左侧；滚起后加 collapsed 变磨砂底 -->
+<view class='nav-bar'></view>
 
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
-<!-- 这一排是搜索框 + 三个入口。入口平时是「图标 + 名字」的胶囊；搜索框常态只留放大镜，
-     没开拍照识别（尾部没有相机）时也把「搜索」两个字露出来，跟入口同一个排法；
-     点开搜索或页面往上滑，入口收成只有图标的圆钮，把宽度让给搜索框 -->
-<view id='search' class='search-row {{actionsCompact ? "compact" : ""}}' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
-  <!-- 放大镜点开搜索；尾部相机直接进拍照识别（catchtap 挡住这次点击，别把搜索也拉起来） -->
-  <search-bar class='search-field' variant='glass' icon-only='{{!actionsCompact}}' label='{{recognizeLoaded && !showRecognize ? "搜索" : ""}}' focus='{{searchFocus}}' placeholder='{{searchTip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear' bind:tapicon='onSearchTap'>
-    <view class='recognize-btn {{actionsCompact ? "" : "solo"}}' wx:if='{{showRecognize}}' catch:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
+<!-- 一排：搜索框和筛选按钮合在一枚胶囊里。搜索框直接输入，识猫开启时收在框尾（跟框一起升降）；筛选只留图标 -->
+<view id='search' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
+  <view class='search-capsule'>
+  <search-bar class='search-field' variant='glass' placeholder='{{searchTip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
+    <view class='recognize-btn' wx:if='{{showRecognize}}' catch:tap='clickRecognize' aria-role="button" aria-label="拍照识别">
       <view class='iconfont icon-camera'></view>
     </view>
   </search-bar>
 
-  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="喵影墙">
-    <view class='iconfont icon-photo top-action-icon'></view>
-    <text class='top-action-text'>喵影</text>
-  </view>
-
-  <view class='top-action' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
-    <view class='iconfont icon-map top-action-icon top-action-icon-map'></view>
-    <text class='top-action-text'>地图</text>
-  </view>
-
-  <view class='top-action {{filters_show ? "open" : ((filters_count || sort_key != "default") ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{camp.short(filters) ? '，校区：' + camp.short(filters) : ''}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
-    <view class='iconfont icon-arrows-sort top-action-icon'></view>
-    <text class='top-action-text'>筛选</text>
+  <view class='filter-btn {{filters_show ? "open" : ((filters_count || sort_key != "default" || camp.short(filters)) ? "active" : "")}}' hover-class='pressed' hover-stay-time='80' bind:tap='fToggle' aria-role="button" aria-label="排序与筛选，当前：{{sort_name}}{{camp.short(filters) ? '，校区：' + camp.short(filters) : ''}}{{filters_count ? '，已筛 ' + filters_count + ' 项' : ''}}">
+    <view class='iconfont icon-arrows-sort'></view>
     <view class='filter-count' wx:if="{{camp.short(filters)}}">{{camp.short(filters)}}</view>
     <!-- 「点此进行筛选」提示挂在按钮里，跟着按钮定位（按钮位置随胶囊和搜索栏收起变化） -->
     <view class="adopt-filter-tip {{show_filter_tip? '': 'hide'}}" aria-hidden="true">
       <view class="tri"></view>
       <view class="content">{{text_cfg.genealogy.filter_tip}}</view>
     </view>
+  </view>
   </view>
 </view>
 
@@ -111,8 +97,30 @@
 
 
 <scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' data-so='{{searchOpen ? 1 : 0}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
-  <!-- 给浮动搜索栏让出位置 -->
-  <view class='search-spacer'></view>
+  <!-- 头图：标题 + 插画，随列表一起滚走；插画底边贴在搜索框顶边 -->
+  <view class='home-hero'>
+    <image class='hero-art' src='/images/header.png' mode='widthFix' aria-hidden='true'></image>
+    <view class='nav-title'>{{text_cfg.app_name}}</view>
+  </view>
+
+  <!-- 第二行入口：喵地图 / 喵影，旁边是待领养猫咪；在列表流里，跟着卡片一起划走 -->
+  <view class='entry-row'>
+    <view class='entry-pill' hover-class='pressed' hover-stay-time='80' bind:tap='goMap' aria-role="button" aria-label="打开喵地图">
+      <view class='entry-badge'><view class='iconfont icon-map entry-badge-icon'></view></view>
+      <text class='entry-text'>喵地图</text>
+    </view>
+    <view class='entry-pill' hover-class='pressed' hover-stay-time='80' bind:tap='goGallery' aria-role="button" aria-label="喵影墙">
+      <view class='entry-badge'><view class='iconfont icon-photo entry-badge-icon'></view></view>
+      <text class='entry-text'>喵影</text>
+    </view>
+    <view class='adopt-entry' wx:if='{{adopt_count}}' hover-class='pressed' hover-stay-time='80' bind:tap='clickAdoptBtn' aria-role="button" aria-label="{{adopt_count}}只猫猫等待领养中，点击查看">
+      <view class='adopt-avatars' wx:if='{{adopt_thumbs.length}}'>
+        <image wx:for='{{adopt_thumbs}}' wx:key='id' class='adopt-avatar' src='{{item.url}}' mode='aspectFill'></image>
+      </view>
+      <text class='adopt-text'>{{adopt_count}}只猫猫等待领养中～</text>
+      <view class='iconfont icon-chevron-right adopt-arrow'></view>
+    </view>
+  </view>
 
   <block wx:for='{{cats}}' wx:key="_id">
     <view class='card {{expandedCatIndex === index ? "wide" : ""}}' id="card-{{index}}" bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
@@ -193,9 +201,15 @@
 
         <!-- 展开时底部动作按钮：上传喵照（可选）/ 便利贴墙（可选）/ 详情相册（始终显示，主操作） -->
         <view wx:if="{{expandedCatIndex === index}}" class="card-action-row">
-          <button wx:if="{{canUpload}}" class="form-button medium card-action-btn" catchtap='clickUploadBtn' data-cat_id='{{item._id}}'>上传喵照</button>
-          <button wx:if="{{canComment}}" class="form-button medium card-action-btn" catchtap='clickCommentBtn' data-cat_id='{{item._id}}'>便利贴墙</button>
-          <button class="form-button medium primary card-action-btn" catchtap='clickDetailBtn' data-cat_id='{{item._id}}'>详情相册</button>
+          <button wx:if="{{canUpload}}" class="form-button medium card-action-btn" catchtap='clickUploadBtn' data-cat_id='{{item._id}}'>
+            <view class='card-action-content'><view class='iconfont icon-photo-up'></view>上传喵照</view>
+          </button>
+          <button wx:if="{{canComment}}" class="form-button medium card-action-btn" catchtap='clickCommentBtn' data-cat_id='{{item._id}}'>
+            <view class='card-action-content'><view class='iconfont icon-note'></view>便利贴墙</view>
+          </button>
+          <button class="form-button medium primary card-action-btn" catchtap='clickDetailBtn' data-cat_id='{{item._id}}'>
+            <view class='card-action-content'><view class='iconfont icon-photo'></view>详情相册</view>
+          </button>
         </view>
       </view>
     </view>
@@ -220,11 +234,6 @@
   <view class="tab-bar-spacer"></view>
 </scroll-view>
 
-<!-- 漂浮的领养logo -->
-<view wx:if="{{adopt_count}}" id="find-adopt" bindtap="clickAdoptBtn">
-  <image class="logo shake" src="/pages/public/images/button/find_adopt.png"></image>
-  <view class="count">{{adopt_count}}{{text_cfg.genealogy.adopt_btn}}</view>
-</view>
 <!-- 公告弹窗 -->
 <view class="news-container">
   <newsModal id='newsModal' 

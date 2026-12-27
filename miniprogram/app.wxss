@@ -226,12 +226,42 @@ page {
   font-size: 34rpx;
 }
 
-@import '/packages/weui/weui-wxss/dist/style/weui.wxss';
 @import "./pages/public/wxss/iconfont.wxss";
-@import "./pages/public/wxss/iconfont-sticker.wxss";
 
 /* tab 页底部占位：给自定义 tabBar 让出位置 */
 .tab-bar-spacer {
   flex-shrink: 0;
   height: var(--tab-bar-height);
+}
+
+/* Tab 页顶栏壳：透明底（透出页面底色），滚起后变磨砂白，与首页顶栏同款 */
+.tab-page-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 61;
+  height: var(--nav-bottom, 176rpx);
+  background-color: transparent;
+  pointer-events: none;
+  transition: background-color 0.16s ease, box-shadow 0.2s ease;
+}
+
+.tab-page-bar.collapsed {
+  background-color: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-card);
+}
+
+/* Tab 页标题：字号、字重、字距、颜色与首页「笃行猫谱」标题完全一致 */
+.tab-page-title {
+  display: flex;
+  align-items: center;
+  height: 58rpx;
+  color: var(--color-black-light);
+  font-size: 50rpx;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 2rpx;
 }

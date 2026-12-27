@@ -13,7 +13,7 @@
 <!-- 压缩图片用 -->
 <canvas style="width: 1000px; height: 1000px; border: 1px solid red; left: 100000px; position: fixed;" id="canvasForCompress" type="2d"></canvas>
 
-<image class="bgImg" src="/pages/public/images/system/background.svg"></image>
+<image class="bgImg" src="/pages/packageA/pages/images/system/background.svg"></image>
 
 <view id="positionWrapper" class="{{catList.length || recognitionMessage ? 'flowUp' : ''}}">
 
@@ -108,7 +108,7 @@
           <text class="characteristics">{{item.colour}}猫</text>
         </view>
         <view class='line cat-desc'>
-          <image mode='aspectFit' class='icon' src='/pages/public/images/card/card/pos.png'></image>
+          <image mode='aspectFit' class='icon' src='/pages/packageA/pages/images/card/pos.png'></image>
           <text>{{(item.campus + item.area) || '-'}}</text>
         </view>
       </view>

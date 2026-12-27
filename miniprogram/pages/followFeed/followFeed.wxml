@@ -15,7 +15,14 @@
   </view>
 </template>
 
-<scroll-view id="comment-list" wx:if="{{accessReady}}" scroll-y="true" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+<!-- 顶栏：透明底，滚起后磨砂白（与首页一致） -->
+<view class="tab-page-bar {{navCollapsed ? 'collapsed' : ''}}" wx:if="{{accessReady}}" style="--nav-bottom: {{navBottom}}px;"></view>
+
+<scroll-view id="comment-list" wx:if="{{accessReady}}" style="--nav-bottom: {{navBottom}}px;" scroll-y="true" bindscroll="onTabBarScroll" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+  <!-- 页面标题：字号字重与首页「笃行猫谱」一致，跟着列表滚走 -->
+  <view class="tab-page-head">
+    <view class="tab-page-title">喵友圈</view>
+  </view>
 
   <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="story-bar" wx:if="{{followCats && followCats.length > 0}}">
     <view class="story-container">

@@ -15,7 +15,40 @@ Component({
   data: {
     // 可见 Tab 判定完成前一个也不渲染，避免受限/审核模式下先露出全部底栏
     list: [],
-    activePath: null
+    activePath: null,
+    activeIndex: -1,
+    pillPop: true,
+    // 页面往下滑时收起成小图标状态，由页面滚动联动（见 utils/page.js syncTabBarScroll）
+    compact: false
+  },
+  observers: {
+    // 选中项由 activePath 换算成下标，样式与水滴位移都按下标走
+    "list, activePath": function (list, activePath) {
+      const activeIndex = (list || []).findIndex(item => item.pagePath === activePath);
+      if (activeIndex !== this.data.activeIndex) {
+        this.setData({ activeIndex });
+      }
+    }
+  },
+  lifetimes: {
+    detached() {
+      if (this.popTimer) {
+        clearTimeout(this.popTimer);
+        this.popTimer = null;
+      }
+    }
+  },
+  pageLifetimes: {
+    // 每次切回 tab 页重播一次水滴浮起，液态回弹要在切 tab 时被感知到
+    show() {
+      if (!this.data.list.length || this.data.activeIndex < 0) return;
+      this.setData({ pillPop: false });
+      if (this.popTimer) clearTimeout(this.popTimer);
+      this.popTimer = setTimeout(() => {
+        this.popTimer = null;
+        this.setData({ pillPop: true });
+      }, 40);
+    }
   },
   created() {
     this.init();

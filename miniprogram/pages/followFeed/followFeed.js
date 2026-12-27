@@ -14,7 +14,9 @@ import {
   getAvatar
 } from "../../utils/cat";
 import {
-  showTab
+  showTab,
+  getNavBottom,
+  syncTabBarScroll
 } from "../../utils/page";
 
 import api from "../../utils/cloudApi";
@@ -68,12 +70,15 @@ Page({
     recommendCats: [],
     recommendLoading: false,
     recommendCold: false,
+    navBottom: 0,
+    navCollapsed: false,
   },
 
   /**
    * 生命周期函数--监听页面加载
    */
   async onLoad(options) {
+    this.setData({ navBottom: getNavBottom() });
     // 标记是否需要重新加载Feed数据
     let needRefreshFeed = true;
     let needIncrementalUpdate = false;
@@ -197,6 +202,11 @@ Page({
    */
   onReachBottom() {
 
+  },
+
+  // 列表滚动时收放底栏：往下滑收成小图标，往上滑回到顶部恢复
+  onTabBarScroll(e) {
+    syncTabBarScroll(this, e.detail.scrollTop);
   },
 
   /**

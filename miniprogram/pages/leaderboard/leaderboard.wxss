@@ -6,21 +6,27 @@ page {
   background: var(--color-gray-light);
 }
 
-/* 榜单区高度 = 窗口 - 频道栏 - tabBar；swiper 必须给定高度才能滑动 */
 page {
   --thread-list-height: 84rpx;
 }
 
+/* 页面标题区：顶在胶囊行下方，透明底（同页面底色） */
+.tab-page-head {
+  box-sizing: border-box;
+  padding: var(--nav-bottom, 0px) var(--space-lg) 16rpx;
+}
+
+/* 榜单区高度 = 窗口 - 标题区 - 频道栏 - tabBar；swiper 必须给定高度才能滑动 */
 .rank-swiper {
-  height: calc(100vh - var(--thread-list-height) - var(--tab-bar-height));
+  height: calc(100vh - var(--nav-bottom, 0px) - 58rpx - 16rpx - var(--thread-list-height) - var(--tab-bar-height));
 }
 
 .thread-list {
   position: relative;
   display: flex;
   height: var(--thread-list-height);
-  background-color: var(--color-surface);
-  border-bottom: 1rpx solid var(--color-gray-normal);
+  /* 与页面同底，不再是一条独立的白色栏 */
+  background-color: transparent;
   box-sizing: border-box;
 }
 
@@ -30,7 +36,7 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-gray-max);
+  color: var(--color-text-muted);
   font-size: 28rpx;
   transition: color 200ms ease;
 }
@@ -47,7 +53,7 @@ page {
   width: 28rpx;
   height: 6rpx;
   border-radius: 6rpx;
-  background-color: var(--color-primary-dark);
+  background-color: var(--color-primary);
   transition: left 300ms cubic-bezier(.3, .7, .2, 1);
 }
 

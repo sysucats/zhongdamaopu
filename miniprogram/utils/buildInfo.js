@@ -8,6 +8,6 @@
 // 换成空格分隔或 2026/12/8 这种写法，部分机型会解析失败。
 
 export const build_info = {
-  upstream: "v2.5.1",
-  releasedAt: "2026-12-26T18:14:03+08:00",
+  upstream: "v2.5.2",
+  releasedAt: "2026-12-27T16:47:30+08:00",
 };

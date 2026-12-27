@@ -22,6 +22,14 @@ page {
   position: relative;
 }
 
+/* 页面标题区：顶在胶囊行下方，跟着列表滚走 */
+.tab-page-head {
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--nav-bottom, 176rpx) var(--space-lg) 8rpx;
+}
+
 .comment {
   width: 600rpx;
   margin: 30rpx 10rpx;

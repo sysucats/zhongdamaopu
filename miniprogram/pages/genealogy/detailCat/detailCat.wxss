@@ -7,58 +7,115 @@ page {
   overflow: hidden;
   background-color: var(--color-gray-light);
 }
-#bg-yellow {
-  width: 750rpx;
-  height: 1000rpx;
-  background-color: var(--color-primary);
-  position: fixed;
-  z-index: -1;
-}
-#bg-yellow.hide {
-  background-color: transparent;
-}
 #container {
   width: 750rpx;
   height: 100%;
   overflow: hidden;
 }
-/* 色带以下的灰底，盖住 fixed 的黄块（那层只在页面上拉时露出来） */
-#bg-plate {
-  width: 750rpx;
-  height: 490rpx;
-  background-color: var(--color-gray-light);
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-/* 顶部色带：直边矩形，占满顶部区域的 75%（490 的 75%）。
- * 底边是直线，滑图时缝隙里只有纯色，不会有弧线在照片后面游动 */
-#band {
-  width: 750rpx;
-  height: 367.5rpx;
-  background-color: var(--color-primary);
-  position: absolute;
-  left: 0;
-  top: 0;
-}
 
-swiper {
-  width: 750rpx;
-  height: 470rpx;
-  margin-top: 20rpx;
+/* 自定义顶栏：按钮压在精选图上，玻璃底；右侧位置留给胶囊 */
+/* 滚出精选图后顶栏渐显磨砂白底 + 投影（同首页收起态），列表从下面经过时看得清，也接住吸顶的相册标题 */
+.hero-nav-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9;
+  background-color: transparent;
+  pointer-events: none;
+  transition: background-color 0.16s ease, box-shadow 0.2s ease;
 }
-
-.best-photo {
-  position: relative;
+.hero-nav-bg.show {
+  background-color: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+/* 顶栏浮在内容上时自己出投影；相册标题吸顶后顶栏那截磨砂交给标题那层画（joined），
+   顶栏自己不画底、不模糊、不投影，避免两层磨砂叠在一起 */
+.hero-nav-bg.show:not(.joined) {
+  box-shadow: var(--shadow-card);
+}
+.hero-nav-bg.show.joined {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.hero-nav {
+  position: fixed;
+  left: var(--space-lg);
+  z-index: 10;
   display: flex;
-  justify-content: center;
   align-items: center;
+  gap: var(--space-sm);
+}
+.hero-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-black-light);
+}
+/* 图标自己也是 flex 容器，字形靠 flex 居中，不靠 line-height/padding 硬凑 */
+.hero-nav-btn .iconfont {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  line-height: 1;
+}
+.hero-nav-back {
+  transform: rotate(180deg);
+}
+/* 关注：仅图标，紧跟二维码按钮，与左边按钮同一套玻璃底 */
+.hero-nav-follow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-black-light);
+  line-height: 1;
+}
+.hero-nav-follow .iconfont {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  line-height: 1;
 }
 
-swiper-item image {
-  width: 600rpx;
-  height: 450rpx;
-  border-radius: 15rpx;
+/* 顶部精选图：全宽展示，高度按手机屏幕比例定，铺到状态栏下 */
+.hero {
+  position: relative;
+  z-index: 1;
+}
+.hero-swiper,
+.hero .best-photo,
+.hero .best-photo image,
+.hero .cover-default {
+  width: 750rpx;
+  height: calc(600rpx + var(--nav-bottom, 0px));
+}
+.hero .best-photo {
+  position: relative;
+}
+.hero .best-photo image {
+  display: block;
 }
 /* 缺少封面图，显示占位图 */
 .cover-default {
@@ -68,17 +125,168 @@ swiper-item image {
   background-repeat: no-repeat;
   background-size: 50% 50%;
 }
-/* 占位容器尺寸对齐真实图片 */
-.best-photo .cover-default {
-  width: 600rpx;
-  height: 450rpx;
-  border-radius: 15rpx;
+/* 照片点赞数：照片上的小控件，复用磨砂深底；让开顶栏和胶囊 */
+.hero-like {
+  position: absolute;
+  top: calc(var(--nav-bottom, 0px) + var(--space-sm));
+  right: var(--space-lg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 6rpx 16rpx;
+  border: 1rpx solid var(--glass-dark-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-dark-bg);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
+.hero-like .iconfont {
+  font-size: 22rpx;
+}
+
+/* 基础信息面板：上移压住图片底部，用页面底色渐变衔接 */
+.hero-panel {
+  position: relative;
+  z-index: 1;
+  margin-top: -255rpx;
+  padding: 0 var(--space-lg) 35rpx;
+  background: linear-gradient(to bottom, transparent, var(--color-gray-light) 240rpx);
+}
+.hero-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-top: 100rpx;
+}
+.hero-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-black-light);
+  font-size: 52rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-shadow: 0 2rpx 8rpx var(--color-gray-light);
+  white-space: nowrap;
+}
+.hero-gender {
+  flex-shrink: 0;
+  width: 34rpx;
+  height: 34rpx;
+}
+/* 领养入口：小而轻的暖色胶囊，收在名字行右侧；底光流动、高光旋转、轻浮呼吸并带光圈脉动 */
+.form-button.hero-adopt {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-left: auto;
+  --form-button-height: 48rpx;
+  gap: 4rpx;
+  padding: 0 18rpx;
+  background: var(--grad-warm-banner);
+  background-size: 300% 100%;
+  color: var(--color-primary-text);
+  font-size: 22rpx;
+  font-weight: 500;
+  animation: adopt-flow 2.8s ease-in-out infinite alternate, adopt-bob 1.8s ease-in-out infinite, adopt-glow 1.8s ease-in-out infinite;
+}
+.form-button.hero-adopt::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 260rpx;
+  height: 260rpx;
+  margin: -130rpx 0 0 -130rpx;
+  background: linear-gradient(90deg, transparent 38%, var(--color-surface) 50%, transparent 62%);
+  opacity: .85;
+  animation: adopt-sheen 2.4s linear infinite;
+  pointer-events: none;
+}
+.hero-adopt .iconfont,
+.hero-adopt text {
+  position: relative;
+  z-index: 1;
+}
+.hero-adopt .iconfont {
+  font-size: 20rpx;
+  line-height: 1;
+  animation: adopt-icon 1.8s ease-in-out infinite;
+}
+@keyframes adopt-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+@keyframes adopt-sheen {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes adopt-bob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4rpx) scale(1.04); }
+}
+@keyframes adopt-glow {
+  0%, 100% { box-shadow: 0 4rpx 14rpx var(--color-vaccine-light); }
+  50% { box-shadow: 0 8rpx 24rpx var(--color-vaccine-light), 0 0 0 6rpx var(--color-vaccine-light); }
+}
+@keyframes adopt-icon {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(-10deg) scale(1.12); }
+}
+.hero-tags {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+.hero-tags .tag {
+  font-size: 22rpx;
+}
+/* 拼接状态的两段之间留出透明间隔 */
+.hero-tags .cat-status-joined {
+  gap: 12rpx;
+}
+.hero-location {
+  background-color: transparent;
+}
+.hero-location .iconfont {
+  margin-right: 6rpx;
+  font-size: 26rpx;
+}
+/* 状态行右侧：热度、便利贴、粉丝，一列一个图标加一个数字，与标签同高 */
+.hero-tag-stats {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-md);
+  margin-left: auto;
+  padding-left: var(--space-xs);
+}
+.hero-tag-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  height: 48rpx;
+}
+.hero-tag-stat .iconfont {
+  color: var(--color-primary-text);
+  font-size: 24rpx;
+  line-height: 1;
+}
+.hero-tag-stat text {
+  color: var(--color-black-light);
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .info {
   width: 750rpx;
   box-sizing: border-box;
-  padding: 30rpx var(--space-lg) 15rpx;
+  padding: 0 var(--space-lg) 15rpx;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -97,108 +305,32 @@ swiper-item image {
     );
 }
 
-.info .identity {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  margin-bottom: 30rpx;
-}
-
-/* 以下为信息部分 */
-.info .name {
-  height: 36rpx;
-  font-size: 40rpx;
-  line-height: 36rpx;
-
-  font-weight: 450;
-  letter-spacing: 4rpx;
-  margin-left: 8rpx;
-  padding-bottom: 12rpx;
-  display: flex;
-  align-items: center;
-}
-
-.info image.gender {
-  margin-left: 10rpx;
-  height: 34rpx;
-  width: 34rpx;
-  padding-bottom: 12rpx;
-}
-
-.info .count {
-  margin-left: 20rpx;
-  order: 2;
-  flex-direction: column;
-  display: flex;
-  align-items: center;
-  font-size: 22rpx;
-  font-weight: bold;
-  letter-spacing: 1rpx;
-  color: var(--color-black-light);
-}
-
-.identity .iconfont {
-  font-size: 30rpx;
-  color: var(--color-primary);
-}
-
-.count image {
-  height: 20rpx;
-  width: 35rpx;
-  margin: 0 3rpx 0 5rpx;
-}
-
-.comment image {
-  height: 27rpx;
-  width: 27rpx;
-}
-
-.info .count.first {
-  margin-left: auto;
-}
-
-.tags {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.tags .mpcode {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-width: 64rpx;
-  min-height: 64rpx;
-  font-size: 40rpx;
-  color: var(--color-primary-text);
-}
 
 .badge-all {
-  float: right;
-  font-size: 20rpx;
+  flex: none;
+  font-size: 22rpx;
   font-weight: 500;
-  height: 40rpx;
-  line-height: 40rpx;
-  padding: 0 20rpx;
+  line-height: 1.4;
+  padding: 8rpx 0 4rpx;
   text-align: center;
   margin-left: auto;
-  background-color: var(--color-primary-light);
   color: var(--color-primary-text);
-  border-radius: 20rpx;
+  border-bottom: 2rpx solid currentColor;
+  white-space: nowrap;
 }
 
 .badge-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
   margin-left: auto;
 }
-
-.badge-all + .badge-all {
-  margin-right: 20rpx;
+.badge-btn .badge-all {
+  margin-left: 0;
 }
 
 .details {
-  margin-top: 35rpx;
+  margin-top: 0;
 
   display: flex;
   justify-content: space-between;
@@ -209,27 +341,39 @@ swiper-item image {
 .details .card {
   width: 100%;
   overflow: hidden;
+  padding-top: var(--space-sm);
+  padding-bottom: var(--space-sm);
 }
 
+/* 分区：标题在白色卡片外，卡片只装内容 */
+.detail-section {
+  width: 100%;
+}
+
+/* 卡片标题统一紧凑样式：细黄图标 + 轻字重，不带底部分隔线 */
 .details .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-sm);
-  padding-bottom: var(--space-md);
-  border-bottom: 1rpx solid var(--color-gray-light);
+  padding: 0 28rpx 10rpx;
+  border-bottom: none;
 }
 .card-title {
   display: flex;
   align-items: center;
+  gap: 12rpx;
+  color: var(--color-black-light);
   font-size: var(--font-size-section);
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .card-title .iconfont {
-  font-size: 40rpx;
-  color: var(--color-primary);
-  margin-right: 10rpx;
+  margin-right: 0;
+  color: var(--color-primary-text);
+  font-size: 32rpx;
+  font-weight: 400;
 }
 
 .details .item {
@@ -284,6 +428,140 @@ swiper-item image {
 
 .details .item.long {
   width: 100%;
+}
+
+.profile-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  padding-bottom: 4rpx;
+  border-bottom: 1rpx solid var(--color-gray-light);
+}
+.profile-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  min-height: 56rpx;
+  padding: 8rpx 0;
+  box-sizing: border-box;
+}
+.profile-label {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.profile-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-black-light);
+  font-size: 26rpx;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.profile-grid .profile-row {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 52rpx;
+  gap: 8rpx;
+  padding: 6rpx 0;
+}
+/* 长文本字段：标签定宽，值可折行撑高 */
+.profile-row-block {
+  padding: 10rpx 0;
+}
+.profile-row-block .profile-label {
+  width: 124rpx;
+}
+.profile-row-block .profile-value {
+  color: var(--color-black-min);
+  line-height: 1.65;
+}
+.profile-row-block + .profile-row-block,
+.profile-rating {
+  border-top: 1rpx solid var(--color-gray-light);
+}
+.profile-value.is-empty,
+.profile-card .score.is-empty {
+  color: var(--color-text-muted);
+}
+/* 猫友评分压缩成一行：标签、星星、分数、条数、展开按钮 */
+.profile-rating {
+  align-items: center;
+  gap: 12rpx;
+  min-height: 52rpx;
+  padding: 8rpx 0;
+}
+.profile-rating .profile-label {
+  width: 124rpx;
+  line-height: 28rpx;
+}
+.profile-card .stars {
+  align-items: center;
+  width: auto;
+  height: 28rpx;
+  gap: 4rpx;
+  justify-content: flex-start;
+}
+.profile-card .one-star {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 28rpx;
+  height: 28rpx;
+}
+.profile-card .one-star image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.profile-card .score {
+  width: auto;
+  margin-left: 0;
+  color: var(--color-primary-text);
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 28rpx;
+  text-align: left;
+}
+.profile-rating-count {
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  line-height: 28rpx;
+}
+.profile-expand {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 6rpx 18rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-text);
+  font-size: 22rpx;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+/* 展开后的分项评分 */
+.profile-rating-detail {
+  padding-top: 2rpx;
+  border-top: 1rpx solid var(--color-gray-light);
+}
+.profile-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-height: 48rpx;
+  padding: 6rpx 0;
+}
+.profile-rating-name {
+  flex-shrink: 0;
+  width: 124rpx;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .feedback {
@@ -422,6 +700,13 @@ swiper-item image {
   justify-content: center;
   align-items: center;
   z-index: 1;
+  transition: transform 0.24s var(--ease-out), opacity 0.24s var(--ease-out);
+}
+/* 向下滑动时滑出屏幕右侧，向上滑回 */
+.plus.hidden {
+  transform: translateX(180rpx);
+  opacity: 0;
+  pointer-events: none;
 }
 .plus .icon {
   width: 100%;
@@ -486,21 +771,38 @@ swiper-item image {
 
 /* 下面开始悬浮标题 */
 .big-header {
-  background-color: var(--color-surface);
+  /* 和顶栏同一层磨砂白：吸顶时下方的照片/卡片从底下透上来 */
+  background-color: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transition: box-shadow 0.2s ease;
   display: flex;
   align-items: center;
   border: solid var(--color-gray-light);
   border-width: 1rpx 0;
   position: sticky;
-  top: 0;
+  top: var(--nav-bottom-px, 0px);
   position: -webkit-sticky;
   z-index: 1;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .card .big-header {
   border-top-left-radius: 20rpx;
   border-top-right-radius: 20rpx;
+}
+/* 吸顶后自己盖住顶栏那一截（向上多出 nav.bottom 的 padding，用负 margin 抵消占位）：
+   顶栏、相册标题合成同一个磨砂层做 backdrop-filter，实机上模糊边缘才不会在接缝处对不上。
+   去上边线和顶圆角，投影改由标题底边出 */
+.big-header.stuck {
+  top: 0;
+  margin-top: calc(var(--nav-bottom-px, 0px) * -1);
+  padding-top: var(--nav-bottom-px, 0px);
+  border-top-width: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  box-shadow: var(--shadow-card);
 }
 
 .big-header .avatar {
@@ -533,16 +835,6 @@ swiper-item image {
   margin-bottom: 30rpx;
 }
 
-.best-photo .like-count {
-  position: absolute;
-  bottom: 30rpx;
-  left: 50rpx;
-  color: var(--color-gray-light);
-  display: flex;
-  align-items: center;
-  font-size: 26rpx;
-}
-
 .like-logo {
   width: 30rpx;
   height: 30rpx;
@@ -565,7 +857,7 @@ swiper-item image {
   margin-right: 5rpx;
 }
 
-/* 猫猫关系 */
+/* 猫猫关系 / 徽章：名字胶囊压头像下沿，数量或关系类型放右上角 */
 .relations,
 .badge-list {
   width: calc(100% + var(--space-lg) * 2);
@@ -577,48 +869,77 @@ swiper-item image {
   display: inline-flex;
   min-width: 100%;
   box-sizing: border-box;
-  padding: var(--space-md) var(--space-lg) 0;
+  padding: 12rpx var(--space-lg) 22rpx;
 }
 .cat-strip-content .relation-block,
 .cat-strip-content .badge-item { flex-shrink: 0; }
 .relation-block,
 .badge-item {
-  width: 150rpx;
+  width: 140rpx;
   display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 10rpx 0;
+  justify-content: center;
+  padding: 6rpx 0;
   border-radius: 20rpx;
 }
 .relation-block.tap,
 .badge-item.tap {
   background-color: var(--color-gray-light);
 }
-/* 关系和徽章两行同一套尺寸：圆 110rpx、小标、名字 24rpx */
-.relation-cat-avatar {
+.cat-avatar {
+  position: relative;
+  width: 110rpx;
+  height: 110rpx;
+}
+.relation-cat-avatar,
+.badge-item-avatar {
   width: 110rpx;
   height: 110rpx;
   border-radius: 100%;
   background-color: var(--color-white-dark);
 }
+/* 右上角小标：徽章放数量，关系放关系类型 */
 .relation-name,
-.badge-item-count,
-.user-badge-item-count {
-  max-width: 100rpx;
-  margin-top: -20rpx;
+.badge-item-count {
+  position: absolute;
+  top: -10rpx;
+  right: -12rpx;
+  max-width: 120rpx;
+  padding: 3rpx 12rpx;
+  border-radius: var(--radius-pill);
   font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   background-color: var(--color-primary-light);
-  padding: 5rpx 10rpx;
-  border-radius: 10rpx;
+  color: var(--color-primary-text);
+}
+/* 压在头像下沿的名字胶囊 */
+.relation-cat-name,
+.badge-item-name {
+  position: absolute;
+  left: 50%;
+  bottom: -12rpx;
+  transform: translateX(-50%);
+  max-width: 140rpx;
+  padding: 3rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-text);
+  font-size: 22rpx;
+  line-height: 1.3;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.relation-cat-name,
-.badge-item-name {
-  max-width: 150rpx;
-  font-size: 24rpx;
-  color: var(--color-primary-text);
+.user-badge-item-count {
+  max-width: 100rpx;
+  margin-top: -20rpx;
+  padding: 5rpx 10rpx;
+  border-radius: 10rpx;
+  background-color: var(--color-primary-light);
+  font-size: 20rpx;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -694,15 +1015,15 @@ swiper-item image {
   color: var(--color-badge-C);
 }
 
-/* 徽章 */
-.badge-item-avatar {
-  width: 110rpx;
-  height: 110rpx;
-  border-radius: 100%;
-}
 /* 五角星插画的下面两个角超出内切圆，不能按圆形裁 */
 .badge-item-avatar.add-art {
   border-radius: 0;
+  background-color: transparent;
+}
+/* 添加关系入口：头像保持方形，同样不垫底色 */
+.relation-block.add .relation-cat-avatar {
+  border-radius: 0;
+  background-color: transparent;
 }
 
 /* .badge-level-A .badge-item-avatar {
@@ -736,30 +1057,7 @@ swiper-item image {
   padding: 3rpx 6rpx;
 }
 
-/* 「添加」格不显示小标，只留透明占位，让下面的文字和其他格对齐 */
-.relation-name.hidden,
-.badge-item-count.hidden {
-  opacity: 0;
-}
-
 /* 猫猫评分 */
-
-.one-rating {
-  width: 100%;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-}
-
-.one-rating.detail {
-  border-bottom: 1rpx solid var(--color-gray-light);
-}
-
-.one-rating .title,
-one-rating-title {
-  font-size: 24rpx;
-  text-align: right;
-}
 
 .stars {
   width: 370rpx;
@@ -797,17 +1095,11 @@ one-rating-title {
 .medical-card-actions {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--space-md);
   margin-left: auto;
 }
 
-.medical-card .card-header {
-  justify-content: flex-start;
-}
-
 .medical-card-actions .badge-all {
-  float: none;
-  flex: none;
   margin: 0;
 }
 
@@ -815,7 +1107,11 @@ one-rating-title {
 .timeline-meta {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 10rpx;
+}
+
+.medical-card .item.long {
+  padding: 14rpx 0 4rpx;
 }
 
 .medical-type-tag.recent {
@@ -826,7 +1122,8 @@ one-rating-title {
 .medical-summary-check {
   flex: none;
   color: var(--color-vaccine);
-  font-size: 40rpx;
+  font-size: 30rpx;
+  line-height: 1;
 }
 
 .medical-summary-title,
@@ -837,11 +1134,11 @@ one-rating-title {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-black-light);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .medical-summary-title {
-  font-size: 28rpx;
+  font-size: 26rpx;
 }
 
 .medical-summary-date,
@@ -854,8 +1151,10 @@ one-rating-title {
 }
 
 .medical-empty {
+  padding: var(--space-sm) 0;
+  text-align: center;
   color: var(--color-gray-max);
-  font-size: 26rpx;
+  font-size: 24rpx;
 }
 
 .medical-timeline {
@@ -975,12 +1274,5 @@ one-rating-title {
 
 .timeline-photos {
   margin-left: auto;
-}
-
-/* 领养入口保留原来的浅橙渐变，内容居中。 */
-.form-button.adopt-banner {
-  margin-top: var(--space-lg);
-  background: var(--grad-warm-banner);
-  color: var(--color-primary-text);
 }
 

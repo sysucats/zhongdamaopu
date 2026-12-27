@@ -344,7 +344,8 @@ async function ranks(ctx) {
     ok: true,
     mode,
     best: wantTotal ? [] : top(bestAll),
-    total: top(totalAll),
+    // 总得分榜给全量，猫乐园页自己分批铺（先 10 条，滑到底再续）；单局榜仍截前 50
+    total: wantTotal ? totalAll.map(strip) : top(totalAll),
     mine: wantTotal ? null : mineOf(bestAll),
     totalMine: mineOf(totalAll),
     plays: wantTotal ? plays : 0,

@@ -5,6 +5,15 @@
 // 发版时第一条由 wb_code/release.mjs 自动更新。
 
 const update_log = [{
+  version: "v2.5.2",
+  content: [
+    "首页与全站界面焕新",
+    "猫谱侦探计分上线，新增今日成绩榜",
+    "小程序包体积精简",
+    "其他bug修复"
+  ],
+  time: "2026/12/27"
+}, {
   version: "v2.5.1",
   content: [
     "喵ID分享更新",

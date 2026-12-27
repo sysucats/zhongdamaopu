@@ -6,7 +6,7 @@
 
 module.exports = {
   // 版本号
-  app_version: "v2.5.1",
+  app_version: "v2.5.2",
   // 小程序appid
   app_id: "wx5bd705b2bc91c73b",
 
@@ -82,7 +82,7 @@ module.exports = {
       comment_tip: "猫猫便利贴数",
       button_feedback: "反馈猫猫信息",
       label_nickname: "昵称",
-      label_location: "常驻地",
+      label_colour: "花色",
       label_birthday: "生日",
       label_father: "爸爸",
       label_mother: "妈妈",

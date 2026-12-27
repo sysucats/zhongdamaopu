@@ -18,27 +18,27 @@ Page({
       id: -1,
       name: '全部',
       checked: true,
-      logo: '/pages/public/images/news/all.png'
+      logo: '/pages/joy/newsList/images/all.png'
     }, {
       id: 0,
       name: '领养',
       checked: false,
-      logo: '/pages/public/images/news/adopt.png'
+      logo: '/pages/joy/newsList/images/adopt.png'
     }, {
       id: 1,
       name: '救助',
       checked: false,
-      logo: '/pages/public/images/news/help.png'
+      logo: '/pages/joy/newsList/images/help.png'
     }, {
       id: 2,
       name: '活动',
       checked: false,
-      logo: '/pages/public/images/news/activity.png'
+      logo: '/pages/joy/newsList/images/activity.png'
     }, {
       id: 3,
       name: '其他',
       checked: false,
-      logo: '/pages/public/images/news/other.png'
+      logo: '/pages/joy/newsList/images/other.png'
     }],
   },
 

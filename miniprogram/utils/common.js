@@ -295,6 +295,7 @@ module.exports = {
   uploadFile,
   ensureCos,
   signCosUrl,
+  needResign: _needResign,
   formatTime,
   formatCount,
 }

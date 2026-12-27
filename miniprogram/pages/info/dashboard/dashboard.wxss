@@ -341,6 +341,10 @@
   color: var(--color-text-inverse);
 }
 
+image.gender-icon {
+  background-color: transparent;
+}
+
 /* 突出显示可点击的未知性别图标 */
 .gender-item[bindtap] {
   position: relative;

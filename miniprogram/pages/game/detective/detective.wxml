@@ -33,7 +33,7 @@
         <view class="hero-line">
           <text class="hero-title">猫谱侦探</text>
           <view class="hero-pill">{{dateLabel}}</view>
-          <view class="rank-entry" bindtap="openRank" aria-role="button" aria-label="查看今日破案榜">
+          <view class="rank-entry" bindtap="openRank" aria-role="button" aria-label="查看今日成绩榜">
             <text class="iconfont icon-receipt-yuan"></text>
             <text>今日榜</text>
             <text class="iconfont icon-chevron-right"></text>
@@ -41,7 +41,7 @@
         </view>
       </view>
 
-      <view wx:if="{{status === 'ready'}}" class="intro">从全校猫咪里找出今天的谜底，猜错会揭晓更多线索。</view>
+      <view wx:if="{{status === 'ready'}}" class="intro">每天全校同一道题。从全校猫咪里找出今天的谜底，猜错会揭晓更多线索。</view>
 
       <view wx:if="{{initialClue && initialClue.photoUrl}}" class="initial-clue {{clueCollapsed ? 'is-collapsed' : ''}}">
         <view class="initial-clue-head"><view class="initial-clue-head-main"><text class="initial-clue-title">初始线索</text><text class="initial-clue-note">一块撕下的照片</text></view><view class="clue-toggle" bindtap="toggleClueCollapsed">{{clueCollapsed ? '展开线索' : '收起线索'}}</view></view>
@@ -173,16 +173,17 @@
       <view class="result-card">
         <view class="result-main">
           <view class="result-photo-wrap">
-            <image
-              wx:if="{{!answerHidden && answer && answer.photoUrl}}"
-              class="result-photo"
-              src="{{answer.photoUrl}}"
-              mode="aspectFill"
-              bindtap="previewAnswerPhoto"
-            ></image>
-            <view wx:elif="{{answerHidden && initialClue && initialClue.photoUrl}}" class="result-clue-piece clue-piece clue-corner-{{initialClue.corner}}"><view class="clue-canvas"><image class="torn-photo-base" src="{{initialClue.photoUrl}}" mode="aspectFill"></image><image class="torn-photo-mask mask-rotate-{{initialClue.maskRotation}}" src="{{initialClue.maskUrl}}" mode="scaleToFill"></image></view></view>
-            <view wx:elif="{{answerHidden}}" class="result-photo result-photo-empty result-photo-hidden">已隐藏谜底</view>
-            <view wx:else class="result-photo result-photo-empty">照片没加载出来</view>
+            <block wx:if="{{initialClue && initialClue.photoUrl}}">
+              <view wx:if="{{answerHidden}}" class="result-clue-piece clue-piece clue-corner-{{initialClue.corner}}" bindtap="previewCluePhoto" aria-role="button" aria-label="查看线索原图"><view class="clue-canvas"><image class="torn-photo-base" src="{{initialClue.photoUrl}}" mode="aspectFill"></image><image class="torn-photo-mask mask-rotate-{{initialClue.maskRotation}}" src="{{initialClue.maskUrl}}" mode="scaleToFill"></image></view></view>
+              <image
+                wx:else
+                class="result-photo"
+                src="{{initialClue.photoUrl}}"
+                mode="aspectFill"
+                bindtap="previewCluePhoto"
+              ></image>
+            </block>
+            <view wx:else class="result-photo result-photo-empty">线索图片没加载出来</view>
           </view>
           <view class="result-info">
             <view class="result-name-badge" bindtap="viewAnswerProfile">{{answerHidden ? '**' : answer.name}}</view>
@@ -217,6 +218,11 @@
 
       <view class="result-stats-card">
         <view class="rs-item">
+          <text class="rs-num">{{score}}</text>
+          <text class="rs-label">得分</text>
+        </view>
+        <view class="rs-divider"></view>
+        <view class="rs-item">
           <text class="rs-num">{{attemptsUsed}}</text>
           <text class="rs-label">{{finalStatus === 'solved' ? '次猜中' : '次尝试'}}</text>
         </view>
@@ -227,33 +233,47 @@
           <text class="rs-label">天</text>
         </view>
       </view>
+      <view wx:if="{{scoreDetail}}" class="result-score-detail">
+        <text wx:if="{{scoreDetail.status === 'solved'}}">{{scoreDetail.steps}} 步破案 · 步数 {{scoreDetail.stepScore}} + 时间 {{scoreDetail.timeScore}}</text>
+        <text wx:else>{{scoreDetail.clues}}/{{scoreDetail.fieldCount}} 条线索 · 线索 {{scoreDetail.clueScore}} + 时间 {{scoreDetail.timeScore}}</text>
+      </view>
 
       <view class="result-actions actions">
         <button class="ghost-btn" bindtap="toggleAnswer">{{answerHidden ? '显示谜底' : '隐藏谜底'}}</button>
         <button class="primary-btn" open-type="share">分享战绩</button>
       </view>
 
-      <view class="result-rank-entry" bindtap="openRank" aria-role="button" aria-label="查看今日破案榜">
-        <text>查看今日破案榜</text>
+      <view class="result-rank-entry" bindtap="openRank" aria-role="button" aria-label="查看今日成绩榜">
+        <text>查看今日成绩榜</text>
         <text class="iconfont icon-chevron-right"></text>
+      </view>
+
+      <view wx:if="{{!answerHidden}}" class="result-watermark" aria-hidden="true">
+        <view class="wm-layer">
+          <view class="wm-row" wx:for="{{watermarkRows}}" wx:key="*this">
+            <text class="wm-text">截图分享请隐藏谜底</text>
+            <text class="wm-text">截图分享请隐藏谜底</text>
+            <text class="wm-text">截图分享请隐藏谜底</text>
+          </view>
+        </view>
       </view>
     </view>
   </block>
 
-  <!-- 今日破案榜 -->
+  <!-- 今日成绩榜 -->
   <view wx:if="{{showRank}}" class="sheet-mask" bindtap="closeRank">
     <view class="sheet" catchtap="noop">
       <view class="sheet-head">
         <view class="sheet-head-text">
-          <view class="sheet-title">今日破案榜</view>
-          <view class="sheet-rule">{{rankView ? rankView.rule : '步数越少越靠前，同步数先破案者优先'}}</view>
+          <view class="sheet-title">今日成绩榜</view>
+          <view class="sheet-rule">{{rankView ? rankView.rule : '得分越高越靠前，同分步数少、提交早者优先'}}</view>
         </view>
         <view class="sheet-close" bindtap="closeRank" aria-role="button" aria-label="关闭榜单">
           <text class="iconfont icon-x"></text>
         </view>
       </view>
       <scroll-view scroll-y class="sheet-scroll">
-        <game-rank title="今日破案榜" scope="{{rankView ? rankView.rule : ''}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankRows}}" mine="{{rankMine}}" empty-text="今天还没有人破案" />
+        <game-rank title="今日成绩榜" scope="{{rankView ? rankView.rule : ''}}" loading="{{rankLoading}}" error="{{rankError}}" list="{{rankRows}}" mine="{{rankMine}}" empty-text="今天还没有人作答" />
 
         <view wx:if="{{rankView && !rankLoading && !rankError}}" class="rank-summary">
           <view class="sum-cell">
