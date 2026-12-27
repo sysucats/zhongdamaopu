@@ -73,7 +73,7 @@ export const retiredIds = {};
 export const groupRows = [
   { name: "猫谱", rows: [
     {"route":"pages/genealogy/genealogy","id":"90ec9683","name":"猫谱首页","depth":0},
-    {"route":"pages/genealogy/detailCat/detailCat","id":"e9e47aca","name":"猫猫详情","depth":1},
+    {"route":"pages/genealogy/detailCat/detailCat","id":"e9e47aca","name":"detailCat","depth":1},
     {"route":"pages/genealogy/detailCat/badgeDetail/badgeDetail","id":"3f9cc0c5","name":"徽章口袋","depth":2},
     {"route":"pages/genealogy/detailCat/ratingDetail/ratingDetail","id":"ba5b258d","name":"猫猫评分详情","depth":2},
     {"route":"pages/genealogy/detailCat/relationGraph/relationGraph","id":"aadf661b","name":"关系图谱","depth":2},
@@ -84,10 +84,10 @@ export const groupRows = [
     {"route":"pages/genealogy/applyMapAccess/applyMapAccess","id":"3bf73de6","name":"申请喵地图权限","depth":1},
   ] },
   { name: "喵友圈", rows: [
-    {"route":"pages/followFeed/followFeed","id":"a71b023e","name":"喵友圈","depth":0},
+    {"route":"pages/followFeed/followFeed","id":"a71b023e","name":"followFeed","depth":0},
   ] },
   { name: "猫乐园", rows: [
-    {"route":"pages/joy/joy","id":"f92e7a99","name":"猫乐园","depth":0},
+    {"route":"pages/joy/joy","id":"f92e7a99","name":"joy","depth":0},
     {"route":"pages/joy/detailNews/detailNews","id":"872add9f","name":"公告详情","source":"公告配图","dynamic":true,"timelineOnly":true,"depth":1},
     {"route":"pages/joy/modifyNews/modifyNews","id":"23dc93a5","name":"编辑公告","depth":1},
     {"route":"pages/joy/createNews/createNews","id":"11cb3126","name":"创建新公告","depth":1},
@@ -95,10 +95,10 @@ export const groupRows = [
     {"route":"pages/joy/newsList/newsList","id":"1f51dd36","name":"公告","depth":1},
   ] },
   { name: "榜单", rows: [
-    {"route":"pages/leaderboard/leaderboard","id":"038d84d8","name":"榜单","depth":0},
+    {"route":"pages/leaderboard/leaderboard","id":"038d84d8","name":"leaderboard","depth":0},
   ] },
   { name: "关于", rows: [
-    {"route":"pages/info/info","id":"7bc0731d","name":"关于","depth":0},
+    {"route":"pages/info/info","id":"7bc0731d","name":"info","depth":0},
     {"route":"pages/packageA/pages/info/badge/badge","id":"9432f0d6","name":"小猫徽章","depth":1},
     {"route":"pages/packageA/pages/info/badge/badgeHistory/badgeHistory","id":"3d09f097","name":"我的徽章记录","depth":2},
     {"route":"pages/info/reward/reward","id":"771a931f","name":"投喂罐头","depth":1},
