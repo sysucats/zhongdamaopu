@@ -5,6 +5,12 @@
 // 发版时第一条由 wb_code/release.mjs 自动更新。
 
 const update_log = [{
+  version: "v2.5.3",
+  content: [
+    "UI问题小修"
+  ],
+  time: "2026/12/27"
+}, {
   version: "v2.5.2",
   content: [
     "首页与全站界面焕新",
