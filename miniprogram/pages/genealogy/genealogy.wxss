@@ -705,7 +705,6 @@ scroll-view {
   width: 44rpx;
   height: 44rpx;
   border-radius: 50%;
-  background-color: var(--color-gray-normal);
   color: var(--color-text-secondary);
 }
 
@@ -716,7 +715,6 @@ scroll-view {
 }
 
 .entry-text {
-  margin-left: 8rpx;
   font-size: 22rpx;
   font-weight: 600;
   line-height: 1;
