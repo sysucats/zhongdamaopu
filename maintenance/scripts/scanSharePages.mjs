@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tabs from '../../miniprogram/custom-tab-bar/tab.js';
+import pageTitles from '../../miniprogram/utils/pageTitles.js';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const root = fileURLToPath(new URL('../../miniprogram/', import.meta.url));
@@ -135,7 +136,7 @@ for (const route of current) if (!ids[route]) ids[route] = newId(used);
 
 const pages = routes.map(({ route, tree }) => {
   const config = route + '.json';
-  const title = fs.existsSync(path.join(root, config)) && JSON.parse(read(config)).navigationBarTitleText;
+  const title = (fs.existsSync(path.join(root, config)) && JSON.parse(read(config)).navigationBarTitleText) || pageTitles[route];
   const { name, ...source } = details[route] || {};
   return { route, id: ids[route], tree, name: title || name || path.posix.basename(route), ...source };
 });

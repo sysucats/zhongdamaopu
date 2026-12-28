@@ -5,6 +5,7 @@ import { FuncTypes, checkFuncEnable, isFuncClosed } from "./user";
 import { getCurrentPath } from "./page";
 import { getVisibleTabOrder, isTabVisible } from "./tabBar";
 import tabDef from "../custom-tab-bar/tab";
+import PAGE_TITLES from "./pageTitles";
 
 const HOME = "/pages/genealogy/genealogy";
 
@@ -118,13 +119,40 @@ async function blockPage(page) {
 // 页面根节点用 wx:if="{{accessReady}}" 门控，放行后才由 runGuarded 置为 true。
 const READY_KEY = "accessReady";
 
-async function runGuarded(page, rule, run) {
+// 被拦下的页面内容空白，原生导航栏标题还挂着功能名（如「我的领养」）也会暴露隐藏功能，
+// 所以判定前先把标题清空，放行后再按 pageTitles 恢复。守卫页面的 json 不再写标题。
+const DEFAULT_TITLE = "笃行猫谱";
+// 用空格而不是空串：部分平台把空串当未设置，回退成默认标题
+const BLANK_TITLE = " ";
+
+function setNavTitle(title) {
+  wx.setNavigationBarTitle({ title, fail: () => {} });
+}
+
+function hideNavTitle(page) {
+  if (page.__navTitleHidden) return;
+  page.__navTitleHidden = true;
+  setNavTitle(BLANK_TITLE);
+}
+
+function restoreNavTitle(page, route) {
+  if (!page.__navTitleHidden) return;
+  page.__navTitleHidden = false;
+  setNavTitle(PAGE_TITLES[route] || DEFAULT_TITLE);
+}
+
+async function runGuarded(page, rule, route, run) {
+  // Tab 页是自定义导航栏，标题由页面自己按 accessReady 渲染，不用动原生标题
+  const nativeTitle = !rule.tab;
+  if (nativeTitle && !page.data[READY_KEY]) hideNavTitle(page);
   const allowed = await ensureChecked(page, rule);
   if (!allowed) {
     if (page.data[READY_KEY]) page.setData({ [READY_KEY]: false });
+    if (nativeTitle) hideNavTitle(page);
     return blockPage(page);
   }
   if (!page.data[READY_KEY]) page.setData({ [READY_KEY]: true });
+  if (nativeTitle) restoreNavTitle(page, route);
   return run();
 }
 
@@ -133,11 +161,12 @@ export function applyPageAccess(options) {
   for (const lifecycle of ["onLoad", "onShow"]) {
     const original = options[lifecycle];
     options[lifecycle] = function (...args) {
-      const rule = matchRule(this.route || getCurrentPath());
+      const route = this.route || getCurrentPath();
+      const rule = matchRule(route);
       if (!rule) {
         return original ? original.apply(this, args) : undefined;
       }
-      return runGuarded(this, rule, () => original && original.apply(this, args));
+      return runGuarded(this, rule, route, () => original && original.apply(this, args));
     };
   }
 }

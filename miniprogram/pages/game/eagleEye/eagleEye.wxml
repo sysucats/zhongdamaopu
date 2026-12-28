@@ -1,4 +1,4 @@
-<view class="eye-page game-page">
+<view class="eye-page game-page" wx:if="{{accessReady}}">
   <view wx:if="{{status === 'ready'}}" class="ready-page">
     <view class="head"><view class="head-title">火眼金睛</view><view class="head-sub">先观察目标照片，再从四张照片中找出同一只猫。</view></view>
     <view class="game-panel eye-panel">
